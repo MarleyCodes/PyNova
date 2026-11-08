@@ -46,13 +46,19 @@ def main():
     }
     try:
         sys.path.insert(0, str(Path(__file__).parent))
-        from autokernel.task_catalog import BY_ID, EVALUATIONS, EVALUATION_VERSION
+        from autokernel.task_catalog import (
+            BY_ID, EVALUATIONS, EVALUATION_VERSION, paired_benchmark_profile,
+        )
         from autokernel.trusted_references import reference
         from autokernel._container_worker import _input, _check
         task = BY_ID[result["task_id"]]
         evaluation = EVALUATIONS[task.task_id]
+        profile_name = os.environ.get("AUTOKERNEL_PAIRED_PROFILE", "default")
+        shapes, profile_version = paired_benchmark_profile(task.task_id, profile_name)
         trusted = reference(task.task_id)
         result["evaluation_version"] = EVALUATION_VERSION
+        result["benchmark_profile"] = profile_name
+        result["benchmark_profile_version"] = profile_version
         import torch
         import triton
         import triton.testing
@@ -72,7 +78,7 @@ def main():
         torch.manual_seed(42)
         cases = [(f"{kind}_{shape}", _input(torch, getattr(torch, task.dtype), kind, shape))
                  for kind, shape in evaluation.correctness_cases(task)]
-        for shape in evaluation.benchmark_shapes:
+        for shape in shapes:
             cases.append((f"benchmark_{shape}", _input(torch, getattr(torch, task.dtype), "random", shape)))
         for label in ("parent", "child"):
             for case_name, x in cases:
@@ -87,7 +93,7 @@ def main():
                     return 0
         result["correctness"]["passed"] = True
         benchmarks = []
-        for shape in evaluation.benchmark_shapes:
+        for shape in shapes:
             n = math.prod(shape)
             torch.manual_seed(100 + n)
             x = _input(torch, getattr(torch, task.dtype), "random", shape)

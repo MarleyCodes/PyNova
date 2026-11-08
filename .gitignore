@@ -41,3 +41,6 @@ autokernel_searches/
 
 # Offline parameter sweeps (unreviewed local manifests)
 autokernel_sweeps/
+
+# Provisional policy-fit and held-out audit reports
+tuning_reports/
