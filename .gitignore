@@ -1,0 +1,29 @@
+
+# Python
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# AutoKernel experiment outputs
+autokernel_runs/
+container_runs/
+runs/
+datasets/
+
+# Model weights and checkpoints
+*.pt
+*.pth
+*.safetensors
+*.gguf
+
+# Local configuration
+.env
+.env.*
+autokernel_backup*/
+tests_backup*/
+
+# Archives
+*.zip
+*.tar.gz

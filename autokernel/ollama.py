@@ -1,0 +1,65 @@
+"""Local Ollama requests and source extraction."""
+
+import json
+import re
+from urllib.request import Request, urlopen
+
+from .task_catalog import BY_ID, EVALUATIONS, POLYNOMIAL_TASK, SOFTMAX_TASK
+
+
+TASK = """Write complete Python source for output = x*x + 2*x + 1.
+Input x is a one-dimensional float32 CUDA tensor. Return a PyTorch CUDA tensor.
+Use import torch, import triton, and import triton.language as tl.
+Define an undecorated candidate(x) that launches a module-level @triton.jit kernel.
+Use tl.program_id and tl.arange for vectorized indexing. Use explicit mask=
+on tl.load and tl.store for arbitrary lengths. Handle empty inputs and make x
+contiguous if needed. Allocate output with torch.empty_like.
+Include only imports and function definitions. Return Python source only."""
+
+
+def task_prompt(task_id: str) -> str:
+    if task_id == POLYNOMIAL_TASK:
+        return TASK
+    task = BY_ID[task_id]
+    evaluation = EVALUATIONS[task_id]
+    shapes = tuple(shape for _, shape in evaluation.correctness_cases(task))
+    rank = len(task.input_cases[0][0])
+    stability = " For softmax, subtract the row maximum before exponentiating." if task_id == SOFTMAX_TASK else ""
+    return (
+        f"Implement {task.description} in Triton for task {task.task_id}.\n"
+        f"Trusted PyTorch {task.signature}: {task.reference_expression}\n"
+        f"Input x is a {rank}-dimensional {task.dtype} CUDA tensor. "
+        "Return a tensor matching the reference shape, dtype and device without modifying x.\n"
+        f"Correctness shapes include {shapes}. Support empty inputs, irregular dimensions, "
+        f"and noncontiguous inputs.{stability}\n"
+        f"Optimize CUDA Graph replay time versus torch.compile across {evaluation.benchmark_shapes}.\n"
+        "Use import torch, import triton, and import triton.language as tl.\n"
+        "Define an undecorated candidate(x) that launches a module-level @triton.jit kernel.\n"
+        "Use tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\n"
+        "Include only imports and function definitions. Return Python source only."
+    )
+
+
+def generate(prompt: str, model: str, timeout: float) -> str:
+    request = Request(
+        "http://localhost:11434/api/generate",
+        data=json.dumps({
+            "model": model, "prompt": prompt, "stream": False,
+            "options": {"temperature": 0.2, "num_predict": 2000},
+        }).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urlopen(request, timeout=timeout) as response:
+        payload = response.read(1_048_577)
+    if len(payload) > 1_048_576:
+        raise ValueError("Ollama response exceeds 1 MiB")
+    result = json.loads(payload)
+    if not isinstance(result, dict) or not isinstance(result.get("response"), str):
+        raise ValueError("Ollama did not return a text response")
+    return result["response"]
+
+
+def extract_source(response: str) -> str:
+    source = response.strip()
+    fenced = re.fullmatch(r"```(?:python|py)?[ \t]*\r?\n(.*?)\r?\n```", source, re.DOTALL | re.IGNORECASE)
+    return (fenced[1] if fenced else source) + "\n"
