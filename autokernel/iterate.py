@@ -114,8 +114,13 @@ def load_parent(run_dir: Path) -> tuple[dict, dict, list[dict]]:
         and r.get("task_id") == task_id
         and r.get("source_sha256") == details["sha256"]
         and r.get("source_kind") == details["record"]["source_kind"]
-        and r.get("candidate_evaluated") is True
-        and r.get("status") in {"evaluated", "correctness_failed"}
+        and (
+            (r.get("status") in {"evaluated", "correctness_failed"}
+             and r.get("candidate_evaluated") is True)
+            or (r.get("status") == "candidate_load_failed"
+                and r.get("candidate_evaluated") is False
+                and r.get("evaluation_attempted") is True)
+        )
     )]
     if not eligible:
         raise FeedbackError("No real, matching candidate evaluation found; trusted fixtures and failed Docker starts do not qualify")
@@ -127,6 +132,16 @@ def load_parent(run_dir: Path) -> tuple[dict, dict, list[dict]]:
         if correctness.get("passed") is not True:
             raise FeedbackError("An evaluated record must have passed correctness")
         benchmarks = _get_benchmarks(record, task_id)
+    elif record["status"] == "candidate_load_failed":
+        if (correctness.get("passed") is not False or record.get("benchmarks") != []
+                or correctness.get("failed_case") != "candidate_import"
+                or correctness.get("failure_stage") != "candidate_import"
+                or type(correctness.get("tests_passed")) is not int
+                or correctness["tests_passed"] != 0
+                or not isinstance(correctness.get("error"), str)
+                or not 0 < len(correctness["error"]) <= 1200):
+            raise FeedbackError("Invalid candidate import failure record")
+        benchmarks = []
     else:
         if correctness.get("passed") is not False or record.get("benchmarks") != []:
             raise FeedbackError("Incorrect correctness-failure record")
@@ -137,10 +152,14 @@ def load_parent(run_dir: Path) -> tuple[dict, dict, list[dict]]:
 def make_prompt(details: dict, record: dict, benchmarks: list[dict]) -> str:
     task_id = details["request"]["task_id"]
     # The source and failure messages are data, not higher-priority instructions.
-    if record["status"] == "correctness_failed":
+    if record["status"] in {"correctness_failed", "candidate_load_failed"}:
         correctness = record["correctness"]
+        summary = ("Candidate import FAILED in the reviewed GPU container."
+                   if record["status"] == "candidate_load_failed" else
+                   "Execution-based correctness FAILED. Fix the failure before optimizing.")
         report = (
-            "Execution-based correctness FAILED. Fix the failure before optimizing.\n"
+            f"{summary}\n"
+            f"Failure stage: {str(correctness.get('failure_stage', 'unspecified'))[:80]}\n"
             f"First failing case: {str(correctness.get('failed_case', 'unknown'))[:120]}\n"
             f"Error: {str(correctness.get('error', 'not provided'))[:800]}"
         )
@@ -209,6 +228,8 @@ def main(argv=None, *, request=generate):
                         help="maximum generations/structural repairs; does not execute candidates")
     parser.add_argument("--timeout", type=float, default=300)
     parser.add_argument("--runs-dir", type=Path, default=Path("autokernel_runs"))
+    parser.add_argument("--extract-single-code-block", action="store_true",
+                        help="extract a single fenced Python block surrounded by prose")
     parser.add_argument("--prompt-only", action="store_true",
                         help="show the exact feedback prompt without contacting Qwen or writing files")
     args = parser.parse_args(argv)
@@ -228,7 +249,7 @@ def main(argv=None, *, request=generate):
     controller_args = SimpleNamespace(
         runs_dir=args.runs_dir, model=args.model, timeout=args.timeout,
         seed=None, max_attempts=args.max_attempts, benchmark_trusted_fixture=False,
-        task=lineage["task_id"],
+        task=lineage["task_id"], extract_single_code_block=args.extract_single_code_block,
     )
     result = run(controller_args, request=request, initial_prompt=prompt, lineage=lineage)
     print("Next: inspect and manually approve the new run before another Docker GPU evaluation.")

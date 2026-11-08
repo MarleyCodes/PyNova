@@ -178,7 +178,7 @@ def _parse_worker_result(output: str, digest: str, task_id: str = TASK_ID):
         raise RunnerError("Worker returned malformed JSON") from exc
     if not isinstance(data, dict) or data.get("source_sha256") != digest or data.get("task_id") != task_id:
         raise RunnerError("Worker result has incorrect candidate identity")
-    if data.get("status") not in ("evaluated", "correctness_failed", "worker_failed"):
+    if data.get("status") not in ("evaluated", "correctness_failed", "candidate_load_failed", "worker_failed"):
         raise RunnerError("Worker result has invalid status")
     if not isinstance(data.get("correctness"), dict) or not isinstance(data.get("benchmarks"), list):
         raise RunnerError("Worker result has invalid payload")
@@ -187,6 +187,16 @@ def _parse_worker_result(output: str, digest: str, task_id: str = TASK_ID):
     elif data["status"] == "correctness_failed" and (
             data["correctness"].get("passed") is not False or data["benchmarks"]):
         raise RunnerError("Incorrect kernel must not have benchmarks")
+    elif data["status"] == "candidate_load_failed":
+        correct = data["correctness"]
+        if (correct.get("passed") is not False or data["benchmarks"]
+                or correct.get("failed_case") != "candidate_import"
+                or correct.get("failure_stage") != "candidate_import"
+                or type(correct.get("tests_passed")) is not int
+                or correct["tests_passed"] != 0
+                or not isinstance(correct.get("error"), str)
+                or not 0 < len(correct["error"]) <= 1200):
+            raise RunnerError("Malformed candidate import failure evidence")
     elif data["status"] == "worker_failed" and (
             data["correctness"].get("passed") is not False or data["benchmarks"]):
         raise RunnerError("Worker failure must not report successful evaluation evidence")
@@ -298,8 +308,10 @@ def execute_reviewed(run_directory: Path, *, sha256: str, timeout: float, acknow
             failure = str(exc)
     status = "execution_failed" if result is None else result["status"]
     feedback_lines = [f"Task: {task_id}", f"Candidate SHA-256: {sha256}", f"Evaluation status: {status}"]
-    if status == "correctness_failed":
+    if status in {"correctness_failed", "candidate_load_failed"}:
         detail = result["correctness"]
+        if detail.get("failure_stage"):
+            feedback_lines.append(f"Failure stage: {detail['failure_stage']}")
         feedback_lines.append(f"First failing case: {detail.get('failed_case')}")
         feedback_lines.append(f"Error: {detail.get('error')}")
         feedback_lines.append("Repair correctness before attempting performance optimization.")
@@ -366,7 +378,7 @@ def main(argv=None):
         parser.exit(2, f"Refused or failed to launch: {exc}\n")
     print(json.dumps({k: result[k] for k in ("status", "task_id", "source_sha256", "correctness", "benchmarks", "failure")}, indent=2))
     print(f"Full result: {args.run_dir}/experiment_records.jsonl")
-    return 0 if result["status"] in {"evaluated", "correctness_failed"} else 1
+    return 0 if result["status"] in {"evaluated", "correctness_failed", "candidate_load_failed"} else 1
 
 
 if __name__ == "__main__":

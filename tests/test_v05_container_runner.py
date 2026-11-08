@@ -160,6 +160,105 @@ class ContainerRunnerTests(unittest.TestCase):
         self.assertEqual(record["status"], "correctness_failed")
         self.assertEqual(record["benchmarks"], [])
 
+
+
+    def test_trusted_reference_failure_does_not_blame_candidate(self):
+        from autokernel._container_worker import _check_case
+        reference = Mock(side_effect=RuntimeError("trusted reference failed"))
+        candidate = Mock()
+        record = {}
+        with self.assertRaisesRegex(RuntimeError, "trusted reference failed"):
+            _check_case(None, candidate, reference, object(), "random",
+                        SimpleNamespace(atol=1e-5, rtol=1e-5), record, 0)
+        candidate.assert_not_called()
+        self.assertEqual(record, {})
+
+    def test_candidate_execution_exception_has_distinct_stage(self):
+        from autokernel._container_worker import _check_case
+        x = Mock()
+        x.clone.return_value = x
+        candidate = Mock(side_effect=RuntimeError("JIT compile failed"))
+        result = {}
+        ok = _check_case(None, candidate, lambda x: x, x, "random",
+                         SimpleNamespace(atol=1e-5, rtol=1e-5), result, 0)
+        self.assertFalse(ok)
+        self.assertEqual(result["status"], "correctness_failed")
+        self.assertEqual(result["correctness"]["failure_stage"], "candidate_execution")
+        self.assertIn("JIT compile failed", result["correctness"]["error"])
+
+    def test_candidate_import_failure_feeds_next_generation(self):
+        self._approve()
+        payload = {
+            "task_id": "elementwise_polynomial_001",
+            "source_sha256": self.digest,
+            "status": "candidate_load_failed",
+            "correctness": {
+                "passed": False, "tests_passed": 0,
+                "failed_case": "candidate_import",
+                "failure_stage": "candidate_import",
+                "error": "AttributeError: missing symbol",
+            },
+            "benchmarks": [],
+        }
+        record = execute_reviewed(
+            self.run_dir, sha256=self.digest, timeout=20, acknowledged=True,
+            image_lookup=lambda: IMAGE_ID,
+            runner=lambda *args: (0, "AUTOKERNEL_RESULT_JSON=" + json.dumps(payload), False, False),
+        )
+        self.assertEqual(record["status"], "candidate_load_failed")
+        self.assertFalse(record["candidate_evaluated"])
+        self.assertTrue(record["evaluation_attempted"])
+        self.assertIn("candidate_import", (self.run_dir / record["feedback_file"]).read_text())
+        prompt, lineage = prepare(self.run_dir)
+        self.assertIn("Candidate import FAILED", prompt)
+        self.assertIn("AttributeError: missing symbol", prompt)
+        self.assertEqual(lineage["parent_evaluation_status"], "candidate_load_failed")
+
+    def test_import_failure_requires_structured_evidence(self):
+        good = {
+            "task_id": "elementwise_polynomial_001",
+            "source_sha256": self.digest,
+            "status": "candidate_load_failed",
+            "correctness": {
+                "passed": False, "tests_passed": 0,
+                "failed_case": "candidate_import",
+                "failure_stage": "candidate_import",
+                "error": "RuntimeError: bad import",
+            },
+            "benchmarks": [],
+        }
+        text = "AUTOKERNEL_RESULT_JSON=" + json.dumps(good)
+        self.assertEqual(_parse_worker_result(text, self.digest), good)
+        for changes in (
+            {"failure_stage": "output_validation"},
+            {"tests_passed": 1},
+            {"error": ""},
+            {"passed": True},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(RunnerError):
+                bad = dict(good, correctness=dict(good["correctness"], **changes))
+                _parse_worker_result("AUTOKERNEL_RESULT_JSON=" + json.dumps(bad), self.digest)
+
+    def test_worker_failure_does_not_feed_qwen(self):
+        self._approve()
+        result = {
+            "task_id": "elementwise_polynomial_001",
+            "source_sha256": self.digest,
+            "status": "worker_failed",
+            "correctness": {"passed": False},
+            "benchmarks": [],
+            "error": "RuntimeError: GPU not found",
+        }
+        record = execute_reviewed(
+            self.run_dir, sha256=self.digest, timeout=20, acknowledged=True,
+            image_lookup=lambda: IMAGE_ID,
+            runner=lambda *args: (1, "AUTOKERNEL_RESULT_JSON=" + json.dumps(result), False, False),
+        )
+        self.assertEqual(record["status"], "worker_failed")
+        from autokernel.iterate import FeedbackError
+        with self.assertRaisesRegex(FeedbackError, "No real"):
+            prepare(self.run_dir)
+
     def test_untrusted_result_cannot_claim_different_hash(self):
         result = {"task_id": "elementwise_polynomial_001", "source_sha256": "0" * 64,
                   "status": "evaluated", "correctness": {"passed": True}, "benchmarks": [1, 2, 3, 4]}

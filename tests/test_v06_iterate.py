@@ -107,6 +107,45 @@ class IterateTests(unittest.TestCase):
         self.assertNotIn('GPU timings use', prompt)
         self.assertEqual(lineage['parent_evaluation_status'], 'correctness_failed')
 
+
+    def test_runtime_exception_stage_is_in_feedback(self):
+        self.approve()
+        self.evaluated(status='correctness_failed',
+                       correctness={'passed': False, 'tests_passed': 1,
+                                    'failed_case': 'random_17',
+                                    'failure_stage': 'candidate_execution',
+                                    'error': 'CompilationError: unsupported operation'},
+                       benchmarks=[])
+        prompt, lineage = prepare(self.parent)
+        self.assertIn('candidate_execution', prompt)
+        self.assertIn('CompilationError', prompt)
+        self.assertEqual(lineage['parent_evaluation_status'], 'correctness_failed')
+
+    def test_import_failure_without_evaluation_attempt_is_rejected(self):
+        self.approve()
+        self.evaluated(status='candidate_load_failed', candidate_evaluated=False,
+                       evaluation_attempted=False,
+                       correctness={'passed': False, 'tests_passed': 0,
+                                    'failed_case': 'candidate_import',
+                                    'failure_stage': 'candidate_import',
+                                    'error': 'NameError: undefined symbol'},
+                       benchmarks=[])
+        with self.assertRaisesRegex(FeedbackError, 'No real'):
+            prepare(self.parent)
+
+    def test_opt_in_extraction_reaches_child_controller(self):
+        self.approve()
+        self.evaluated()
+        request = Mock(return_value=SOURCE)
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = main([str(self.parent), '--extract-single-code-block',
+                         '--max-attempts', '1',
+                         '--runs-dir', str(self.root / 'new_runs')], request=request)
+        self.assertEqual(code, 0)
+        child, = (self.root / 'new_runs').iterdir()
+        candidate = json.loads((child / 'candidates.jsonl').read_text().splitlines()[0])
+        self.assertEqual(candidate['source_extraction'], 'single_python_fence_v1')
+
     def test_requires_actual_parent_approval(self):
         self.evaluated()
         with self.assertRaisesRegex(ValueError, 'review_approval'):
