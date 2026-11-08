@@ -17,14 +17,16 @@ from .task_catalog import EVALUATIONS
 
 def run(args, request=generate, *, initial_prompt: str | None = None,
         lineage: dict | None = None, excluded_source_hashes: frozenset[str] = frozenset(),
+        known_source_hashes: frozenset[str] = frozenset(),
+        duplicate_retry_focus: tuple[str, ...] = (),
         on_run_created=None) -> int:
     task_id = getattr(args, "task", TASK_ID)
     if task_id not in EVALUATIONS:
         raise ValueError(f"Unsupported GPU evaluation task: {task_id}")
     if getattr(args, "benchmark_trusted_fixture", False) and task_id != TASK_ID:
         raise ValueError("The trusted fixture is specific to the polynomial task")
-    if excluded_source_hashes and lineage is None:
-        raise ValueError("Sibling hash exclusions require optimization lineage")
+    if (excluded_source_hashes or known_source_hashes) and lineage is None:
+        raise ValueError("Source hash exclusions require optimization lineage")
     args.runs_dir.mkdir(parents=True, exist_ok=True)
     run_dir = Path(mkdtemp(prefix="run-", dir=args.runs_dir))
     if on_run_created is not None:
@@ -76,7 +78,8 @@ def run(args, request=generate, *, initial_prompt: str | None = None,
                 novelty = (
                     "duplicate_parent" if lineage is not None
                     and digest == lineage["parent_sha256"] else
-                    "duplicate_sibling" if digest in excluded_source_hashes else "new"
+                    "duplicate_sibling" if digest in excluded_source_hashes else
+                    "duplicate_known" if digest in known_source_hashes else "new"
                 )
                 if lineage is not None:
                     record("novelty", attempt=attempt, source_sha256=digest,
@@ -121,22 +124,29 @@ def run(args, request=generate, *, initial_prompt: str | None = None,
                         print(f"Trusted fixture: {fixture_result['status']} (NOT the Qwen candidate)")
                     record("finished", status="static_pass", attempt=attempt)
                     return 0
-                if novelty in {"duplicate_parent", "duplicate_sibling"}:
-                    # No evaluation request for a copy of parent or accepted sibling.
-                    duplicate_of = ("evaluated parent" if novelty == "duplicate_parent"
-                                    else "another candidate already accepted by this search")
+                if novelty in {"duplicate_parent", "duplicate_sibling", "duplicate_known"}:
+                    # No evaluation request for a reused parent, sibling or reviewed run.
+                    duplicate_of = {
+                        "duplicate_parent": "evaluated parent",
+                        "duplicate_sibling": "another candidate already accepted by this search",
+                        "duplicate_known": "a previously approved candidate",
+                    }[novelty]
                     record("optimization_rejected", attempt=attempt,
                            reason=novelty, source_sha256=digest)
                     print(f"Attempt {attempt} rejected: identical to {duplicate_of} "
                           f"({digest}). No new optimization.", flush=True)
+                    direction = (
+                        duplicate_retry_focus[(attempt - 1) % len(duplicate_retry_focus)]
+                        if duplicate_retry_focus else
+                        "Explore a substantially different launch configuration or indexing strategy."
+                    )
                     prompt = (
                         f"{base_prompt}\n\n"
-                        "RETRY REQUIRED: your previous response was byte-for-byte identical "
-                        f"to {duplicate_of}. This is not an optimization.\n"
-                        "Produce a genuinely changed implementation or launch strategy "
-                        "(for example, explore num_warps, tiles or row indexing) "
-                        "while preserving the reference operation on every required input.\n"
-                        "Do NOT make only cosmetic whitespace or comment changes. "
+                        f"RETRY {attempt + 1} OF {args.max_attempts}: previous source was "
+                        f"byte-for-byte identical to {duplicate_of}.\n"
+                        f"MANDATORY DESIGN EXPERIMENT FOR THIS RETRY: {direction}\n"
+                        "Retain exact mathematical semantics, shape/layout correctness and "
+                        "bounds masks. Cosmetic differences do not count. "
                         "Return complete Python source only."
                     )
                     continue

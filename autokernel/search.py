@@ -11,7 +11,7 @@ from tempfile import mkdtemp
 from types import SimpleNamespace
 
 from .__main__ import run
-from .approval import ApprovalError, inspect
+from .approval import ApprovalError, inspect, verify
 from .iterate import FeedbackError, prepare
 from .ollama import generate
 from .records import now_utc
@@ -23,6 +23,39 @@ FOCI = (
     "Explore data access, strides, or coalescing while preserving all layouts.",
     "Explore shape-dependent dispatch between two valid launch configurations.",
 )
+
+# Different retry instructions deliberately vary the prompt, rather than
+# repeatedly requesting "a different solution" from a low-temperature model.
+RETRY_DIRECTIONS = (
+    "Try a different explicit num_warps value, such as 2, at every Triton launch.",
+    "Try num_warps=1, where valid, while keeping every input layout supported.",
+    "Replace one-program-per-row mapping with a materially different grid strategy.",
+    "Try num_warps=16, where valid, and preserve the reduction's math.",
+    "Implement shape-dependent dispatch with at least two meaningfully different launch paths.",
+)
+
+
+def _previously_approved_hashes(runs_dir: Path, task_id: str) -> frozenset[str]:
+    """Exclude exact copies of previously reviewed snapshots of this task.
+
+    Only approval.verify records are considered. A failed or malformed approval
+    is ignored rather than becoming a trusted optimization precedent.
+    """
+    seen = set()
+    if not runs_dir.is_dir() or runs_dir.is_symlink():
+        return frozenset()
+    for folder in runs_dir.iterdir():
+        if folder.is_symlink() or not folder.is_dir() or not folder.name.startswith("run-"):
+            continue
+        if not (folder / "review_approval.json").is_file():
+            continue
+        try:
+            approval = verify(folder)
+        except (ApprovalError, OSError, ValueError):
+            continue
+        if approval["task_id"] == task_id:
+            seen.add(approval["source_sha256"])
+    return frozenset(seen)
 
 
 def _save(folder: Path, manifest: dict) -> None:
@@ -48,6 +81,7 @@ def search(parent_run: Path, *, count: int, max_attempts: int, model: str,
     searches_dir.mkdir(parents=True, exist_ok=True)
     folder = Path(mkdtemp(prefix="search-", dir=searches_dir))
     accepted = set()
+    known = _previously_approved_hashes(runs_dir, lineage["task_id"])
     manifest = {
         "schema_version": 1,
         "record_type": "unapproved_multi_candidate_search",
@@ -59,6 +93,7 @@ def search(parent_run: Path, *, count: int, max_attempts: int, model: str,
         "model": model,
         "requested_candidates": count,
         "max_attempts_per_candidate": max_attempts,
+        "previously_approved_hash_count": len(known),
         "status": "generating",
         "candidates": [],
         "failed_slots": [],
@@ -92,6 +127,8 @@ def search(parent_run: Path, *, count: int, max_attempts: int, model: str,
         status = run(args, request=request, initial_prompt=prompt,
                      lineage={**lineage, "search_id": folder.name, "search_slot": slot},
                      excluded_source_hashes=frozenset(accepted),
+                     known_source_hashes=known,
+                     duplicate_retry_focus=RETRY_DIRECTIONS,
                      on_run_created=created.append)
         if len(created) != 1:
             raise RuntimeError("Controller did not report exactly one new run")
@@ -103,13 +140,18 @@ def search(parent_run: Path, *, count: int, max_attempts: int, model: str,
             })
             manifest["status"] = "incomplete"
             _save(folder, manifest)
-            print(f"Search stopped at proposal {slot}; see {child / 'events.jsonl'}",
+            if status == 1:
+                # Try the remaining independent focuses, preserving earlier work.
+                print(f"Proposal {slot} exhausted; trying the next focus.",
+                      flush=True)
+                continue
+            print(f"Generation error on proposal {slot}; see {child / 'events.jsonl'}",
                   flush=True)
             return status
 
         detail = inspect(child)  # Validates source bytes and blocked request.
         digest = detail["sha256"]
-        if digest == lineage["parent_sha256"] or digest in accepted:
+        if digest == lineage["parent_sha256"] or digest in accepted or digest in known:
             raise RuntimeError("Controller unexpectedly accepted duplicate source")
         if detail["request"]["task_id"] != lineage["task_id"]:
             raise RuntimeError("Controller candidate task differs from parent")
@@ -127,12 +169,14 @@ def search(parent_run: Path, *, count: int, max_attempts: int, model: str,
         print(f"Proposal {slot}/{count}: {detail['run_dir']} ({digest[:12]}) "
               "— unapproved, GPU not run", flush=True)
 
-    manifest["status"] = "generated_unapproved"
+    manifest["status"] = ("generated_unapproved"
+                          if not manifest["failed_slots"] else "incomplete")
     _save(folder, manifest)
-    print(f"Generated {len(accepted)} distinct source hashes. "
+    print(f"Generated {len(accepted)} previously unseen source hashes "
+          f"out of {count} requested slots. "
           "Manually inspect and approve each candidate separately.", flush=True)
     print(f"Manifest: {folder / 'manifest.json'}", flush=True)
-    return 0
+    return 0 if not manifest["failed_slots"] else 1
 
 
 def main(argv=None, *, request=generate):

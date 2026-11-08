@@ -12,7 +12,7 @@ import pytest
 from autokernel.__main__ import run
 from autokernel.approval import approve, inspect
 from autokernel.records import append_jsonl
-from autokernel.search import search, main
+from autokernel.search import search, main, _previously_approved_hashes
 
 
 BASE = """import torch
@@ -106,15 +106,74 @@ def test_repeated_parent_duplicate_exhausts_without_request():
                             timeout=1, runs_dir=root / "runs", searches_dir=root / "searches",
                             extract_single_code_block=False, request=response)
         assert status == 1
-        assert response.call_count == 2
+        assert response.call_count == 4  # Exhausted slots do not prevent subsequent focuses.
         folder, = (root / "searches").iterdir()
         manifest = json.loads((folder / "manifest.json").read_text())
         assert manifest["status"] == "incomplete"
         assert manifest["candidates"] == []
-        assert manifest["failed_slots"][0]["reason"] == "attempts_exhausted"
-        child = Path(manifest["failed_slots"][0]["run_dir"])
-        assert not (child / "evaluation_request.json").exists()
+        assert len(manifest["failed_slots"]) == 2
+        assert all(x["reason"] == "attempts_exhausted"
+                   for x in manifest["failed_slots"])
+        for failure in manifest["failed_slots"]:
+            child = Path(failure["run_dir"])
+            assert not (child / "evaluation_request.json").exists()
+            assert not (child / "review_approval.json").exists()
+
+
+def test_approved_prior_candidate_is_rejected_then_new_candidate_accepted():
+    with TemporaryDirectory() as temp:
+        root = Path(temp)
+        parent, _ = make_parent(root)
+        args = SimpleNamespace(task="elementwise_polynomial_001", runs_dir=root / "runs",
+                               model="mock", timeout=1, seed=None, max_attempts=1,
+                               benchmark_trusted_fixture=False)
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert run(args, request=Mock(return_value=ALT1)) == 0
+        other = next(p for p in args.runs_dir.iterdir() if p != parent)
+        known = inspect(other)
+        approve(other, expected_sha256=known["sha256"], reviewed=True)
+        assert known["sha256"] in _previously_approved_hashes(root / "runs",
+                                                               "elementwise_polynomial_001")
+        request = Mock(side_effect=[ALT1, ALT2])
+        with contextlib.redirect_stdout(io.StringIO()):
+            status = search(parent, count=1, max_attempts=3, model="mock",
+                            timeout=1, runs_dir=root / "runs",
+                            searches_dir=root / "searches",
+                            extract_single_code_block=False, request=request)
+        assert status == 0
+        assert request.call_count == 2
+        assert "RETRY 2 OF 3" in request.call_args_list[1].args[0]
+        assert "num_warps" in request.call_args_list[1].args[0]
+        folder, = (root / "searches").iterdir()
+        manifest = json.loads((folder / "manifest.json").read_text())
+        assert manifest["previously_approved_hash_count"] == 2
+        assert len(manifest["candidates"]) == 1
+        child = Path(manifest["candidates"][0]["run_dir"])
+        assert inspect(child)["source"] == ALT2
         assert not (child / "review_approval.json").exists()
+        events = [json.loads(line) for line in (child / "events.jsonl").read_text().splitlines()]
+        assert any(e["event"] == "optimization_rejected" and
+                   e["reason"] == "duplicate_known" for e in events)
+
+
+def test_second_slot_exhaustion_does_not_skip_third_focus():
+    with TemporaryDirectory() as temp:
+        root = Path(temp)
+        parent, _ = make_parent(root)
+        response = Mock(side_effect=[ALT1, BASE, BASE, ALT2])
+        with contextlib.redirect_stdout(io.StringIO()):
+            status = search(parent, count=3, max_attempts=2, model="mock", timeout=1,
+                            runs_dir=root / "runs", searches_dir=root / "searches",
+                            extract_single_code_block=False, request=response)
+        assert status == 1  # Partial search is not a complete success.
+        folder, = (root / "searches").iterdir()
+        manifest = json.loads((folder / "manifest.json").read_text())
+        assert manifest["status"] == "incomplete"
+        assert [row["slot"] for row in manifest["candidates"]] == [1, 3]
+        assert [row["slot"] for row in manifest["failed_slots"]] == [2]
+        assert len({row["source_sha256"] for row in manifest["candidates"]}) == 2
+        for row in manifest["candidates"]:
+            assert not (Path(row["run_dir"]) / "review_approval.json").exists()
 
 
 def test_unapproved_parent_refused_before_creating_search():

@@ -17,8 +17,11 @@ python -m autokernel.search autokernel_runs/run-441r7sk0 \
 ```
 
 The controller rejects exact SHA-256 copies of the evaluated parent or previously
-accepted search siblings. It retries up to the given per-candidate attempt
-limit, stopping with a partial manifest if a slot cannot be completed.
+accepted search siblings **or previously approved candidates for the same task**.
+Retry prompts vary their requested implementation strategy; a repeated response
+does not receive an identical retry prompt. Each slot has its own attempt limit.
+Exhausted slots are recorded as failures, while subsequent slots can still run.
+A partial search exits nonzero and preserves any accepted proposals.
 
 To list accepted proposals:
 
