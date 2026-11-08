@@ -130,8 +130,10 @@ def test_evaluator_keeps_approval_gate(tmp_path):
     folder=parent(tmp_path,approved=False)
     details=inspect(folder)
     batch=tmp_path/"batch";batch.mkdir()
-    (batch/"rollout.json").write_text(json.dumps({"samples":[{
-        "run_dir":str(folder),"source_sha256":details["sha256"],"static_failed":False}]}))
+    (batch/"rollout.json").write_text(json.dumps({
+        "reference_run":str(folder), "reference_sha256":details["sha256"],
+        "samples":[{
+            "run_dir":str(folder),"source_sha256":details["sha256"],"static_failed":False}]}))
     with patch("autokernel.paired_runner.execute_pair") as runner:
         with pytest.raises(ValueError):evaluate(batch,False)
         with pytest.raises(ApprovalError):evaluate(batch,True)
