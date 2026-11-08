@@ -4,14 +4,24 @@ import statistics
 from .paired_stats import summarise_rounds
 from .task_catalog import SUM_TASK, paired_benchmark_profile
 
-VERSION = "reduction_reward_pilot_v1"
+VERSION = "reduction_reward_pilot_v1_review_v1"
+LEGACY_VERSION = "reduction_reward_pilot_v1"
 PROFILE = "reduction-train-v2"
 
 
-def reward(sessions, *, parent_hash, child_hash, static_failed=False):
-    """None means abstain, not zero reward. Incorrect child gets -1, never speed."""
+def reward(sessions, *, parent_hash, child_hash, static_failed=False,
+           review_rejected=False):
+    """None means abstain, not zero reward. Invalid or rejected source gets -1."""
+    if static_failed and review_rejected:
+        raise ValueError("A static failure cannot also be a manual review rejection")
     if static_failed:
+        if sessions:
+            raise ValueError("Static failure must not have GPU evidence")
         return {"version": VERSION, "value": -1.0, "reason": "static_rejection"}
+    if review_rejected:
+        if sessions:
+            raise ValueError("Manually rejected source must never have GPU evidence")
+        return {"version": VERSION, "value": -1.0, "reason": "manual_source_review_rejection"}
     if len(sessions) != 2:
         return {"version": VERSION, "value": None, "reason": "need_two_sessions"}
     stamps = set()

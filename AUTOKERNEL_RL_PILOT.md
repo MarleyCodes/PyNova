@@ -145,3 +145,56 @@ three-task sample has very low statistical power; report it as a smoke test.
 not yet evaluated here. The first pilot had only negative rewards from two
 static failures. Do not report improved model quality until the measured
 held-out comparison is complete.
+
+## Explicit manual source-review rejection (reward-policy amendment)
+
+The v2 pilot produced a structurally valid but manually rejected generated
+reduction kernel. Its invalid constructs include `with tl.atomic_add:` and
+nonconforming vector accumulation. **Do not approve or GPU-execute that
+candidate.** It was not a compilation failure: no compiler was invoked.
+
+A new reward-policy identifier `reduction_reward_pilot_v1_review_v1`
+distinguishes a reviewed source rejection from an AST/static rejection and
+from a genuine measured GPU correctness failure. The reward for an exact
+human-reviewed source rejection is -1, with no fabricated GPU timing.
+
+To reject the v2 candidate, inspect the exact source first, then record the
+hash and a substantive reason (source review is an operator attestation):
+
+    .venv/bin/python -m autokernel.approval inspect autokernel_runs/run-64sk_rqw
+
+    .venv/bin/python -m training.rl_pilot reject \
+      --output training/rl-pilot-v2 \
+      --run-dir autokernel_runs/run-64sk_rqw \
+      --sha256 e2ce9d9b1a7ba3435443f19125cbaec2d04177de23e30cd30983f79f6c436bb3 \
+      --reason "Invalid with tl.atomic_add context manager and incompatible slicing in vector accumulation; reviewed source rejected before GPU execution." \
+      --reviewed-source
+
+This creates `rl_review_rejection.json` exclusively within the candidate run.
+It binds the exact source hash, rollout digest and review reason. The reviewed
+source cannot have a prior approval, revocation, or paired GPU evaluation.
+The record is never silently promoted to an execution approval.
+
+For a batch containing **only** static failures and manually reviewed
+rejections, `score` creates an empty GPU receipt and assigns documented
+negative rewards without invoking Docker. No GPU risk acknowledgement is
+needed because no candidate is executed:
+
+    .venv/bin/python -m training.rl_pilot score --output training/rl-pilot-v2
+    .venv-training/bin/python -m training.rl_pilot update --output training/rl-pilot-v2
+
+The batch was sampled under reward policy v1. Its score and update report
+must explicitly retain `rollout_reward_version` and the review-policy
+amendment; no rollout action or token sequence is regenerated. This is a
+**post-sampling policy extension**, not a pre-registered reward for that batch.
+It should be disclosed when reporting results. Historical rewards and
+successful GPU reward thresholds are otherwise unchanged. It must not be
+presented as evidence that GPU performance-guided training worked.
+
+In batches containing eligible, approved generated kernels, GPU evaluation
+remains a separate operator-authorized step; the rejection path does not
+change that control.
+
+After the negative-only v2 update, start a **fresh** on-policy rollout from
+the new adapter and seek a genuinely correct, reviewed kernel that can earn
+a measured performance reward. Do not repeatedly train on v2 samples.

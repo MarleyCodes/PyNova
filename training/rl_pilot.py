@@ -14,7 +14,7 @@ from autokernel.ollama import extract_source
 from autokernel.records import candidate_record, register_candidate, register_evaluation_request
 from autokernel.static import validate
 from autokernel.task_catalog import SUM_TASK, BY_ID
-from autokernel.rl_reward import reward, VERSION
+from autokernel.rl_reward import reward, VERSION, LEGACY_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -143,6 +143,92 @@ def _recorded_sessions(data, sample):
             and row.get("benchmark_profile") == "reduction-train-v2"]
 
 
+def _review_rejection(output, data, sample):
+    """Return exact-source manual rejection, or None. Never execute the source."""
+    folder = Path(sample["run_dir"])
+    path = folder / "rl_review_rejection.json"
+    if not path.exists() and not path.is_symlink():
+        return None
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("Review rejection must be a regular non-symlink file")
+    record = json.loads(path.read_text())
+    if (sample["static_failed"] or
+            record.get("record_type") != "rl_manual_source_review_rejection" or
+            record.get("schema_version") != 1 or
+            record.get("rollout_sha256") != digest(output / "rollout.json") or
+            record.get("run_dir") != sample["run_dir"] or
+            record.get("source_sha256") != sample["source_sha256"] or
+            record.get("task_id") != data["task_id"] or
+            record.get("reviewed_source") is not True or
+            not isinstance(record.get("reason"), str) or
+            not 30 <= len(record["reason"].strip()) <= 2000):
+        raise ValueError("Invalid source-review rejection attestation or identity")
+    if digest(folder / "attempt-001.py") != sample["source_sha256"]:
+        raise ValueError("Rejected source changed after review")
+    if (folder / "review_approval.json").exists() or (folder / "review_revoked.json").exists():
+        raise ValueError("Rejected sample also has an approval or revocation record")
+    evidence_path = folder / "experiment_records.jsonl"
+    if (evidence_path.exists() or evidence_path.is_symlink() or
+            _recorded_sessions(data, sample)):
+        raise ValueError("Cannot reject a source with existing GPU evaluation records")
+    return record
+
+
+def reject(output, run_dir, sha256, reason, reviewed_source):
+    """Record an explicit human review rejection for one rollout source."""
+    if reviewed_source is not True:
+        raise ValueError("Explicit --reviewed-source attestation required")
+    reason = reason.strip()
+    if not 30 <= len(reason) <= 2000:
+        raise ValueError("Review rejection reason must be 30-2000 characters")
+    if (output / "rewards.json").exists() or (output / "update_report.json").exists():
+        raise ValueError("Batch already scored or updated; cannot change source review")
+    data = json.loads((output / "rollout.json").read_text())
+    matches = [sample for sample in data["samples"]
+               if Path(sample["run_dir"]).resolve() == Path(run_dir).resolve()]
+    if len(matches) != 1:
+        raise ValueError("Review target must be exactly one recorded rollout sample")
+    sample = matches[0]
+    if sample["static_failed"]:
+        raise ValueError("Statically invalid source already receives the static rejection reward")
+    if sample["source_sha256"] != sha256:
+        raise ValueError("Typed source SHA-256 does not match the rollout")
+    details = inspect(sample["run_dir"])
+    if details["sha256"] != sha256 or details["request"]["task_id"] != data["task_id"]:
+        raise ValueError("Source inspection and rollout identity disagree")
+    folder = Path(sample["run_dir"])
+    if (folder / "review_approval.json").exists() or (folder / "review_revoked.json").exists():
+        raise ValueError("Cannot reject an already approved or revoked candidate")
+    evidence_path = folder / "experiment_records.jsonl"
+    if (evidence_path.exists() or evidence_path.is_symlink() or
+            _recorded_sessions(data, sample)):
+        raise ValueError("Cannot reject a sample with GPU execution records")
+    if (output / "evaluation.json").exists():
+        receipt = _receipt(output, data)
+        item = next(item for item in receipt["samples"]
+                    if item["run_dir"] == sample["run_dir"])
+        if item["sessions"]:
+            raise ValueError("Cannot reject a sample after GPU execution")
+    path = folder / "rl_review_rejection.json"
+    write(path, {"schema_version": 1,
+                 "record_type": "rl_manual_source_review_rejection",
+                 "rollout_sha256": digest(output / "rollout.json"),
+                 "run_dir": sample["run_dir"],
+                 "task_id": data["task_id"],
+                 "source_sha256": sha256,
+                 "reviewed_source": True,
+                 "reason": reason,
+                 "execution_performed": False})
+    print("Recorded reviewed rejection:", folder.name, sha256)
+
+
+def _all_non_gpu(data, output):
+    """True iff no sample needs GPU execution, with valid review evidence."""
+    return all(sample["static_failed"] or
+               _review_rejection(output, data, sample) is not None
+               for sample in data["samples"])
+
+
 def _receipt(output, data):
     """Validate recorded run identities and bind evidence to this rollout."""
     path = output / "evaluation.json"
@@ -168,9 +254,9 @@ def _receipt(output, data):
                      row.get("record_sha256")) for row in sessions]
         actual = [(row.get("timestamp"), row.get("status"),
                    _record_fingerprint(row)) for row in records]
-        if sample["static_failed"]:
+        if sample["static_failed"] or _review_rejection(output, data, sample):
             if expected or actual:
-                raise ValueError("Statically rejected source must not have GPU sessions")
+                raise ValueError("Non-executable/rejected source must not have GPU sessions")
         elif expected != actual:
             raise ValueError("Evaluation receipt does not match actual paired records")
     return receipt
@@ -218,12 +304,14 @@ def evaluate(output, acknowledged):
             raise ValueError("Source changed")
         if bool(validate((folder / "attempt-001.py").read_text())) != sample["static_failed"]:
             raise ValueError("Static validation changed")
-        if not sample["static_failed"]:
+        if not sample["static_failed"] and _review_rejection(output, data, sample) is None:
             if verify(folder)["source_sha256"] != sample["source_sha256"]:
                 raise ValueError("Exact source approval required")
-    if all(sample["static_failed"] or len(item["sessions"]) == 2
+    if all(sample["static_failed"] or
+           _review_rejection(output, data, sample) is not None or
+           len(item["sessions"]) == 2
            for sample, item in zip(data["samples"], receipt["samples"])):
-        if not path.exists() and all(sample["static_failed"] for sample in data["samples"]):
+        if not path.exists() and _all_non_gpu(data, output):
             _save_receipt(path, receipt)
             print(json.dumps(receipt, indent=2))
             return
@@ -231,7 +319,9 @@ def evaluate(output, acknowledged):
     # No automatic second session; the operator invokes this phase again later.
     # Persist each completed session before continuing, including failures.
     for sample, item in zip(data["samples"], receipt["samples"]):
-        if sample["static_failed"] or len(item["sessions"]) >= 2:
+        if (sample["static_failed"] or
+                _review_rejection(output, data, sample) is not None or
+                len(item["sessions"]) >= 2):
             continue
         result = execute_pair(Path(data["reference_run"]), Path(sample["run_dir"]),
             parent_sha256=data["reference_sha256"], child_sha256=sample["source_sha256"],
@@ -247,11 +337,27 @@ def evaluate(output, acknowledged):
 
 def score(output):
     data = json.loads((output / "rollout.json").read_text())
+    if data.get("reward_version") not in (VERSION, LEGACY_VERSION):
+        raise ValueError("Unsupported rollout reward policy version")
+    if not (output / "evaluation.json").exists() and _all_non_gpu(data, output):
+        # No candidate can execute: write the empty audit receipt without a
+        # meaningless GPU-risk acknowledgement or Docker invocation.
+        _save_receipt(output / "evaluation.json", {
+            "rollout_sha256": digest(output / "rollout.json"),
+            "samples": [{"run_dir": sample["run_dir"],
+                         "source_sha256": sample["source_sha256"],
+                         "sessions": []} for sample in data["samples"]]})
     receipt = _receipt(output, data)
-    if any(not sample["static_failed"] and len(item["sessions"]) != 2
+    if any(not sample["static_failed"] and
+           _review_rejection(output, data, sample) is None and
+           len(item["sessions"]) != 2
            for sample, item in zip(data["samples"], receipt["samples"])):
         raise ValueError("Complete two separately initiated GPU sessions before scoring")
-    result = {"reward_version": VERSION, "rollout_sha256": digest(output / "rollout.json"),
+    result = {"reward_version": VERSION, "rollout_reward_version": data["reward_version"],
+              "reward_policy_amendment": ("New manual review-rejection category introduced "
+                 "after sampling; previous numeric outcomes unchanged")
+                 if data["reward_version"] == LEGACY_VERSION else None,
+              "rollout_sha256": digest(output / "rollout.json"),
               "evaluation_sha256": digest(output / "evaluation.json"),
               "experimental_only": True, "samples": []}
     for sample in data["samples"]:
@@ -262,14 +368,18 @@ def score(output):
         failed = bool(validate(source))
         if failed != sample["static_failed"]:
             raise ValueError("Static status changed")
+        review = _review_rejection(output, data, sample)
         sessions = []
-        if not failed:
+        if not failed and review is None:
             verify(folder)
             sessions = _recorded_sessions(data, sample)
         value = reward(sessions, parent_hash=data["reference_sha256"],
-                       child_hash=sample["source_sha256"], static_failed=failed)
+                       child_hash=sample["source_sha256"], static_failed=failed,
+                       review_rejected=review is not None)
+        rejection_path = folder / "rl_review_rejection.json"
         result["samples"].append({
             "run_dir": str(folder), "reward": value,
+            "review_rejection_sha256": digest(rejection_path) if review else None,
             "evidence_sha256": digest(folder / "experiment_records.jsonl")
                 if (folder / "experiment_records.jsonl").exists() else None})
     write(output / "rewards.json", result)
@@ -280,8 +390,11 @@ def update(output):
     from peft import get_peft_model_state_dict, PeftModel
     data = json.loads((output/"rollout.json").read_text())
     rewards = json.loads((output/"rewards.json").read_text())
-    if rewards["rollout_sha256"] != digest(output/"rollout.json") or data["reward_version"] != VERSION:
-        raise ValueError("Rollout identity changed")
+    if (rewards["rollout_sha256"] != digest(output/"rollout.json") or
+            data.get("reward_version") not in (VERSION, LEGACY_VERSION) or
+            rewards.get("reward_version") != VERSION or
+            rewards.get("rollout_reward_version") != data["reward_version"]):
+        raise ValueError("Rollout/reward policy identity changed")
     receipt = _receipt(output, data)
     if rewards.get("evaluation_sha256") != digest(output / "evaluation.json"):
         raise ValueError("Evaluation evidence changed after scoring")
@@ -298,15 +411,22 @@ def update(output):
         if item["run_dir"] != sample["run_dir"] or digest(folder/"attempt-001.py") != sample["source_sha256"]:
             raise ValueError("Reward action identity changed")
         failed = bool(validate((folder/"attempt-001.py").read_text()))
+        review = _review_rejection(output, data, sample)
+        rejection_path = folder / "rl_review_rejection.json"
+        if item.get("review_rejection_sha256") != (digest(rejection_path) if review else None):
+            raise ValueError("Review rejection evidence changed after scoring")
         sessions = []
-        if not failed:
+        if not failed and review is None:
             verify(folder)
             sessions = _recorded_sessions(data, sample)
         recomputed = reward(sessions, parent_hash=data["reference_sha256"],
-                            child_hash=sample["source_sha256"], static_failed=failed)
+                            child_hash=sample["source_sha256"], static_failed=failed,
+                            review_rejected=review is not None)
         if recomputed != item["reward"]:
             raise ValueError("Reward differs from current evidence")
-    if any(not sample["static_failed"] and len(item["sessions"]) != 2
+    if any(not sample["static_failed"] and
+           _review_rejection(output, data, sample) is None and
+           len(item["sessions"]) != 2
            for sample, item in zip(data["samples"], receipt["samples"])):
         raise ValueError("Incomplete GPU evaluation receipt")
     selected = [(s,r) for s,r in zip(data["samples"], rewards["samples"])
@@ -368,20 +488,32 @@ def update(output):
         "losses":losses,"used_samples":len(selected),"changed_adapter_tensors":changed,
         "reload_weights_exact":True,"quality_improvement_demonstrated":False,
         "reward_sha256":digest(output/"rewards.json"),
+        "reward_version": rewards["reward_version"],
+        "rollout_reward_version": rewards["rollout_reward_version"],
+        "reward_policy_amendment": rewards.get("reward_policy_amendment"),
         "limitations":"One bounded update, no KL regularizer or multi-iteration scheduler. Not GRPO/PPO; no deployment."})
     print("Updated adapter; exact saved-weight reload verified.",flush=True)
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("phase",choices=["rollout","evaluate","score","update"])
+    p.add_argument("phase",choices=["rollout","reject","evaluate","score","update"])
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--parent",type=Path,default=ROOT/"autokernel_runs/run-6fmzpl30")
     p.add_argument("--samples",type=int,default=2)
     p.add_argument("--adapter",type=Path,help="Optional prior adapter for a fresh on-policy batch")
     p.add_argument("--acknowledge-gpu-container-risk",action="store_true")
+    p.add_argument("--run-dir",type=Path,help="Exact rollout candidate to manually reject")
+    p.add_argument("--sha256",help="Full hash from source inspection")
+    p.add_argument("--reason",help="Detailed reason for rejecting reviewed source")
+    p.add_argument("--reviewed-source",action="store_true",
+                   help="Attest to reviewing the exact source before rejecting")
     a=p.parse_args()
     if a.phase=="rollout": rollout(a.output,a.parent,a.samples,a.adapter)
+    elif a.phase=="reject":
+        if not a.run_dir or not a.sha256 or not a.reason:
+            p.error("reject requires --run-dir, --sha256 and --reason")
+        reject(a.output,a.run_dir,a.sha256,a.reason,a.reviewed_source)
     elif a.phase=="evaluate": evaluate(a.output,a.acknowledge_gpu_container_risk)
     elif a.phase=="score": score(a.output)
     else: update(a.output)
