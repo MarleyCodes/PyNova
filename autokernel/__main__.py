@@ -3,6 +3,7 @@
 import argparse
 from dataclasses import asdict
 from datetime import datetime, timezone
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -62,6 +63,17 @@ def run(args, request=generate, *, initial_prompt: str | None = None, lineage: d
                 issues = validate(source)
                 record("validation", attempt=attempt, snapshot=snapshot,
                        passed=not issues, issues=[asdict(issue) for issue in issues])
+                # Structural validity and novelty are separate checks.
+                # The parent has already passed static checks and GPU review:
+                # returning the identical bytes is not an optimization.
+                digest = hashlib.sha256(source.encode("utf-8")).hexdigest()
+                novelty = (
+                    "duplicate_parent" if lineage is not None
+                    and digest == lineage["parent_sha256"] else "new"
+                )
+                if lineage is not None:
+                    record("novelty", attempt=attempt, source_sha256=digest,
+                           parent_sha256=lineage["parent_sha256"], status=novelty)
                 entry = candidate_record(
                     run_dir=run_dir, attempt=attempt, snapshot=snapshot, task_id=task_id,
                     source=source, issues=issues, model=args.model,
@@ -73,6 +85,8 @@ def run(args, request=generate, *, initial_prompt: str | None = None, lineage: d
                     entry["parent_run_id"] = lineage["parent_run_id"]
                     entry["parent_sha256"] = lineage["parent_sha256"]
                     entry["parent_evaluation_status"] = lineage["parent_evaluation_status"]
+                    entry["novelty_check"] = {"status": novelty,
+                                              "parent_sha256": lineage["parent_sha256"]}
                 entry["source_extraction"] = (
                     "single_python_fence_v1" if getattr(args, "extract_single_code_block", False)
                     else "strict_v1"
@@ -81,7 +95,7 @@ def run(args, request=generate, *, initial_prompt: str | None = None, lineage: d
                 record("candidate_registered", attempt=attempt,
                        source_sha256=entry["source_sha256"],
                        evaluation_status="not_run")
-                if not issues:
+                if not issues and novelty == "new":
                     request_info = register_evaluation_request(run_dir, entry)
                     record("evaluation_pending", attempt=attempt,
                            source_sha256=entry["source_sha256"],
@@ -100,6 +114,24 @@ def run(args, request=generate, *, initial_prompt: str | None = None, lineage: d
                         print(f"Trusted fixture: {fixture_result['status']} (NOT the Qwen candidate)")
                     record("finished", status="static_pass", attempt=attempt)
                     return 0
+                if novelty == "duplicate_parent":
+                    # No evaluation request is created for an unchanged parent.
+                    # A new attempt still requires exact-source review and approval.
+                    record("optimization_rejected", attempt=attempt,
+                           reason="duplicate_parent", source_sha256=digest)
+                    print(f"Attempt {attempt} rejected: identical to evaluated parent "
+                          f"({digest}). No new optimization.", flush=True)
+                    prompt = (
+                        f"{base_prompt}\n\n"
+                        "RETRY REQUIRED: your previous response was byte-for-byte identical "
+                        "to the evaluated parent source. This is not an optimization.\n"
+                        "Produce a genuinely changed implementation or launch strategy "
+                        "(for example, explore num_warps, tiles or row indexing) "
+                        "while preserving the reference operation on every required input.\n"
+                        "Do NOT make only cosmetic whitespace or comment changes. "
+                        "Return complete Python source only."
+                    )
+                    continue
                 report = feedback(issues)
                 print(f"Attempt {attempt} failed structural checks:\n{report}", flush=True)
                 prompt = (f"{base_prompt}\n\nRewrite the previous source to address every issue.\n"
