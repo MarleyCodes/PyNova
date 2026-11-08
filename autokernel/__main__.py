@@ -15,14 +15,20 @@ from .records import TASK_ID, candidate_record, register_candidate, register_eva
 from .task_catalog import EVALUATIONS
 
 
-def run(args, request=generate, *, initial_prompt: str | None = None, lineage: dict | None = None) -> int:
+def run(args, request=generate, *, initial_prompt: str | None = None,
+        lineage: dict | None = None, excluded_source_hashes: frozenset[str] = frozenset(),
+        on_run_created=None) -> int:
     task_id = getattr(args, "task", TASK_ID)
     if task_id not in EVALUATIONS:
         raise ValueError(f"Unsupported GPU evaluation task: {task_id}")
     if getattr(args, "benchmark_trusted_fixture", False) and task_id != TASK_ID:
         raise ValueError("The trusted fixture is specific to the polynomial task")
+    if excluded_source_hashes and lineage is None:
+        raise ValueError("Sibling hash exclusions require optimization lineage")
     args.runs_dir.mkdir(parents=True, exist_ok=True)
     run_dir = Path(mkdtemp(prefix="run-", dir=args.runs_dir))
+    if on_run_created is not None:
+        on_run_created(run_dir)
     print(f"Run directory: {run_dir}", flush=True)
 
     with (run_dir / "events.jsonl").open("x", encoding="utf-8") as log:
@@ -69,7 +75,8 @@ def run(args, request=generate, *, initial_prompt: str | None = None, lineage: d
                 digest = hashlib.sha256(source.encode("utf-8")).hexdigest()
                 novelty = (
                     "duplicate_parent" if lineage is not None
-                    and digest == lineage["parent_sha256"] else "new"
+                    and digest == lineage["parent_sha256"] else
+                    "duplicate_sibling" if digest in excluded_source_hashes else "new"
                 )
                 if lineage is not None:
                     record("novelty", attempt=attempt, source_sha256=digest,
@@ -114,17 +121,18 @@ def run(args, request=generate, *, initial_prompt: str | None = None, lineage: d
                         print(f"Trusted fixture: {fixture_result['status']} (NOT the Qwen candidate)")
                     record("finished", status="static_pass", attempt=attempt)
                     return 0
-                if novelty == "duplicate_parent":
-                    # No evaluation request is created for an unchanged parent.
-                    # A new attempt still requires exact-source review and approval.
+                if novelty in {"duplicate_parent", "duplicate_sibling"}:
+                    # No evaluation request for a copy of parent or accepted sibling.
+                    duplicate_of = ("evaluated parent" if novelty == "duplicate_parent"
+                                    else "another candidate already accepted by this search")
                     record("optimization_rejected", attempt=attempt,
-                           reason="duplicate_parent", source_sha256=digest)
-                    print(f"Attempt {attempt} rejected: identical to evaluated parent "
+                           reason=novelty, source_sha256=digest)
+                    print(f"Attempt {attempt} rejected: identical to {duplicate_of} "
                           f"({digest}). No new optimization.", flush=True)
                     prompt = (
                         f"{base_prompt}\n\n"
                         "RETRY REQUIRED: your previous response was byte-for-byte identical "
-                        "to the evaluated parent source. This is not an optimization.\n"
+                        f"to {duplicate_of}. This is not an optimization.\n"
                         "Produce a genuinely changed implementation or launch strategy "
                         "(for example, explore num_warps, tiles or row indexing) "
                         "while preserving the reference operation on every required input.\n"
