@@ -31,6 +31,13 @@ def candidate(x):
     return y
 '''
 
+# A changed launch configuration: still structurally valid, not claimed faster.
+REVISED_SOURCE = SOURCE.replace(
+    "kernel[(triton.cdiv(x.numel(), 1024),)](x, y, x.numel(), 1024)",
+    "kernel[(triton.cdiv(x.numel(), 512),)](x, y, x.numel(), 512)",
+)
+assert REVISED_SOURCE != SOURCE
+
 
 class IterateTests(unittest.TestCase):
     def setUp(self):
@@ -74,7 +81,7 @@ class IterateTests(unittest.TestCase):
     def test_successful_feedback_generates_new_snapshot_and_lineage(self):
         self.approve()
         self.evaluated()
-        request = Mock(return_value=SOURCE)
+        request = Mock(return_value=REVISED_SOURCE)
         args = [str(self.parent), '--runs-dir', str(self.root / 'new_runs'), '--max-attempts', '1']
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(args, request=request), 0)
@@ -94,6 +101,50 @@ class IterateTests(unittest.TestCase):
         self.assertFalse((child / 'review_approval.json').exists())
         self.assertFalse((child / 'experiment_records.jsonl').exists())
         self.assertIn('0.5000x', (child / 'attempt-001.prompt.txt').read_text())
+
+
+    def test_duplicate_parent_is_rejected_then_repaired(self):
+        self.approve()
+        self.evaluated()
+        request = Mock(side_effect=[SOURCE, REVISED_SOURCE])
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = main([str(self.parent), '--runs-dir', str(self.root / 'new_runs'),
+                         '--max-attempts', '2'], request=request)
+        self.assertEqual(code, 0)
+        self.assertEqual(request.call_count, 2)
+        self.assertIn('RETRY REQUIRED', request.call_args_list[1].args[0])
+        self.assertIn('byte-for-byte identical', request.call_args_list[1].args[0])
+        child, = (self.root / 'new_runs').iterdir()
+        snapshots = sorted(child.glob('attempt-*.py'))
+        self.assertEqual([p.read_text() for p in snapshots], [SOURCE, REVISED_SOURCE])
+        candidates = [json.loads(line) for line in (child / 'candidates.jsonl').read_text().splitlines()]
+        self.assertEqual(candidates[0]['static_validation']['status'], 'passed')
+        self.assertEqual(candidates[0]['novelty_check']['status'], 'duplicate_parent')
+        self.assertEqual(candidates[1]['novelty_check']['status'], 'new')
+        requested = json.loads((child / 'evaluation_request.json').read_text())
+        self.assertEqual(requested['attempt'], 2)
+        self.assertEqual(requested['source_sha256'], candidates[1]['source_sha256'])
+        self.assertNotEqual(requested['source_sha256'], self.digest)
+        events = [json.loads(line) for line in (child / 'events.jsonl').read_text().splitlines()]
+        self.assertEqual(len([e for e in events if e['event'] == 'optimization_rejected']), 1)
+        self.assertEqual(len([e for e in events if e['event'] == 'evaluation_pending']), 1)
+        self.assertFalse((child / 'review_approval.json').exists())
+
+    def test_repeated_duplicate_exhausts_without_evaluation_request(self):
+        self.approve()
+        self.evaluated()
+        request = Mock(return_value=SOURCE)
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = main([str(self.parent), '--runs-dir', str(self.root / 'new_runs'),
+                         '--max-attempts', '3'], request=request)
+        self.assertEqual(code, 1)
+        self.assertEqual(request.call_count, 3)
+        child, = (self.root / 'new_runs').iterdir()
+        self.assertFalse((child / 'evaluation_request.json').exists())
+        self.assertEqual(len(list(child.glob('attempt-*.py'))), 3)
+        entries = [json.loads(line) for line in (child / 'candidates.jsonl').read_text().splitlines()]
+        self.assertTrue(all(e['novelty_check']['status'] == 'duplicate_parent' for e in entries))
+        self.assertTrue(all(e['static_validation']['status'] == 'passed' for e in entries))
 
     def test_incorrect_candidate_supplies_failure_feedback_without_benchmarks(self):
         self.approve()
@@ -136,7 +187,7 @@ class IterateTests(unittest.TestCase):
     def test_opt_in_extraction_reaches_child_controller(self):
         self.approve()
         self.evaluated()
-        request = Mock(return_value=SOURCE)
+        request = Mock(return_value=REVISED_SOURCE)
         with contextlib.redirect_stdout(io.StringIO()):
             code = main([str(self.parent), '--extract-single-code-block',
                          '--max-attempts', '1',
@@ -206,7 +257,7 @@ class IterateTests(unittest.TestCase):
     def test_static_repair_retains_evaluation_context(self):
         self.approve()
         self.evaluated()
-        request = Mock(side_effect=['invalid(', SOURCE])
+        request = Mock(side_effect=['invalid(', REVISED_SOURCE])
         with contextlib.redirect_stdout(io.StringIO()):
             code = main([str(self.parent), '--max-attempts', '2',
                          '--runs-dir', str(self.root / 'new_runs')], request=request)
