@@ -77,10 +77,19 @@ def validate(source: str) -> list[Issue]:
         }
         if not launched:
             issues.append(Issue("launch", "Launch a module-level @triton.jit kernel with kernel[grid](...).", wrapper.lineno))
+        issues.extend(check_wrapper_calls(wrapper, kernels))
         kernels = {name: kernels[name] for name in sorted(launched)}
 
     for kernel in kernels.values():
         calls = [node for node in function_body(kernel) if isinstance(node, ast.Call)]
+        for call in calls:
+            if (path(call.func) == "tl.exp"
+                    and any(keyword.arg == "mask" for keyword in call.keywords)):
+                issues.append(Issue(
+                    "unsupported_triton_keyword",
+                    "tl.exp does not accept mask=; mask tl.load/tl.store instead.",
+                    call.lineno,
+                ))
         for operation in ("program_id", "arange", "load", "store"):
             matches = [call for call in calls if path(call.func) == f"tl.{operation}"]
             if not matches:
@@ -90,6 +99,73 @@ def validate(source: str) -> list[Issue]:
                     if not any(keyword.arg == "mask" and not isinstance(keyword.value, ast.Constant)
                                for keyword in call.keywords):
                         issues.append(Issue("mask", f"Pass a bounds expression as mask= to tl.{operation}.", call.lineno))
+    return issues
+
+
+
+# These checks reject identifiable API and launch mistakes. They cannot prove
+# mathematical correctness; only the reviewed GPU evaluator can do that.
+TRITON_LAUNCH_OPTIONS = frozenset({
+    "num_warps", "num_stages", "num_ctas", "enable_fp_fusion", "maxnreg",
+    "launch_cooperative_grid",
+})
+
+
+def check_wrapper_calls(wrapper: ast.FunctionDef,
+                        kernels: dict[str, ast.FunctionDef]) -> list[Issue]:
+    issues = []
+    nodes = list(function_body(wrapper))
+    tuple_bindings = set()
+    for node in nodes:
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Tuple):
+            tuple_bindings.update(
+                target.id for target in node.targets if isinstance(target, ast.Name)
+            )
+        elif (isinstance(node, ast.AnnAssign)
+              and isinstance(node.target, ast.Name)
+              and isinstance(node.value, ast.Tuple)):
+            tuple_bindings.add(node.target.id)
+
+    for node in nodes:
+        if not isinstance(node, ast.Call):
+            continue
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "ptr":
+            issues.append(Issue(
+                "tensor_ptr",
+                "PyTorch tensors do not have a .ptr() method; pass the tensor directly.",
+                node.lineno,
+            ))
+        if not isinstance(node.func, ast.Subscript):
+            continue
+        target = node.func.value
+        if not isinstance(target, ast.Name) or target.id not in kernels:
+            continue
+
+        grid = node.func.slice
+        if (isinstance(grid, ast.Tuple) and len(grid.elts) == 1
+                and isinstance(grid.elts[0], ast.Name)
+                and grid.elts[0].id in tuple_bindings):
+            issues.append(Issue(
+                "nested_grid",
+                "The grid variable is already a tuple: use kernel[grid](...), "
+                "not kernel[(grid,)](...).",
+                node.lineno,
+            ))
+
+        kernel = kernels[target.id]
+        parameters = {
+            arg.arg for arg in kernel.args.posonlyargs + kernel.args.args
+        }
+        for keyword in node.keywords:
+            if (keyword.arg is not None
+                    and keyword.arg not in parameters
+                    and keyword.arg not in TRITON_LAUNCH_OPTIONS):
+                issues.append(Issue(
+                    "launch_keyword",
+                    f"Unknown launch argument {keyword.arg!r} for {target.id}; "
+                    "use a declared kernel parameter or a valid Triton launch option.",
+                    node.lineno,
+                ))
     return issues
 
 
