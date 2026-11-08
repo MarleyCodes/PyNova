@@ -63,6 +63,11 @@ EVALUATIONS[SILU_TASK] = EvaluationSpec(
 
 EVALUATIONS[TANH_TASK] = EVALUATIONS[SILU_TASK]
 
+EVALUATIONS["elementwise_clamp_004"] = EVALUATIONS[SILU_TASK]
+EVALUATIONS["reduction_variance_004"] = EVALUATIONS[SUM_TASK]
+for task_id in ("normalization_logsoftmax_002", "normalization_layernorm_003", "normalization_rmsnorm_004"):
+    EVALUATIONS[task_id] = EvaluationSpec(_ROW_BENCHMARKS, _ROW_CASES, atol=1e-4, rtol=1e-4)
+
 
 @dataclass(frozen=True)
 class TaskSpec:

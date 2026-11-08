@@ -56,7 +56,7 @@ def run(args, request=generate, *, initial_prompt: str | None = None, lineage: d
                     (run_dir / f"{stem}.prompt.txt").write_text(prompt, encoding="utf-8")
                     raw = request(prompt, args.model, args.timeout)
                     (run_dir / f"{stem}.response.txt").write_text(raw, encoding="utf-8")
-                    source = extract_source(raw)
+                    source = extract_source(raw, allow_surrounding_prose=getattr(args, "extract_single_code_block", False))
                 snapshot = f"{stem}.py"
                 (run_dir / snapshot).write_text(source, encoding="utf-8")
                 issues = validate(source)
@@ -73,6 +73,10 @@ def run(args, request=generate, *, initial_prompt: str | None = None, lineage: d
                     entry["parent_run_id"] = lineage["parent_run_id"]
                     entry["parent_sha256"] = lineage["parent_sha256"]
                     entry["parent_evaluation_status"] = lineage["parent_evaluation_status"]
+                entry["source_extraction"] = (
+                    "single_python_fence_v1" if getattr(args, "extract_single_code_block", False)
+                    else "strict_v1"
+                )
                 register_candidate(run_dir, entry)
                 record("candidate_registered", attempt=attempt,
                        source_sha256=entry["source_sha256"],
@@ -116,6 +120,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", choices=EVALUATIONS, default=TASK_ID,
                         help="trusted task specification for the candidate")
+    parser.add_argument("--extract-single-code-block", action="store_true",
+                        help="accept one complete Python code block surrounded by prose")
     parser.add_argument("--model", default="qwen2.5-coder:7b-instruct")
     parser.add_argument("--max-attempts", type=int, default=4,
                         help="total snapshots, including the initial generation or seed (default: 4)")

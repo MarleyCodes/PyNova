@@ -34,8 +34,10 @@ def test_catalog_splits_and_worker_support():
     assert {t.family for t in TASKS if t.split == 'train'}.isdisjoint(
         {t.family for t in TASKS if t.split == 'test'})
     assert [t.task_id for t in TASKS if t.runner_supported] == [
-        'elementwise_polynomial_001', 'elementwise_silu_002', 'elementwise_tanh_affine_003',
-        'reduction_sum_001', 'reduction_mean_002', 'reduction_max_003', 'normalization_softmax_001',
+        'elementwise_polynomial_001', 'elementwise_silu_002', 'elementwise_tanh_affine_003', 'elementwise_clamp_004',
+        'reduction_sum_001', 'reduction_mean_002', 'reduction_max_003', 'reduction_variance_004',
+        'normalization_softmax_001', 'normalization_logsoftmax_002',
+        'normalization_layernorm_003', 'normalization_rmsnorm_004',
     ]
     assert get_task('elementwise_polynomial_001').reference_expression == 'return x*x + 2*x + 1'
 

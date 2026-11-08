@@ -1,0 +1,360 @@
+{
+  "suite_version": 2,
+  "evaluation_version": 1,
+  "generation": {
+    "do_sample": false,
+    "max_new_tokens": 1536,
+    "seed": 42
+  },
+  "attempts_per_task": 1,
+  "repairs_allowed": false,
+  "tasks": [
+    {
+      "task_id": "normalization_softmax_001",
+      "split": "validation",
+      "prompt": "Implement Softmax over last dimension in Triton for task normalization_softmax_001.\nTrusted PyTorch reference(x): return torch.softmax(x, dim=-1)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs. For softmax, subtract the row maximum before exponentiating.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+      "prompt_sha256": "6e23342b1cbf1513f10b9b09da526a629054c66c7c5afbc138e49896bbacadd8",
+      "evaluation": {
+        "benchmark_shapes": [
+          [
+            128,
+            257
+          ],
+          [
+            512,
+            1024
+          ],
+          [
+            1024,
+            2049
+          ],
+          [
+            4096,
+            1024
+          ]
+        ],
+        "extra_cases": [
+          [
+            "random",
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            "random",
+            [
+              0,
+              33
+            ]
+          ],
+          [
+            "random",
+            [
+              7,
+              257
+            ]
+          ],
+          [
+            "random",
+            [
+              9,
+              1025
+            ]
+          ],
+          [
+            "strided",
+            [
+              5,
+              65
+            ]
+          ],
+          [
+            "zeros",
+            [
+              3,
+              129
+            ]
+          ],
+          [
+            "shifted",
+            [
+              5,
+              513
+            ]
+          ],
+          [
+            "alternating",
+            [
+              7,
+              513
+            ]
+          ]
+        ],
+        "atol": 1e-06,
+        "rtol": 0.0001
+      }
+    },
+    {
+      "task_id": "normalization_logsoftmax_002",
+      "split": "validation",
+      "prompt": "Implement Log softmax over last dimension in Triton for task normalization_logsoftmax_002.\nTrusted PyTorch reference(x): return torch.log_softmax(x, dim=-1)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+      "prompt_sha256": "9de8b228f28ba37610c37facbcee1e812d3d9bfd26ff3098891449b0fc15f567",
+      "evaluation": {
+        "benchmark_shapes": [
+          [
+            128,
+            257
+          ],
+          [
+            512,
+            1024
+          ],
+          [
+            1024,
+            2049
+          ],
+          [
+            4096,
+            1024
+          ]
+        ],
+        "extra_cases": [
+          [
+            "random",
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            "random",
+            [
+              0,
+              33
+            ]
+          ],
+          [
+            "random",
+            [
+              7,
+              257
+            ]
+          ],
+          [
+            "random",
+            [
+              9,
+              1025
+            ]
+          ],
+          [
+            "strided",
+            [
+              5,
+              65
+            ]
+          ],
+          [
+            "zeros",
+            [
+              3,
+              129
+            ]
+          ],
+          [
+            "shifted",
+            [
+              5,
+              513
+            ]
+          ],
+          [
+            "alternating",
+            [
+              7,
+              513
+            ]
+          ]
+        ],
+        "atol": 0.0001,
+        "rtol": 0.0001
+      }
+    },
+    {
+      "task_id": "normalization_layernorm_003",
+      "split": "validation",
+      "prompt": "Implement Layer normalization with epsilon 1e-5 in Triton for task normalization_layernorm_003.\nTrusted PyTorch reference(x): return torch.nn.functional.layer_norm(x, (x.shape[-1],), eps=1e-5)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+      "prompt_sha256": "445a8b0643fe2fbc5b14f9b169d447d10e2591885bb2515a06d41a1886612b5d",
+      "evaluation": {
+        "benchmark_shapes": [
+          [
+            128,
+            257
+          ],
+          [
+            512,
+            1024
+          ],
+          [
+            1024,
+            2049
+          ],
+          [
+            4096,
+            1024
+          ]
+        ],
+        "extra_cases": [
+          [
+            "random",
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            "random",
+            [
+              0,
+              33
+            ]
+          ],
+          [
+            "random",
+            [
+              7,
+              257
+            ]
+          ],
+          [
+            "random",
+            [
+              9,
+              1025
+            ]
+          ],
+          [
+            "strided",
+            [
+              5,
+              65
+            ]
+          ],
+          [
+            "zeros",
+            [
+              3,
+              129
+            ]
+          ],
+          [
+            "shifted",
+            [
+              5,
+              513
+            ]
+          ],
+          [
+            "alternating",
+            [
+              7,
+              513
+            ]
+          ]
+        ],
+        "atol": 0.0001,
+        "rtol": 0.0001
+      }
+    },
+    {
+      "task_id": "normalization_rmsnorm_004",
+      "split": "validation",
+      "prompt": "Implement RMS normalization with epsilon 1e-5 in Triton for task normalization_rmsnorm_004.\nTrusted PyTorch reference(x): return x * torch.rsqrt(torch.mean(x*x, dim=-1, keepdim=True) + 1e-5)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+      "prompt_sha256": "7b84556e1d06011c607add3995c85ef53529656d94d00cb5b7263cf01f3c33f3",
+      "evaluation": {
+        "benchmark_shapes": [
+          [
+            128,
+            257
+          ],
+          [
+            512,
+            1024
+          ],
+          [
+            1024,
+            2049
+          ],
+          [
+            4096,
+            1024
+          ]
+        ],
+        "extra_cases": [
+          [
+            "random",
+            [
+              1,
+              1
+            ]
+          ],
+          [
+            "random",
+            [
+              0,
+              33
+            ]
+          ],
+          [
+            "random",
+            [
+              7,
+              257
+            ]
+          ],
+          [
+            "random",
+            [
+              9,
+              1025
+            ]
+          ],
+          [
+            "strided",
+            [
+              5,
+              65
+            ]
+          ],
+          [
+            "zeros",
+            [
+              3,
+              129
+            ]
+          ],
+          [
+            "shifted",
+            [
+              5,
+              513
+            ]
+          ],
+          [
+            "alternating",
+            [
+              7,
+              513
+            ]
+          ]
+        ],
+        "atol": 0.0001,
+        "rtol": 0.0001
+      }
+    }
+  ],
+  "purpose": "Fixed development validation; repeated use is not untouched final testing. Matrix test family remains reserved.",
+  "source_extraction": "single_python_fence_v1",
+  "change_from_v1": "Allow exactly one complete Python code fence surrounded by prose, before unchanged structural validation. Prompts, task workloads and generation settings are unchanged."
+}

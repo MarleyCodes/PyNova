@@ -1,4 +1,5 @@
 """Local supervised adapter smoke test. Never executes generated kernel source."""
+import argparse
 import hashlib
 import importlib.metadata
 import json
@@ -13,9 +14,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dataset", type=Path, default=ROOT / "datasets/v09/assisted_pilot/sft_train.jsonl")
+    parser.add_argument("--epochs", type=int, default=1)
+    args = parser.parse_args()
+    if not 1 <= args.epochs <= 10:
+        parser.error("epochs must be between 1 and 10")
     torch.manual_seed(42)
     checkpoint = json.loads((ROOT / "training/base_checkpoint.json").read_text())
-    dataset = ROOT / "datasets/v09/assisted_pilot/sft_train.jsonl"
+    dataset = args.dataset.resolve()
     raw = dataset.read_bytes()
     rows = [json.loads(line) for line in raw.splitlines()]
     if not rows or any(row["metadata"]["split"] != "train" for row in rows):
@@ -55,7 +62,7 @@ def main():
     losses = []
     torch.cuda.reset_peak_memory_stats()
     model.train()
-    for step, (tokens, labels) in enumerate(batches, 1):
+    for step, (tokens, labels) in enumerate(batches * args.epochs, 1):
         inputs = torch.tensor([tokens], device="cuda")
         targets = torch.tensor([labels], device="cuda")
         optimizer.zero_grad(set_to_none=True)
@@ -66,13 +73,14 @@ def main():
         norm = torch.nn.utils.clip_grad_norm_(trainable, 1.0, error_if_nonfinite=True)
         optimizer.step()
         losses.append(float(loss.detach()))
-        print(f"Step {step}/{len(batches)} loss={losses[-1]:.4f} gradient_norm={norm:.4f}", flush=True)
+        print(f"Step {step}/{len(batches) * args.epochs} loss={losses[-1]:.4f} gradient_norm={norm:.4f}", flush=True)
     after = {name: value.detach().cpu().clone()
              for name, value in get_peft_model_state_dict(model).items()}
     changed = sum(not torch.equal(before[name], value) for name, value in after.items())
     if not changed:
         raise RuntimeError("Adapter weights did not change")
     output = Path(tempfile.mkdtemp(prefix="qlora-smoke-", dir=ROOT / "training"))
+    (output / "training_data.jsonl").write_bytes(raw)
     model.save_pretrained(output / "adapter", safe_serialization=True)
     tokenizer.save_pretrained(output / "adapter")
     model.eval()
@@ -92,7 +100,7 @@ def main():
         "status": "passed", "purpose": "training plumbing only; model quality not evaluated",
         "checkpoint": checkpoint, "dataset_sha256": hashlib.sha256(raw).hexdigest(),
         "run_ids": [r["metadata"]["run_id"] for r in rows],
-        "examples": len(rows), "steps": len(losses), "losses": losses,
+        "examples": len(rows), "epochs": args.epochs, "steps": len(losses), "losses": losses,
         "seed": 42, "learning_rate": 1e-4, "batch_size": 1,
         "lora_rank": 8, "lora_alpha": 16, "target_modules": ["q_proj", "v_proj"],
         "token_lengths": [len(x[0]) for x in batches],

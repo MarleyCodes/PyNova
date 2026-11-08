@@ -59,7 +59,17 @@ def generate(prompt: str, model: str, timeout: float) -> str:
     return result["response"]
 
 
-def extract_source(response: str) -> str:
+def extract_source(response: str, *, allow_surrounding_prose: bool = False) -> str:
     source = response.strip()
+    if allow_surrounding_prose:
+        # Select only an unambiguous, complete Python code block. Any other
+        # fence structure remains intact for ordinary syntax validation.
+        markers = list(re.finditer(r"(?m)^[ \t]*```[^\r\n]*$", source))
+        if len(markers) == 2:
+            opening, closing = markers
+            if (re.fullmatch(r"[ \t]*```(?:python|py)?[ \t]*\r?", opening.group(), re.IGNORECASE)
+                    and re.fullmatch(r"[ \t]*```[ \t]*\r?", closing.group())):
+                return source[opening.end():closing.start()].strip("\r\n") + "\n"
+        return source + "\n"
     fenced = re.fullmatch(r"```(?:python|py)?[ \t]*\r?\n(.*?)\r?\n```", source, re.DOTALL | re.IGNORECASE)
     return (fenced[1] if fenced else source) + "\n"

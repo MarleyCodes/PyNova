@@ -103,3 +103,22 @@ class LoopTests(unittest.TestCase):
         result, events, snapshots = self.run_case(Mock(side_effect=TimeoutError("timed out")), 2)
         self.assertEqual((result, snapshots), (2, []))
         self.assertEqual(events[-1]["status"], "error")
+
+
+class ExtractionPolicyTests(unittest.TestCase):
+    def test_optional_single_block_preserves_code(self):
+        fence = chr(96) * 3
+        response = "Explanation\n" + fence + "python\n" + SOURCE + fence + "\nMore prose"
+        self.assertEqual(extract_source(response, allow_surrounding_prose=True), SOURCE)
+        self.assertIn("More prose", extract_source(response))
+
+    def test_ambiguous_and_incomplete_fences_are_not_selected(self):
+        fence = chr(96) * 3
+        responses = [
+            fence + "python\n" + SOURCE,
+            fence + "python\n" + SOURCE + fence + "\n" + fence + "python\n" + SOURCE + fence,
+            fence + "bash\necho hello\n" + fence,
+        ]
+        for response in responses:
+            with self.subTest(response=response):
+                self.assertEqual(extract_source(response, allow_surrounding_prose=True), response.strip() + "\n")
