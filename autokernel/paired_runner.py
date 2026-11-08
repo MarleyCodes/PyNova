@@ -122,8 +122,43 @@ def _parse_paired_result(output: str, parent_hash: str, child_hash: str, task_id
     return result
 
 
+def _verify_shared_parent_lineage(parent_details: dict, child_details: dict,
+                                  task_id: str) -> None:
+    """Allow direct comparison of siblings only with one verified reviewed ancestor.
+
+    Both sources remain independently approved. Never silently reinterpret a
+    mismatched direct parent-child lineage as permission to compare siblings.
+    """
+    if parent_details["run_dir"] == child_details["run_dir"]:
+        raise RunnerError("Sibling comparison requires two distinct runs")
+    left, right = [], []
+    for details in (parent_details, child_details):
+        path = details["run_dir"] / "lineage.json"
+        lineage = _load_json_file(path)
+        ancestor_run = lineage.get("parent_run_id")
+        ancestor_hash = lineage.get("parent_sha256")
+        if (lineage.get("record_type") != "optimization_lineage"
+                or lineage.get("task_id") != task_id
+                or not isinstance(ancestor_run, str)
+                or not re.fullmatch(r"run-[a-zA-Z0-9_-]+", ancestor_run)
+                or ancestor_run == details["run_dir"].name
+                or not isinstance(ancestor_hash, str)
+                or not re.fullmatch(r"[a-f0-9]{64}", ancestor_hash)):
+            raise RunnerError("Invalid shared-parent sibling lineage")
+        left.append((ancestor_run, ancestor_hash))
+        right.append(details["run_dir"].parent)
+    if left[0] != left[1] or right[0] != right[1]:
+        raise RunnerError("Sibling sources do not share the same original parent identity")
+    # The original parent itself must still have a matching non-revoked review.
+    root = right[0] / left[0][0]
+    approval = verify(root)
+    if approval["task_id"] != task_id or approval["source_sha256"] != left[0][1]:
+        raise RunnerError("Sibling origin source hash or task is inconsistent")
+
+
 def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
                  child_sha256: str, acknowledged: bool, timeout: float = 600,
+                 compare_siblings: bool = False,
                  image_lookup=_image_id, runner=_run_bounded):
     """Run one reviewed pair; use injected hooks for non-Docker regression tests."""
     if not acknowledged:
@@ -144,16 +179,21 @@ def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
             raise RunnerError("Paired runs must be for the same supported task")
         if parent_details["run_dir"] == child_details["run_dir"] and parent_sha256 != child_sha256:
             raise RunnerError("Same run directory must have identical hashes")
-        # Compare arbitrary same-task fixtures if desired. But if the child has
-        # controller-generated lineage, reject any mismatch with the parent.
-        lineage_path = child_details["run_dir"] / "lineage.json"
-        if lineage_path.exists() or lineage_path.is_symlink():
-            lineage = _load_json_file(lineage_path)
-            if (lineage.get("record_type") != "optimization_lineage" or
-                lineage.get("parent_run_id") != parent_details["run_dir"].name or
-                lineage.get("parent_sha256") != parent_sha256 or
-                lineage.get("task_id") != task_id):
-                raise RunnerError("Child optimization lineage does not match the proposed parent")
+        if compare_siblings:
+            if parent_sha256 == child_sha256:
+                raise RunnerError("Sibling comparison requires different source hashes")
+            _verify_shared_parent_lineage(parent_details, child_details, task_id)
+        else:
+            # Existing behavior: a recorded child must match the exact specified
+            # parent. The sibling mode must be explicitly requested.
+            lineage_path = child_details["run_dir"] / "lineage.json"
+            if lineage_path.exists() or lineage_path.is_symlink():
+                lineage = _load_json_file(lineage_path)
+                if (lineage.get("record_type") != "optimization_lineage" or
+                    lineage.get("parent_run_id") != parent_details["run_dir"].name or
+                    lineage.get("parent_sha256") != parent_sha256 or
+                    lineage.get("task_id") != task_id):
+                    raise RunnerError("Child optimization lineage does not match the proposed parent")
         image_id = image_lookup()
         worker = Path(__file__).with_name("_paired_worker.py")
         if worker.is_symlink() or not worker.is_file():
@@ -206,10 +246,12 @@ def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
             summaries.append({**{k: bench[k] for k in ("input_size", "input_shape", "dtype") if k in bench},
                               **summarise_rounds(bench["paired_rounds"])})
     # Preserve raw distributions, but DO NOT treat provisional classifications as rewards.
+    mode = "shared_parent_siblings" if compare_siblings else "ordinary_reviewed_pair"
     feedback = [
         f"Task: {task_id}",
-        f"Parent: {parent_details['run_dir'].name} ({parent_sha256})",
-        f"Child: {child_details['run_dir'].name} ({child_sha256})",
+        f"Comparison mode: {mode}",
+        f"Reference: {parent_details['run_dir'].name} ({parent_sha256})",
+        f"Candidate: {child_details['run_dir'].name} ({child_sha256})",
         f"Paired evaluation status: {status}",
         "Both sources were separately reviewed and hash-gated; GPU Docker is not a security VM.",
     ]
@@ -232,6 +274,7 @@ def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
     record = {
         "schema_version": 1,
         "record_type": "paired_container_candidate_evaluation",
+        "comparison_mode": mode,
         "timestamp": started,
         "task_id": task_id,
         "evaluation_version": parsed.get("evaluation_version") if parsed else None,
@@ -268,6 +311,8 @@ def main(argv=None):
     parser.add_argument("child_run", type=Path)
     parser.add_argument("--parent-sha256", required=True)
     parser.add_argument("--child-sha256", required=True)
+    parser.add_argument("--compare-siblings", action="store_true",
+                        help="require the two approved inputs to share one reviewed original parent")
     parser.add_argument("--acknowledge-gpu-container-risk", action="store_true")
     parser.add_argument("--timeout", type=float, default=600)
     args = parser.parse_args(argv)
@@ -276,7 +321,7 @@ def main(argv=None):
             args.parent_run, args.child_run,
             parent_sha256=args.parent_sha256, child_sha256=args.child_sha256,
             acknowledged=args.acknowledge_gpu_container_risk,
-            timeout=args.timeout)
+            timeout=args.timeout, compare_siblings=args.compare_siblings)
     except (RunnerError, ApprovalError, OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(2, f"Refused or failed to launch: {exc}\n")
     print(f"Pair evaluation: {record['status']}")

@@ -38,3 +38,6 @@ training/validation_worker_smoke.json
 
 # Local multi-candidate search manifests and unapproved proposals
 autokernel_searches/
+
+# Offline parameter sweeps (unreviewed local manifests)
+autokernel_sweeps/
