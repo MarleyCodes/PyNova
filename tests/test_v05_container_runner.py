@@ -161,6 +161,31 @@ class ContainerRunnerTests(unittest.TestCase):
         self.assertEqual(record["benchmarks"], [])
 
 
+
+    def test_trusted_reference_failure_does_not_blame_candidate(self):
+        from autokernel._container_worker import _check_case
+        reference = Mock(side_effect=RuntimeError("trusted reference failed"))
+        candidate = Mock()
+        record = {}
+        with self.assertRaisesRegex(RuntimeError, "trusted reference failed"):
+            _check_case(None, candidate, reference, object(), "random",
+                        SimpleNamespace(atol=1e-5, rtol=1e-5), record, 0)
+        candidate.assert_not_called()
+        self.assertEqual(record, {})
+
+    def test_candidate_execution_exception_has_distinct_stage(self):
+        from autokernel._container_worker import _check_case
+        x = Mock()
+        x.clone.return_value = x
+        candidate = Mock(side_effect=RuntimeError("JIT compile failed"))
+        result = {}
+        ok = _check_case(None, candidate, lambda x: x, x, "random",
+                         SimpleNamespace(atol=1e-5, rtol=1e-5), result, 0)
+        self.assertFalse(ok)
+        self.assertEqual(result["status"], "correctness_failed")
+        self.assertEqual(result["correctness"]["failure_stage"], "candidate_execution")
+        self.assertIn("JIT compile failed", result["correctness"]["error"])
+
     def test_candidate_import_failure_feeds_next_generation(self):
         self._approve()
         payload = {

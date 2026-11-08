@@ -66,8 +66,11 @@ def _check(torch, fn, expected, x, evaluation):
 
 
 def _check_case(torch, fn, reference, x, label, evaluation, result, passed):
+    # Reference failures are infrastructure/task failures, NOT evidence about
+    # the model candidate; let the worker record them as worker_failed.
+    expected = reference(x)
     try:
-        _check(torch, fn, reference(x), x, evaluation)
+        _check(torch, fn, expected, x, evaluation)
     except Exception as exc:
         result["status"] = "correctness_failed"
         result["correctness"] = {
