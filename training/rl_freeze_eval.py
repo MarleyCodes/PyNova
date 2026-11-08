@@ -36,7 +36,7 @@ def freeze(path: Path):
             "task_id": task_id, "split": "reserved_rl_holdout",
             "catalog_split": task.split, "prompt": prompt,
             "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
-            "evaluation": asdict(EVALUATIONS[task_id]),
+            "evaluation": json.loads(json.dumps(asdict(EVALUATIONS[task_id]))),
         })
     result = {
         "suite_version": 1, "purpose": "rl_heldout_v1",
