@@ -198,3 +198,46 @@ change that control.
 After the negative-only v2 update, start a **fresh** on-policy rollout from
 the new adapter and seek a genuinely correct, reviewed kernel that can earn
 a measured performance reward. Do not repeatedly train on v2 samples.
+
+## Iteration 3 results and revised on-policy sampling strategy
+
+The `training/rl-pilot-v3` batch was scored under reward policy
+`reduction_reward_pilot_v1_review_v1`: one exact-source manual review
+rejection and three static syntax failures, all `-1`. The reviewed sample's
+hash `e2ce9d9b1a7ba3435443f19125cbaec2d04177de23e30cd30983f79f6c436bb3`
+was **identical** to a previously rejected source from v2. It was never
+executed, and **v3 has no confirmed model update**. Do not reuse its
+off-policy samples for additional training without a separately documented
+experiment.
+
+The original rollout reset the sampling seed to 42 each time the model
+loaded, potentially reusing nearly identical sampled trajectories from a
+slightly updated policy. The next iteration introduces two **opt-in** controls:
+
+- `--seed` sets the sampling RNG **after model initialization**, and records
+  the exact seed in `rollout.json`. The default stays 42 for compatibility.
+- `--prompt-mode warp_launch_only_v1` asks for exactly one legal Triton
+  launch change, `num_warps=4` to 1 or 2, and requires the reference
+  source to contain exactly one such launch option. It keeps the correctness
+  task, frozen held-out suite, benchmark profile, reference hash, token
+  recording, review gate and reward function unchanged.
+
+To run a fresh iteration from **the last completed adapter**:
+
+    .venv-training/bin/python -m training.rl_pilot rollout \
+      --output training/rl-pilot-v4 \
+      --parent autokernel_runs/run-6fmzpl30 \
+      --adapter training/rl-pilot-v2/updated_adapter \
+      --samples 4 --seed 20261109 --prompt-mode warp_launch_only_v1
+
+The model still produces the full source as an on-policy text completion,
+not a manually repaired kernel or an automatically generated warp sweep.
+The new prompt does not guarantee it will obey instructions or compile.
+Inspect all structurally valid snapshots before approval. A correct
+candidate can earn correctness credit and, if supported by paired GPU
+measurements, speed reward (including a speed penalty). Nonzero model
+weight changes alone do not prove model improvement.
+
+**Do not** automatically punish repeated hashes as if they were GPU failures.
+Retain exact generated source and sample-token evidence; skip redundant
+experiments only through an explicit, versioned handling policy.
