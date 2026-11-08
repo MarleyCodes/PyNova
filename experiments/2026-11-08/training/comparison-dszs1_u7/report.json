@@ -1,0 +1,142 @@
+{
+  "protocol": "One greedy generation per model per task, identical prompts, 1536 output-token budget, no repair",
+  "training_overlap": {
+    "reduction_sum_001": "seen in training",
+    "normalization_softmax_001": "held-out validation family"
+  },
+  "conclusion": "No observed improvement in this two-prompt comparison; not a statistical evaluation of generalization",
+  "samples": [
+    {
+      "task_id": "reduction_sum_001",
+      "variant": "base",
+      "run_id": "run-vlu13_zc",
+      "static_passed": false,
+      "source_sha256": "71a276b269c530fe07bae277351f776294f3f15f20a15d4b356169734a1ca56e",
+      "response_sha256": "88e527415086e6bd02ae46873502745629f7579500c236806294ad22cb40b132",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 36
+        }
+      ],
+      "gpu_execution_attempted": false,
+      "code_block_diagnostic_only": [
+        {
+          "code": "missing_program_id",
+          "message": "Use tl.program_id in reduction_sum_module.",
+          "line": 21
+        },
+        {
+          "code": "missing_arange",
+          "message": "Use tl.arange in reduction_sum_module.",
+          "line": 21
+        },
+        {
+          "code": "missing_load",
+          "message": "Use tl.load in reduction_sum_module.",
+          "line": 21
+        },
+        {
+          "code": "missing_store",
+          "message": "Use tl.store in reduction_sum_module.",
+          "line": 21
+        }
+      ]
+    },
+    {
+      "task_id": "reduction_sum_001",
+      "variant": "adapter",
+      "run_id": "run-r443r4wx",
+      "static_passed": false,
+      "source_sha256": "71a276b269c530fe07bae277351f776294f3f15f20a15d4b356169734a1ca56e",
+      "response_sha256": "88e527415086e6bd02ae46873502745629f7579500c236806294ad22cb40b132",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 36
+        }
+      ],
+      "gpu_execution_attempted": false,
+      "code_block_diagnostic_only": [
+        {
+          "code": "missing_program_id",
+          "message": "Use tl.program_id in reduction_sum_module.",
+          "line": 21
+        },
+        {
+          "code": "missing_arange",
+          "message": "Use tl.arange in reduction_sum_module.",
+          "line": 21
+        },
+        {
+          "code": "missing_load",
+          "message": "Use tl.load in reduction_sum_module.",
+          "line": 21
+        },
+        {
+          "code": "missing_store",
+          "message": "Use tl.store in reduction_sum_module.",
+          "line": 21
+        }
+      ]
+    },
+    {
+      "task_id": "normalization_softmax_001",
+      "variant": "base",
+      "run_id": "run-y0gnmlv2",
+      "static_passed": false,
+      "source_sha256": "c5553766834cab601e5716bf4b343e50f1bae09b7844ae82d59136af4bf370c0",
+      "response_sha256": "40028cd854f73fd9a7c3cd7016696cacb697168f83fe32a863bd82e6fb25eb16",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 59
+        }
+      ],
+      "gpu_execution_attempted": false,
+      "code_block_diagnostic_only": [
+        {
+          "code": "launch",
+          "message": "Launch a module-level @triton.jit kernel with kernel[grid](...).",
+          "line": 52
+        }
+      ]
+    },
+    {
+      "task_id": "normalization_softmax_001",
+      "variant": "adapter",
+      "run_id": "run-1irjlylx",
+      "static_passed": false,
+      "source_sha256": "c5553766834cab601e5716bf4b343e50f1bae09b7844ae82d59136af4bf370c0",
+      "response_sha256": "40028cd854f73fd9a7c3cd7016696cacb697168f83fe32a863bd82e6fb25eb16",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 59
+        }
+      ],
+      "gpu_execution_attempted": false,
+      "code_block_diagnostic_only": [
+        {
+          "code": "launch",
+          "message": "Launch a module-level @triton.jit kernel with kernel[grid](...).",
+          "line": 52
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "task_id": "normalization_softmax_001",
+      "responses_identical": true
+    },
+    {
+      "task_id": "reduction_sum_001",
+      "responses_identical": true
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+Token lengths [386, 512, 344, 388, 383, 396]
+`torch_dtype` is deprecated! Use `dtype` instead!
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:02<00:08,  2.80s/it]Loading checkpoint shards:  50%|█████     | 2/4 [00:08<00:09,  4.67s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [00:14<00:04,  4.94s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:14<00:00,  3.31s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:14<00:00,  3.71s/it]
+/home/marley/projects/autokernel/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/home/marley/projects/autokernel/.venv/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py:1552: UserWarning: torch.utils.checkpoint: the use_reentrant parameter should be passed explicitly. In a future release, calling checkpoint without use_reentrant will raise an exception. use_reentrant=False is recommended, but if you need to preserve the current default behavior, you can pass use_reentrant=True. Refer to docs for more details on the differences between the two variants.
+  return fn(*args, **kwargs)
+Step 1/6 loss=0.5893 gradient_norm=0.2194
+Step 2/6 loss=0.4586 gradient_norm=0.1478
+Step 3/6 loss=0.3943 gradient_norm=0.1698
+Step 4/6 loss=0.5214 gradient_norm=0.2272
+Step 5/6 loss=0.5118 gradient_norm=0.2431
+Step 6/6 loss=0.3993 gradient_norm=0.1875
+/home/marley/projects/autokernel/.venv-training/lib/python3.12/site-packages/peft/tuners/tuners_utils.py:285: UserWarning: Already found a `peft_config` attribute in the model. This will lead to having multiple adapters in the model. Make sure to know what you are doing!
+  warnings.warn(
+{
+  "status": "passed",
+  "purpose": "training plumbing only; model quality not evaluated",
+  "checkpoint": {
+    "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+    "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+    "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+  },
+  "dataset_sha256": "3b4399f3d24dd4a66cac1d2e7510e7eae11727ac06f749f921d47ab46ef2a5c9",
+  "run_ids": [
+    "run-441r7sk0",
+    "run-v2_ule2h",
+    "run-jemu9_nk",
+    "run-tiqb8tar",
+    "run-4966erjj",
+    "run-bikb38fa"
+  ],
+  "examples": 6,
+  "steps": 6,
+  "losses": [
+    0.5893372297286987,
+    0.4586102366447449,
+    0.3942810595035553,
+    0.521368682384491,
+    0.511811375617981,
+    0.39934349060058594
+  ],
+  "seed": 42,
+  "learning_rate": 0.0001,
+  "batch_size": 1,
+  "lora_rank": 8,
+  "lora_alpha": 16,
+  "target_modules": [
+    "q_proj",
+    "v_proj"
+  ],
+  "token_lengths": [
+    386,
+    512,
+    344,
+    388,
+    383,
+    396
+  ],
+  "assistant_only_loss": true,
+  "changed_adapter_tensors": 112,
+  "reload_weights_exact": true,
+  "reload_logits_match": true,
+  "peak_allocated_gib": 8.305939674377441,
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "packages": {
+    "torch": "2.15.0",
+    "transformers": "4.57.6",
+    "peft": "0.18.1",
+    "bitsandbytes": "0.50.2",
+    "accelerate": "1.15.0"
+  }
+}
+Saved /home/marley/projects/autokernel/training/qlora-smoke-bry9lb36

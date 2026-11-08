@@ -1,0 +1,186 @@
+[
+  {
+    "task_id": "normalization_softmax_001",
+    "variant": "base",
+    "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-diz8eyxs",
+    "static_passed": false,
+    "checkpoint": {
+      "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+      "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+      "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+    },
+    "adapter": null,
+    "generation": {
+      "do_sample": false,
+      "max_new_tokens": 1536,
+      "seed": 42
+    },
+    "suite_sha256": "625d1da44571561b6e67622a4bd2c8a0a88ce2c44210b4db221763e697bf8abf",
+    "output_tokens": 518,
+    "hit_token_limit": false,
+    "elapsed_seconds": 14.587024992993975,
+    "prompt": "Implement Softmax over last dimension in Triton for task normalization_softmax_001.\nTrusted PyTorch reference(x): return torch.softmax(x, dim=-1)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs. For softmax, subtract the row maximum before exponentiating.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+    "note": "Matched Transformers 4-bit base and adapter; not the Ollama quantization."
+  },
+  {
+    "task_id": "normalization_softmax_001",
+    "variant": "adapter",
+    "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-z5_mo48q",
+    "static_passed": false,
+    "checkpoint": {
+      "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+      "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+      "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+    },
+    "adapter": "/home/marley/projects/autokernel/training/qlora-smoke-0zb4zj7j/adapter",
+    "generation": {
+      "do_sample": false,
+      "max_new_tokens": 1536,
+      "seed": 42
+    },
+    "suite_sha256": "625d1da44571561b6e67622a4bd2c8a0a88ce2c44210b4db221763e697bf8abf",
+    "output_tokens": 509,
+    "hit_token_limit": false,
+    "elapsed_seconds": 16.837518952997925,
+    "prompt": "Implement Softmax over last dimension in Triton for task normalization_softmax_001.\nTrusted PyTorch reference(x): return torch.softmax(x, dim=-1)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs. For softmax, subtract the row maximum before exponentiating.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+    "note": "Matched Transformers 4-bit base and adapter; not the Ollama quantization."
+  },
+  {
+    "task_id": "normalization_logsoftmax_002",
+    "variant": "base",
+    "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-35pspn87",
+    "static_passed": false,
+    "checkpoint": {
+      "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+      "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+      "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+    },
+    "adapter": null,
+    "generation": {
+      "do_sample": false,
+      "max_new_tokens": 1536,
+      "seed": 42
+    },
+    "suite_sha256": "625d1da44571561b6e67622a4bd2c8a0a88ce2c44210b4db221763e697bf8abf",
+    "output_tokens": 490,
+    "hit_token_limit": false,
+    "elapsed_seconds": 11.997829699001159,
+    "prompt": "Implement Log softmax over last dimension in Triton for task normalization_logsoftmax_002.\nTrusted PyTorch reference(x): return torch.log_softmax(x, dim=-1)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+    "note": "Matched Transformers 4-bit base and adapter; not the Ollama quantization."
+  },
+  {
+    "task_id": "normalization_logsoftmax_002",
+    "variant": "adapter",
+    "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-gzm8u7ge",
+    "static_passed": false,
+    "checkpoint": {
+      "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+      "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+      "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+    },
+    "adapter": "/home/marley/projects/autokernel/training/qlora-smoke-0zb4zj7j/adapter",
+    "generation": {
+      "do_sample": false,
+      "max_new_tokens": 1536,
+      "seed": 42
+    },
+    "suite_sha256": "625d1da44571561b6e67622a4bd2c8a0a88ce2c44210b4db221763e697bf8abf",
+    "output_tokens": 408,
+    "hit_token_limit": false,
+    "elapsed_seconds": 14.09063134000462,
+    "prompt": "Implement Log softmax over last dimension in Triton for task normalization_logsoftmax_002.\nTrusted PyTorch reference(x): return torch.log_softmax(x, dim=-1)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+    "note": "Matched Transformers 4-bit base and adapter; not the Ollama quantization."
+  },
+  {
+    "task_id": "normalization_layernorm_003",
+    "variant": "base",
+    "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-kf6xn593",
+    "static_passed": false,
+    "checkpoint": {
+      "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+      "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+      "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+    },
+    "adapter": null,
+    "generation": {
+      "do_sample": false,
+      "max_new_tokens": 1536,
+      "seed": 42
+    },
+    "suite_sha256": "625d1da44571561b6e67622a4bd2c8a0a88ce2c44210b4db221763e697bf8abf",
+    "output_tokens": 583,
+    "hit_token_limit": false,
+    "elapsed_seconds": 14.425386331000482,
+    "prompt": "Implement Layer normalization with epsilon 1e-5 in Triton for task normalization_layernorm_003.\nTrusted PyTorch reference(x): return torch.nn.functional.layer_norm(x, (x.shape[-1],), eps=1e-5)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+    "note": "Matched Transformers 4-bit base and adapter; not the Ollama quantization."
+  },
+  {
+    "task_id": "normalization_layernorm_003",
+    "variant": "adapter",
+    "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-ek5rdz05",
+    "static_passed": false,
+    "checkpoint": {
+      "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+      "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+      "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+    },
+    "adapter": "/home/marley/projects/autokernel/training/qlora-smoke-0zb4zj7j/adapter",
+    "generation": {
+      "do_sample": false,
+      "max_new_tokens": 1536,
+      "seed": 42
+    },
+    "suite_sha256": "625d1da44571561b6e67622a4bd2c8a0a88ce2c44210b4db221763e697bf8abf",
+    "output_tokens": 428,
+    "hit_token_limit": false,
+    "elapsed_seconds": 14.040794243002892,
+    "prompt": "Implement Layer normalization with epsilon 1e-5 in Triton for task normalization_layernorm_003.\nTrusted PyTorch reference(x): return torch.nn.functional.layer_norm(x, (x.shape[-1],), eps=1e-5)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+    "note": "Matched Transformers 4-bit base and adapter; not the Ollama quantization."
+  },
+  {
+    "task_id": "normalization_rmsnorm_004",
+    "variant": "base",
+    "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-8vwa8l9c",
+    "static_passed": false,
+    "checkpoint": {
+      "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+      "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+      "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+    },
+    "adapter": null,
+    "generation": {
+      "do_sample": false,
+      "max_new_tokens": 1536,
+      "seed": 42
+    },
+    "suite_sha256": "625d1da44571561b6e67622a4bd2c8a0a88ce2c44210b4db221763e697bf8abf",
+    "output_tokens": 583,
+    "hit_token_limit": false,
+    "elapsed_seconds": 14.282445365999592,
+    "prompt": "Implement RMS normalization with epsilon 1e-5 in Triton for task normalization_rmsnorm_004.\nTrusted PyTorch reference(x): return x * torch.rsqrt(torch.mean(x*x, dim=-1, keepdim=True) + 1e-5)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+    "note": "Matched Transformers 4-bit base and adapter; not the Ollama quantization."
+  },
+  {
+    "task_id": "normalization_rmsnorm_004",
+    "variant": "adapter",
+    "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-jad8d8b8",
+    "static_passed": false,
+    "checkpoint": {
+      "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+      "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+      "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+    },
+    "adapter": "/home/marley/projects/autokernel/training/qlora-smoke-0zb4zj7j/adapter",
+    "generation": {
+      "do_sample": false,
+      "max_new_tokens": 1536,
+      "seed": 42
+    },
+    "suite_sha256": "625d1da44571561b6e67622a4bd2c8a0a88ce2c44210b4db221763e697bf8abf",
+    "output_tokens": 366,
+    "hit_token_limit": false,
+    "elapsed_seconds": 11.829639149997092,
+    "prompt": "Implement RMS normalization with epsilon 1e-5 in Triton for task normalization_rmsnorm_004.\nTrusted PyTorch reference(x): return x * torch.rsqrt(torch.mean(x*x, dim=-1, keepdim=True) + 1e-5)\nInput x is a 2-dimensional float32 CUDA tensor. Return a tensor matching the reference shape, dtype and device without modifying x.\nCorrectness shapes include ((2, 13), (4, 33), (1, 1), (0, 33), (7, 257), (9, 1025), (5, 65), (3, 129), (5, 513), (7, 513)). Support empty inputs, irregular dimensions, and noncontiguous inputs.\nOptimize CUDA Graph replay time versus torch.compile across ((128, 257), (512, 1024), (1024, 2049), (4096, 1024)).\nUse import torch, import triton, and import triton.language as tl.\nDefine an undecorated candidate(x) that launches a module-level @triton.jit kernel.\nUse tl.program_id, tl.arange and explicit bounds masks on tl.load and tl.store.\nInclude only imports and function definitions. Return Python source only.",
+    "note": "Matched Transformers 4-bit base and adapter; not the Ollama quantization."
+  }
+]

@@ -1,0 +1,21 @@
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:05<00:16,  5.60s/it]Loading checkpoint shards:  50%|█████     | 2/4 [00:10<00:10,  5.36s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [00:15<00:05,  5.01s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:16<00:00,  3.28s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:16<00:00,  4.00s/it]
+Generating normalization_softmax_001 base
+The following generation flags are not valid and may be ignored: ['temperature', 'top_p', 'top_k']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+/home/marley/projects/autokernel/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+run-diz8eyxs static_passed False tokens 518
+Generating normalization_softmax_001 adapter
+run-z5_mo48q static_passed False tokens 509
+Generating normalization_logsoftmax_002 base
+run-35pspn87 static_passed False tokens 490
+Generating normalization_logsoftmax_002 adapter
+run-gzm8u7ge static_passed False tokens 408
+Generating normalization_layernorm_003 base
+run-kf6xn593 static_passed False tokens 583
+Generating normalization_layernorm_003 adapter
+run-ek5rdz05 static_passed False tokens 428
+Generating normalization_rmsnorm_004 base
+run-8vwa8l9c static_passed False tokens 583
+Generating normalization_rmsnorm_004 adapter
+run-jad8d8b8 static_passed False tokens 366
+Comparison /home/marley/projects/autokernel/training/comparison-mb39h9hx

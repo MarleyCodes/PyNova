@@ -1,0 +1,59 @@
+{
+  "status": "passed",
+  "purpose": "training plumbing only; model quality not evaluated",
+  "checkpoint": {
+    "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+    "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+    "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+  },
+  "dataset_sha256": "3b4399f3d24dd4a66cac1d2e7510e7eae11727ac06f749f921d47ab46ef2a5c9",
+  "run_ids": [
+    "run-441r7sk0",
+    "run-v2_ule2h",
+    "run-jemu9_nk",
+    "run-tiqb8tar",
+    "run-4966erjj",
+    "run-bikb38fa"
+  ],
+  "examples": 6,
+  "steps": 6,
+  "losses": [
+    0.5893372297286987,
+    0.4586102366447449,
+    0.3942810595035553,
+    0.521368682384491,
+    0.511811375617981,
+    0.39934349060058594
+  ],
+  "seed": 42,
+  "learning_rate": 0.0001,
+  "batch_size": 1,
+  "lora_rank": 8,
+  "lora_alpha": 16,
+  "target_modules": [
+    "q_proj",
+    "v_proj"
+  ],
+  "token_lengths": [
+    386,
+    512,
+    344,
+    388,
+    383,
+    396
+  ],
+  "assistant_only_loss": true,
+  "changed_adapter_tensors": 112,
+  "reload_weights_exact": true,
+  "reload_logits_match": true,
+  "peak_allocated_gib": 8.305939674377441,
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "packages": {
+    "torch": "2.15.0",
+    "transformers": "4.57.6",
+    "peft": "0.18.1",
+    "bitsandbytes": "0.50.2",
+    "accelerate": "1.15.0"
+  },
+  "fresh_process_reload_passed": true
+}

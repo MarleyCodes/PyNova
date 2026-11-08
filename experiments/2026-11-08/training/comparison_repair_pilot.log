@@ -1,0 +1,15 @@
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:06<00:18,  6.18s/it]Loading checkpoint shards:  50%|█████     | 2/4 [00:12<00:12,  6.03s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [00:17<00:05,  5.94s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:18<00:00,  3.80s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:18<00:00,  4.62s/it]
+Generating normalization_softmax_001 adapter
+The following generation flags are not valid and may be ignored: ['temperature', 'top_p', 'top_k']. Set `TRANSFORMERS_VERBOSITY=info` for more details.
+/home/marley/projects/autokernel/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+run-m2xzn6zo static_passed True tokens 436
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/marley/projects/autokernel/training/compare_adapter.py", line 100, in <module>
+    main()
+  File "/home/marley/projects/autokernel/training/compare_adapter.py", line 61, in main
+    for variant in args.variants:
+                   ^^^^^^^^^^^^^
+AttributeError: 'types.SimpleNamespace' object has no attribute 'variants'

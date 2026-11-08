@@ -27,3 +27,11 @@ tests_backup*/
 # Archives
 *.zip
 *.tar.gz
+
+# Generated local training outputs
+# Selected reports are archived under experiments/
+training/comparison-*/
+training/extraction-replay-*/
+training/qlora-smoke-*/
+training/*.log
+training/validation_worker_smoke.json

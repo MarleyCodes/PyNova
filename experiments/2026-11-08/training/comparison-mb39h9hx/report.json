@@ -1,0 +1,244 @@
+{
+  "protocol": "Frozen validation suite v1, one greedy attempt per model per task, 1536 tokens, no repairs",
+  "suite_sha256": "625d1da44571561b6e67622a4bd2c8a0a88ce2c44210b4db221763e697bf8abf",
+  "training_report": "training/qlora-smoke-0zb4zj7j/report.json",
+  "training_examples": 8,
+  "training_steps": 24,
+  "mean_training_losses_by_epoch": [
+    0.4540348947048187,
+    0.39168649911880493,
+    0.3067191280424595
+  ],
+  "structural_passes": {
+    "base": 0,
+    "adapter": 0
+  },
+  "conclusion": "No improvement in end-to-end validity on this four-task development validation. All eight rejected by normal source extraction/validation. Code-block checks are diagnostic only; no generated validation source was executed.",
+  "samples": [
+    {
+      "task_id": "normalization_softmax_001",
+      "variant": "base",
+      "run_id": "run-diz8eyxs",
+      "static_passed": false,
+      "source_sha256": "c5553766834cab601e5716bf4b343e50f1bae09b7844ae82d59136af4bf370c0",
+      "response_sha256": "40028cd854f73fd9a7c3cd7016696cacb697168f83fe32a863bd82e6fb25eb16",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 59
+        }
+      ],
+      "code_block_diagnostic_only": [
+        {
+          "code": "launch",
+          "message": "Launch a module-level @triton.jit kernel with kernel[grid](...).",
+          "line": 52
+        }
+      ],
+      "gpu_execution_attempted": false
+    },
+    {
+      "task_id": "normalization_softmax_001",
+      "variant": "adapter",
+      "run_id": "run-z5_mo48q",
+      "static_passed": false,
+      "source_sha256": "3c83c9cc386925551cbcd7025ce7ebe6942191864d87be8cccac72c274d1a425",
+      "response_sha256": "dccd46b8777070cb93ce77f6981718aebd51be5142a4221aaae709423f3a12bd",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 37
+        }
+      ],
+      "code_block_diagnostic_only": [],
+      "gpu_execution_attempted": false
+    },
+    {
+      "task_id": "normalization_logsoftmax_002",
+      "variant": "base",
+      "run_id": "run-35pspn87",
+      "static_passed": false,
+      "source_sha256": "21046878d994ec465582de1632e7eb798147391783620aac54e581fe5dc77214",
+      "response_sha256": "dca8eb92ba41ad0ac5caf0901d03b73aab8f183bc5ce5510a64e3c6a6299ff97",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 52
+        }
+      ],
+      "code_block_diagnostic_only": [
+        {
+          "code": "launch",
+          "message": "Launch a module-level @triton.jit kernel with kernel[grid](...).",
+          "line": 47
+        }
+      ],
+      "gpu_execution_attempted": false
+    },
+    {
+      "task_id": "normalization_logsoftmax_002",
+      "variant": "adapter",
+      "run_id": "run-gzm8u7ge",
+      "static_passed": false,
+      "source_sha256": "cb4908c6add92db035a218ae102bc622d71c3149dc0d58cc5f9aed574a5dde8b",
+      "response_sha256": "1cfc07988d611fa8f4f9774dfa871a11472a97a950540d210d6d6de811285705",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 41
+        }
+      ],
+      "code_block_diagnostic_only": [],
+      "gpu_execution_attempted": false
+    },
+    {
+      "task_id": "normalization_layernorm_003",
+      "variant": "base",
+      "run_id": "run-kf6xn593",
+      "static_passed": false,
+      "source_sha256": "92e16f589bce3a20b9e2b937c43e8fdc7dc1d6450ef9c354d7b6b9dbbb0278b5",
+      "response_sha256": "b53d5f89c21f81768fa153dc13adac03deb79a4f2e7b246a730f9866da4efe53",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 73
+        }
+      ],
+      "code_block_diagnostic_only": [
+        {
+          "code": "missing_program_id",
+          "message": "Use tl.program_id in layernorm_forward.",
+          "line": 36
+        },
+        {
+          "code": "missing_arange",
+          "message": "Use tl.arange in layernorm_forward.",
+          "line": 36
+        },
+        {
+          "code": "missing_load",
+          "message": "Use tl.load in layernorm_forward.",
+          "line": 36
+        },
+        {
+          "code": "missing_store",
+          "message": "Use tl.store in layernorm_forward.",
+          "line": 36
+        }
+      ],
+      "gpu_execution_attempted": false
+    },
+    {
+      "task_id": "normalization_layernorm_003",
+      "variant": "adapter",
+      "run_id": "run-ek5rdz05",
+      "static_passed": false,
+      "source_sha256": "2316bb6a0b9120b710b64519b9c4e207b650819c1d12e28940a5ecbb5cd4f7a0",
+      "response_sha256": "24106e12940a6b63a8c3a17a919a0982ac2e1d937cc2e88739aa6eaf995058f8",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 47
+        }
+      ],
+      "code_block_diagnostic_only": [
+        {
+          "code": "mask",
+          "message": "Pass a bounds expression as mask= to tl.load.",
+          "line": 19
+        },
+        {
+          "code": "mask",
+          "message": "Pass a bounds expression as mask= to tl.load.",
+          "line": 20
+        }
+      ],
+      "gpu_execution_attempted": false
+    },
+    {
+      "task_id": "normalization_rmsnorm_004",
+      "variant": "base",
+      "run_id": "run-8vwa8l9c",
+      "static_passed": false,
+      "source_sha256": "e3bef3431228e89ef58d1f7a2e9a156e7987d28c89a52392ce82f3a1b9b26ebf",
+      "response_sha256": "40cd50ac8025e37ae4f72f8a063d7af7e4edc9a22060d3b9ae4119e22239d614",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 58
+        }
+      ],
+      "code_block_diagnostic_only": [
+        {
+          "code": "wrapper",
+          "message": "Define candidate(x) at module scope.",
+          "line": null
+        },
+        {
+          "code": "missing_arange",
+          "message": "Use tl.arange in rms_norm_kernel.",
+          "line": 6
+        },
+        {
+          "code": "mask",
+          "message": "Pass a bounds expression as mask= to tl.load.",
+          "line": 18
+        },
+        {
+          "code": "mask",
+          "message": "Pass a bounds expression as mask= to tl.store.",
+          "line": 35
+        }
+      ],
+      "gpu_execution_attempted": false
+    },
+    {
+      "task_id": "normalization_rmsnorm_004",
+      "variant": "adapter",
+      "run_id": "run-jad8d8b8",
+      "static_passed": false,
+      "source_sha256": "4f9b90cf2678338fcefd3efb116ea4728e21460034642795bfdf14f18dfecc7d",
+      "response_sha256": "01f2696b3b901c820fdbeb5617ae223c34c956228af1a977b16baa0ca9472161",
+      "issues": [
+        {
+          "code": "syntax",
+          "message": "invalid decimal literal",
+          "line": 36
+        }
+      ],
+      "code_block_diagnostic_only": [
+        {
+          "code": "missing_arange",
+          "message": "Use tl.arange in rms_norm_kernel.",
+          "line": 6
+        }
+      ],
+      "gpu_execution_attempted": false
+    }
+  ],
+  "comparisons": [
+    {
+      "task_id": "normalization_layernorm_003",
+      "responses_identical": false
+    },
+    {
+      "task_id": "normalization_logsoftmax_002",
+      "responses_identical": false
+    },
+    {
+      "task_id": "normalization_rmsnorm_004",
+      "responses_identical": false
+    },
+    {
+      "task_id": "normalization_softmax_001",
+      "responses_identical": false
+    }
+  ]
+}

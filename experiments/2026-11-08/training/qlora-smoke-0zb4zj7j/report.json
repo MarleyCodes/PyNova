@@ -1,0 +1,81 @@
+{
+  "status": "passed",
+  "purpose": "training plumbing only; model quality not evaluated",
+  "checkpoint": {
+    "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+    "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+    "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+  },
+  "dataset_sha256": "10d339a966a8d26fbec21573c074160aa0e2e7cc96fb9272baeabafc75afb0ee",
+  "run_ids": [
+    "run-441r7sk0",
+    "run-v2_ule2h",
+    "run-jemu9_nk",
+    "run-tiqb8tar",
+    "run-4966erjj",
+    "run-bikb38fa",
+    "run-qjrmg5vu",
+    "run-n78czlef"
+  ],
+  "examples": 8,
+  "epochs": 3,
+  "steps": 24,
+  "losses": [
+    0.5893372297286987,
+    0.4586102366447449,
+    0.3942810595035553,
+    0.521368682384491,
+    0.511811375617981,
+    0.39934349060058594,
+    0.3947625160217285,
+    0.3627645671367645,
+    0.5170131325721741,
+    0.4324040114879608,
+    0.3490375578403473,
+    0.43493711948394775,
+    0.42028579115867615,
+    0.3459271490573883,
+    0.3263516128063202,
+    0.3075356185436249,
+    0.40339916944503784,
+    0.3909076452255249,
+    0.2718428075313568,
+    0.320716917514801,
+    0.3068621754646301,
+    0.2731683850288391,
+    0.23745593428611755,
+    0.24939998984336853
+  ],
+  "seed": 42,
+  "learning_rate": 0.0001,
+  "batch_size": 1,
+  "lora_rank": 8,
+  "lora_alpha": 16,
+  "target_modules": [
+    "q_proj",
+    "v_proj"
+  ],
+  "token_lengths": [
+    386,
+    512,
+    344,
+    388,
+    383,
+    396,
+    366,
+    640
+  ],
+  "assistant_only_loss": true,
+  "changed_adapter_tensors": 112,
+  "reload_weights_exact": true,
+  "reload_logits_match": true,
+  "peak_allocated_gib": 8.573292255401611,
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "packages": {
+    "torch": "2.15.0",
+    "transformers": "4.57.6",
+    "peft": "0.18.1",
+    "bitsandbytes": "0.50.2",
+    "accelerate": "1.15.0"
+  }
+}

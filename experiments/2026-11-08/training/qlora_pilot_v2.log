@@ -1,0 +1,115 @@
+Token lengths [386, 512, 344, 388, 383, 396, 366, 640]
+`torch_dtype` is deprecated! Use `dtype` instead!
+Loading checkpoint shards:   0%|          | 0/4 [00:00<?, ?it/s]Loading checkpoint shards:  25%|██▌       | 1/4 [00:05<00:17,  5.83s/it]Loading checkpoint shards:  50%|█████     | 2/4 [00:11<00:11,  5.54s/it]Loading checkpoint shards:  75%|███████▌  | 3/4 [00:15<00:05,  5.20s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:16<00:00,  3.38s/it]Loading checkpoint shards: 100%|██████████| 4/4 [00:16<00:00,  4.14s/it]
+/home/marley/projects/autokernel/.venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+/home/marley/projects/autokernel/.venv/lib/python3.12/site-packages/torch/_dynamo/eval_frame.py:1552: UserWarning: torch.utils.checkpoint: the use_reentrant parameter should be passed explicitly. In a future release, calling checkpoint without use_reentrant will raise an exception. use_reentrant=False is recommended, but if you need to preserve the current default behavior, you can pass use_reentrant=True. Refer to docs for more details on the differences between the two variants.
+  return fn(*args, **kwargs)
+Step 1/24 loss=0.5893 gradient_norm=0.2194
+Step 2/24 loss=0.4586 gradient_norm=0.1478
+Step 3/24 loss=0.3943 gradient_norm=0.1698
+Step 4/24 loss=0.5214 gradient_norm=0.2272
+Step 5/24 loss=0.5118 gradient_norm=0.2431
+Step 6/24 loss=0.3993 gradient_norm=0.1875
+Step 7/24 loss=0.3948 gradient_norm=0.2561
+Step 8/24 loss=0.3628 gradient_norm=0.1822
+Step 9/24 loss=0.5170 gradient_norm=0.3281
+Step 10/24 loss=0.4324 gradient_norm=0.2026
+Step 11/24 loss=0.3490 gradient_norm=0.3077
+Step 12/24 loss=0.4349 gradient_norm=0.3409
+Step 13/24 loss=0.4203 gradient_norm=0.3482
+Step 14/24 loss=0.3459 gradient_norm=0.2762
+Step 15/24 loss=0.3264 gradient_norm=0.3527
+Step 16/24 loss=0.3075 gradient_norm=0.2313
+Step 17/24 loss=0.4034 gradient_norm=0.4120
+Step 18/24 loss=0.3909 gradient_norm=0.2671
+Step 19/24 loss=0.2718 gradient_norm=0.3388
+Step 20/24 loss=0.3207 gradient_norm=0.3701
+Step 21/24 loss=0.3069 gradient_norm=0.3723
+Step 22/24 loss=0.2732 gradient_norm=0.3343
+Step 23/24 loss=0.2375 gradient_norm=0.3718
+Step 24/24 loss=0.2494 gradient_norm=0.2594
+/home/marley/projects/autokernel/.venv-training/lib/python3.12/site-packages/peft/tuners/tuners_utils.py:285: UserWarning: Already found a `peft_config` attribute in the model. This will lead to having multiple adapters in the model. Make sure to know what you are doing!
+  warnings.warn(
+{
+  "status": "passed",
+  "purpose": "training plumbing only; model quality not evaluated",
+  "checkpoint": {
+    "model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+    "revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+    "snapshot": "/home/marley/.cache/huggingface/hub/models--Qwen--Qwen2.5-Coder-7B-Instruct/snapshots/c03e6d358207e414f1eca0bb1891e29f1db0e242"
+  },
+  "dataset_sha256": "10d339a966a8d26fbec21573c074160aa0e2e7cc96fb9272baeabafc75afb0ee",
+  "run_ids": [
+    "run-441r7sk0",
+    "run-v2_ule2h",
+    "run-jemu9_nk",
+    "run-tiqb8tar",
+    "run-4966erjj",
+    "run-bikb38fa",
+    "run-qjrmg5vu",
+    "run-n78czlef"
+  ],
+  "examples": 8,
+  "epochs": 3,
+  "steps": 24,
+  "losses": [
+    0.5893372297286987,
+    0.4586102366447449,
+    0.3942810595035553,
+    0.521368682384491,
+    0.511811375617981,
+    0.39934349060058594,
+    0.3947625160217285,
+    0.3627645671367645,
+    0.5170131325721741,
+    0.4324040114879608,
+    0.3490375578403473,
+    0.43493711948394775,
+    0.42028579115867615,
+    0.3459271490573883,
+    0.3263516128063202,
+    0.3075356185436249,
+    0.40339916944503784,
+    0.3909076452255249,
+    0.2718428075313568,
+    0.320716917514801,
+    0.3068621754646301,
+    0.2731683850288391,
+    0.23745593428611755,
+    0.24939998984336853
+  ],
+  "seed": 42,
+  "learning_rate": 0.0001,
+  "batch_size": 1,
+  "lora_rank": 8,
+  "lora_alpha": 16,
+  "target_modules": [
+    "q_proj",
+    "v_proj"
+  ],
+  "token_lengths": [
+    386,
+    512,
+    344,
+    388,
+    383,
+    396,
+    366,
+    640
+  ],
+  "assistant_only_loss": true,
+  "changed_adapter_tensors": 112,
+  "reload_weights_exact": true,
+  "reload_logits_match": true,
+  "peak_allocated_gib": 8.573292255401611,
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "packages": {
+    "torch": "2.15.0",
+    "transformers": "4.57.6",
+    "peft": "0.18.1",
+    "bitsandbytes": "0.50.2",
+    "accelerate": "1.15.0"
+  }
+}
+Saved /home/marley/projects/autokernel/training/qlora-smoke-0zb4zj7j

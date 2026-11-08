@@ -1,0 +1,207 @@
+{
+  "protocol": "Post-hoc single-Python-block extraction applied equally to all eight original responses. No new generations or repairs.",
+  "structural_passes": {
+    "base": 0,
+    "adapter": 2
+  },
+  "gpu_correctness_passes": {
+    "base": 0,
+    "adapter": 0
+  },
+  "source_review_rejections": 1,
+  "conclusion": "Adapter produced more structurally valid code in this small post-hoc replay, but no successful GPU implementation was established.",
+  "results": [
+    {
+      "task_id": "normalization_softmax_001",
+      "variant": "base",
+      "original_run": "run-diz8eyxs",
+      "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-14xnoxjq",
+      "source_sha256": "4d1a173cb0e7b5f733b30d488957626dd05f6759d74a21c2f69b1a733928b58f",
+      "static_passed": false,
+      "issues": [
+        {
+          "code": "launch",
+          "message": "Launch a module-level @triton.jit kernel with kernel[grid](...).",
+          "line": 52
+        }
+      ],
+      "source_extraction": "single_python_fence_v1",
+      "raw_response_sha256": "40028cd854f73fd9a7c3cd7016696cacb697168f83fe32a863bd82e6fb25eb16",
+      "new_model_generation": false,
+      "protocol_note": "Post-hoc extraction replay; unchanged original model responses; no code repair.",
+      "outcome": "structural_failure"
+    },
+    {
+      "task_id": "normalization_softmax_001",
+      "variant": "adapter",
+      "original_run": "run-z5_mo48q",
+      "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-uoka_1_l",
+      "source_sha256": "51058207cf43b3097aa60e267f23d363e1b84623cb75b7475c293aa01abdbdb4",
+      "static_passed": true,
+      "issues": [],
+      "source_extraction": "single_python_fence_v1",
+      "raw_response_sha256": "dccd46b8777070cb93ce77f6981718aebd51be5142a4221aaae709423f3a12bd",
+      "new_model_generation": false,
+      "protocol_note": "Post-hoc extraction replay; unchanged original model responses; no code repair.",
+      "outcome": "source_review_rejected",
+      "review_reason": "Input indexing uses offsets masked by column count M for both row and column dimensions. For N=2,M=13, permitted row offsets exceed N. Also uses unsupported tl.exp(mask=...).",
+      "gpu_execution_attempted": false
+    },
+    {
+      "task_id": "normalization_logsoftmax_002",
+      "variant": "base",
+      "original_run": "run-35pspn87",
+      "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-y21ky6j2",
+      "source_sha256": "8c0164b387298ab82bd9f89a4a5d788b63e020b9394826127cd197f24d309d88",
+      "static_passed": false,
+      "issues": [
+        {
+          "code": "launch",
+          "message": "Launch a module-level @triton.jit kernel with kernel[grid](...).",
+          "line": 47
+        }
+      ],
+      "source_extraction": "single_python_fence_v1",
+      "raw_response_sha256": "dca8eb92ba41ad0ac5caf0901d03b73aab8f183bc5ce5510a64e3c6a6299ff97",
+      "new_model_generation": false,
+      "protocol_note": "Post-hoc extraction replay; unchanged original model responses; no code repair.",
+      "outcome": "structural_failure"
+    },
+    {
+      "task_id": "normalization_logsoftmax_002",
+      "variant": "adapter",
+      "original_run": "run-gzm8u7ge",
+      "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-bmt8lhf8",
+      "source_sha256": "ab0820bccd37d145b714f37ae7703b25ca4c4247d349f6485613f8585b919409",
+      "static_passed": true,
+      "issues": [],
+      "source_extraction": "single_python_fence_v1",
+      "raw_response_sha256": "1cfc07988d611fa8f4f9774dfa871a11472a97a950540d210d6d6de811285705",
+      "new_model_generation": false,
+      "protocol_note": "Post-hoc extraction replay; unchanged original model responses; no code repair.",
+      "outcome": "correctness_failed",
+      "correctness": {
+        "passed": false,
+        "tests_passed": 0,
+        "failed_case": "random_(2, 13)",
+        "error": "CompilationError: at 13:8:\n    X_ptr,\n    Y_ptr,\n    stride0,\n    stride1,\n    N,\n    C,\n    BLOCK: tl.constexpr,\n):\n    pid = tl.program_id(axis=0)\n    offsets = pid * BLOCK + tl.arange(0, BLOCK)\n    mask = offsets < C\n    x = tl.load(X_ptr + offsets[:, None] * stride1, mask=mask)\n        ^\nUnsupported ptr type <['128', '1'], int64> in `tl.load`"
+      },
+      "gpu_execution_attempted": true
+    },
+    {
+      "task_id": "normalization_layernorm_003",
+      "variant": "base",
+      "original_run": "run-kf6xn593",
+      "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-s_e7aqq0",
+      "source_sha256": "dd459d013cafd557e4b41c05527c25f1b85ba6c6cb4a803c765dfe61eda6fb5c",
+      "static_passed": false,
+      "issues": [
+        {
+          "code": "missing_program_id",
+          "message": "Use tl.program_id in layernorm_forward.",
+          "line": 36
+        },
+        {
+          "code": "missing_arange",
+          "message": "Use tl.arange in layernorm_forward.",
+          "line": 36
+        },
+        {
+          "code": "missing_load",
+          "message": "Use tl.load in layernorm_forward.",
+          "line": 36
+        },
+        {
+          "code": "missing_store",
+          "message": "Use tl.store in layernorm_forward.",
+          "line": 36
+        }
+      ],
+      "source_extraction": "single_python_fence_v1",
+      "raw_response_sha256": "b53d5f89c21f81768fa153dc13adac03deb79a4f2e7b246a730f9866da4efe53",
+      "new_model_generation": false,
+      "protocol_note": "Post-hoc extraction replay; unchanged original model responses; no code repair.",
+      "outcome": "structural_failure"
+    },
+    {
+      "task_id": "normalization_layernorm_003",
+      "variant": "adapter",
+      "original_run": "run-ek5rdz05",
+      "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-spape0ne",
+      "source_sha256": "906edabd43f1c4e0314b60505b672c71fe9c6fdd94b058f0ff7e5caf0506f299",
+      "static_passed": false,
+      "issues": [
+        {
+          "code": "mask",
+          "message": "Pass a bounds expression as mask= to tl.load.",
+          "line": 19
+        },
+        {
+          "code": "mask",
+          "message": "Pass a bounds expression as mask= to tl.load.",
+          "line": 20
+        }
+      ],
+      "source_extraction": "single_python_fence_v1",
+      "raw_response_sha256": "24106e12940a6b63a8c3a17a919a0982ac2e1d937cc2e88739aa6eaf995058f8",
+      "new_model_generation": false,
+      "protocol_note": "Post-hoc extraction replay; unchanged original model responses; no code repair.",
+      "outcome": "structural_failure"
+    },
+    {
+      "task_id": "normalization_rmsnorm_004",
+      "variant": "base",
+      "original_run": "run-8vwa8l9c",
+      "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-7srpngxa",
+      "source_sha256": "e4638aaf4679579e57f78bc0b8c51b8b1c8650e9acf6b45c0afed207d56b2fe0",
+      "static_passed": false,
+      "issues": [
+        {
+          "code": "wrapper",
+          "message": "Define candidate(x) at module scope.",
+          "line": null
+        },
+        {
+          "code": "missing_arange",
+          "message": "Use tl.arange in rms_norm_kernel.",
+          "line": 6
+        },
+        {
+          "code": "mask",
+          "message": "Pass a bounds expression as mask= to tl.load.",
+          "line": 18
+        },
+        {
+          "code": "mask",
+          "message": "Pass a bounds expression as mask= to tl.store.",
+          "line": 35
+        }
+      ],
+      "source_extraction": "single_python_fence_v1",
+      "raw_response_sha256": "40cd50ac8025e37ae4f72f8a063d7af7e4edc9a22060d3b9ae4119e22239d614",
+      "new_model_generation": false,
+      "protocol_note": "Post-hoc extraction replay; unchanged original model responses; no code repair.",
+      "outcome": "structural_failure"
+    },
+    {
+      "task_id": "normalization_rmsnorm_004",
+      "variant": "adapter",
+      "original_run": "run-jad8d8b8",
+      "run_dir": "/home/marley/projects/autokernel/autokernel_runs/run-co3pqso6",
+      "source_sha256": "66e02ef4b4569f5edbb348a2703a0a4c49fd7aec9df27cb852bd17dcb21f4b48",
+      "static_passed": false,
+      "issues": [
+        {
+          "code": "missing_arange",
+          "message": "Use tl.arange in rms_norm_kernel.",
+          "line": 6
+        }
+      ],
+      "source_extraction": "single_python_fence_v1",
+      "raw_response_sha256": "01f2696b3b901c820fdbeb5617ae223c34c956228af1a977b16baa0ca9472161",
+      "new_model_generation": false,
+      "protocol_note": "Post-hoc extraction replay; unchanged original model responses; no code repair.",
+      "outcome": "structural_failure"
+    }
+  ]
+}
