@@ -142,7 +142,7 @@ def run(args, request=generate, *, initial_prompt: str | None = None,
                     )
                     prompt = (
                         f"{base_prompt}\n\n"
-                        f"RETRY {attempt + 1} OF {args.max_attempts}: previous source was "
+                        f"RETRY REQUIRED: RETRY {attempt + 1} OF {args.max_attempts}: previous source was "
                         f"byte-for-byte identical to {duplicate_of}.\n"
                         f"MANDATORY DESIGN EXPERIMENT FOR THIS RETRY: {direction}\n"
                         "Retain exact mathematical semantics, shape/layout correctness and "
