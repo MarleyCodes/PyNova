@@ -120,51 +120,144 @@ def rollout(output, parent, samples, adapter=None):
     write(output/"rollout.json",data)
 
 
+def _record_fingerprint(row):
+    """Hash the entire trusted host record, not just timestamp or success flag."""
+    return hashlib.sha256(json.dumps(
+        row, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")).hexdigest()
+
+
+def _recorded_sessions(data, sample):
+    """Read only evaluations belonging to this exact rollout action."""
+    folder = Path(sample["run_dir"])
+    path = folder / "experiment_records.jsonl"
+    if not path.exists():
+        return []
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    return [row for row in rows if
+            row.get("record_type") == "paired_container_candidate_evaluation"
+            and row.get("child_run_id") == folder.name
+            and row.get("child_sha256") == sample["source_sha256"]
+            and row.get("parent_run_id") == Path(data["reference_run"]).name
+            and row.get("parent_sha256") == data["reference_sha256"]
+            and row.get("benchmark_profile") == "reduction-train-v2"]
+
+
+def _receipt(output, data):
+    """Validate recorded run identities and bind evidence to this rollout."""
+    path = output / "evaluation.json"
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("Evaluation receipt missing; GPU evaluation phase required")
+    receipt = json.loads(path.read_text())
+    if receipt.get("rollout_sha256") != digest(output / "rollout.json"):
+        raise ValueError("Evaluation receipt belongs to a different rollout")
+    items = receipt.get("samples")
+    if not isinstance(items, list) or len(items) != len(data["samples"]):
+        raise ValueError("Evaluation receipt sample coverage mismatch")
+    for item, sample in zip(items, data["samples"]):
+        if (item.get("run_dir") != sample["run_dir"]
+                or item.get("source_sha256") != sample["source_sha256"]):
+            raise ValueError("Evaluation receipt source identity mismatch")
+        sessions = item.get("sessions")
+        if not isinstance(sessions, list) or len(sessions) > 2:
+            raise ValueError("Invalid evaluation receipt sessions")
+        records = _recorded_sessions(data, sample)
+        # Exact session identity, including status. No unrelated/extra records
+        # may silently contribute to the RL objective.
+        expected = [(row.get("timestamp"), row.get("status"),
+                     row.get("record_sha256")) for row in sessions]
+        actual = [(row.get("timestamp"), row.get("status"),
+                   _record_fingerprint(row)) for row in records]
+        if sample["static_failed"]:
+            if expected or actual:
+                raise ValueError("Statically rejected source must not have GPU sessions")
+        elif expected != actual:
+            raise ValueError("Evaluation receipt does not match actual paired records")
+    return receipt
+
+
+def _save_receipt(path, receipt):
+    """Replace only an existing regular receipt, or create it exclusively."""
+    if path.is_symlink():
+        raise ValueError("Evaluation receipt symlink refused")
+    pending = path.with_suffix(".pending")
+    if pending.exists() or pending.is_symlink():
+        raise ValueError("Stale evaluation receipt pending file")
+    try:
+        write(pending, receipt)
+        pending.replace(path)
+    finally:
+        if pending.exists():
+            pending.unlink()
+
+
 def evaluate(output, acknowledged):
-    """Execute only exact-source-approved rollouts; never grants approval."""
+    """One manually authorized GPU session per valid candidate and invocation.
+
+    Repeat in a separate operator invocation. Two back-to-back launches do
+    not establish independent replication of clock/thermal conditions.
+    """
     from autokernel.paired_runner import execute_pair
     if not acknowledged:
         raise ValueError("GPU-container-risk acknowledgement is required")
-    if (output/"evaluation.json").exists():
-        raise ValueError("Evaluation already attempted; inspect evidence before retrying")
-    data=json.loads((output/"rollout.json").read_text())
-    receipt={"rollout_sha256":digest(output/"rollout.json"),"samples":[]}
-    # Preflight the entire batch before executing anything.
+    data = json.loads((output / "rollout.json").read_text())
+    path = output / "evaluation.json"
+    if path.exists() or path.is_symlink():
+        receipt = _receipt(output, data)
+    else:
+        receipt = {"rollout_sha256": digest(output / "rollout.json"),
+                   "samples": [{"run_dir": sample["run_dir"],
+                                "source_sha256": sample["source_sha256"],
+                                "sessions": []} for sample in data["samples"]]}
+    # Preflight all sources and the original approved reference.
+    if verify(data["reference_run"])["source_sha256"] != data["reference_sha256"]:
+        raise ValueError("Reference approval identity changed")
     for sample in data["samples"]:
-        folder=Path(sample["run_dir"])
-        if digest(folder/"attempt-001.py") != sample["source_sha256"]:
+        folder = Path(sample["run_dir"])
+        if digest(folder / "attempt-001.py") != sample["source_sha256"]:
             raise ValueError("Source changed")
-        if bool(validate((folder/"attempt-001.py").read_text())) != sample["static_failed"]:
+        if bool(validate((folder / "attempt-001.py").read_text())) != sample["static_failed"]:
             raise ValueError("Static validation changed")
         if not sample["static_failed"]:
             if verify(folder)["source_sha256"] != sample["source_sha256"]:
                 raise ValueError("Exact source approval required")
-    try:
-        for sample in data["samples"]:
-            row={"run_dir":sample["run_dir"],"sessions":[]}
-            receipt["samples"].append(row)
-            if sample["static_failed"]:
-                row["status"]="static_rejected_not_executed"
-                continue
-            for _ in range(2):
-                result=execute_pair(Path(data["reference_run"]),Path(sample["run_dir"]),
-                    parent_sha256=data["reference_sha256"],child_sha256=sample["source_sha256"],
-                    acknowledged=True,timeout=900,benchmark_profile="reduction-train-v2")
-                row["sessions"].append({"timestamp":result["timestamp"],"status":result["status"]})
-            row["status"]="completed"
-    finally:
-        write(output/"evaluation.json",receipt)
-    print(json.dumps(receipt,indent=2))
+    if all(sample["static_failed"] or len(item["sessions"]) == 2
+           for sample, item in zip(data["samples"], receipt["samples"])):
+        if not path.exists() and all(sample["static_failed"] for sample in data["samples"]):
+            _save_receipt(path, receipt)
+            print(json.dumps(receipt, indent=2))
+            return
+        raise ValueError("All evaluated or rejected; no GPU sessions remaining")
+    # No automatic second session; the operator invokes this phase again later.
+    # Persist each completed session before continuing, including failures.
+    for sample, item in zip(data["samples"], receipt["samples"]):
+        if sample["static_failed"] or len(item["sessions"]) >= 2:
+            continue
+        result = execute_pair(Path(data["reference_run"]), Path(sample["run_dir"]),
+            parent_sha256=data["reference_sha256"], child_sha256=sample["source_sha256"],
+            acknowledged=True, timeout=900, benchmark_profile="reduction-train-v2")
+        item["sessions"].append({"timestamp": result["timestamp"],
+                                 "status": result["status"],
+                                 "record_sha256": _record_fingerprint(result)})
+        _save_receipt(path, receipt)
+    if not path.exists():
+        _save_receipt(path, receipt)
+    print(json.dumps(receipt, indent=2))
 
 
 def score(output):
-    data = json.loads((output/"rollout.json").read_text())
-    result = {"reward_version":VERSION, "rollout_sha256":digest(output/"rollout.json"),
-              "experimental_only":True,"samples":[]}
+    data = json.loads((output / "rollout.json").read_text())
+    receipt = _receipt(output, data)
+    if any(not sample["static_failed"] and len(item["sessions"]) != 2
+           for sample, item in zip(data["samples"], receipt["samples"])):
+        raise ValueError("Complete two separately initiated GPU sessions before scoring")
+    result = {"reward_version": VERSION, "rollout_sha256": digest(output / "rollout.json"),
+              "evaluation_sha256": digest(output / "evaluation.json"),
+              "experimental_only": True, "samples": []}
     for sample in data["samples"]:
         folder = Path(sample["run_dir"])
-        source = (folder/"attempt-001.py").read_text()
-        if digest(folder/"attempt-001.py") != sample["source_sha256"]:
+        source = (folder / "attempt-001.py").read_text()
+        if digest(folder / "attempt-001.py") != sample["source_sha256"]:
             raise ValueError("Changed rollout source")
         failed = bool(validate(source))
         if failed != sample["static_failed"]:
@@ -172,19 +265,15 @@ def score(output):
         sessions = []
         if not failed:
             verify(folder)
-            p = folder/"experiment_records.jsonl"
-            sessions = [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
-            sessions = [r for r in sessions if r.get("child_sha256")==sample["source_sha256"]
-                        and r.get("parent_sha256")==data["reference_sha256"]
-                        and r.get("benchmark_profile")=="reduction-train-v2"]
-        value = reward(sessions,parent_hash=data["reference_sha256"],
-                       child_hash=sample["source_sha256"],static_failed=failed)
-        result["samples"].append({"run_dir":str(folder), "reward":value,
-            "evidence_sha256":digest(folder/"experiment_records.jsonl")
-                if (folder/"experiment_records.jsonl").exists() else None})
-    write(output/"rewards.json",result)
-    print(json.dumps(result,indent=2))
-
+            sessions = _recorded_sessions(data, sample)
+        value = reward(sessions, parent_hash=data["reference_sha256"],
+                       child_hash=sample["source_sha256"], static_failed=failed)
+        result["samples"].append({
+            "run_dir": str(folder), "reward": value,
+            "evidence_sha256": digest(folder / "experiment_records.jsonl")
+                if (folder / "experiment_records.jsonl").exists() else None})
+    write(output / "rewards.json", result)
+    print(json.dumps(result, indent=2))
 
 def update(output):
     import torch
@@ -193,6 +282,9 @@ def update(output):
     rewards = json.loads((output/"rewards.json").read_text())
     if rewards["rollout_sha256"] != digest(output/"rollout.json") or data["reward_version"] != VERSION:
         raise ValueError("Rollout identity changed")
+    receipt = _receipt(output, data)
+    if rewards.get("evaluation_sha256") != digest(output / "evaluation.json"):
+        raise ValueError("Evaluation evidence changed after scoring")
     if digest(output/"initial_adapter/adapter_model.safetensors") != data["initial_adapter_sha256"]:
         raise ValueError("Policy changed")
     if (output/"updated_adapter").exists() or (output/"update_report.json").exists():
@@ -209,15 +301,14 @@ def update(output):
         sessions = []
         if not failed:
             verify(folder)
-            path = folder/"experiment_records.jsonl"
-            sessions = [json.loads(x) for x in path.read_text().splitlines()] if path.exists() else []
-            sessions = [r for r in sessions if r.get("child_sha256")==sample["source_sha256"]
-                        and r.get("parent_sha256")==data["reference_sha256"]
-                        and r.get("benchmark_profile")=="reduction-train-v2"]
+            sessions = _recorded_sessions(data, sample)
         recomputed = reward(sessions, parent_hash=data["reference_sha256"],
                             child_hash=sample["source_sha256"], static_failed=failed)
         if recomputed != item["reward"]:
             raise ValueError("Reward differs from current evidence")
+    if any(not sample["static_failed"] and len(item["sessions"]) != 2
+           for sample, item in zip(data["samples"], receipt["samples"])):
+        raise ValueError("Incomplete GPU evaluation receipt")
     selected = [(s,r) for s,r in zip(data["samples"], rewards["samples"])
                 if r["reward"]["value"] is not None]
     if not selected:

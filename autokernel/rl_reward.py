@@ -45,8 +45,14 @@ def reward(sessions, *, parent_hash, child_hash, static_failed=False):
     measurements = []
     for r in sessions:
         rows = r.get("benchmarks", [])
-        if [x.get("input_shape") for x in rows] != expected:
+        if not isinstance(rows, list) or len(rows) != len(expected):
             raise ValueError("Incomplete training shape coverage")
+        for row, shape in zip(rows, expected):
+            if (not isinstance(row, dict)
+                    or row.get("input_shape") != shape
+                    or row.get("input_size") != math.prod(shape)
+                    or row.get("dtype") != "float32"):
+                raise ValueError("Training benchmark shape, size or dtype mismatch")
         measurements.append([summarise_rounds(x["paired_rounds"]) for x in rows])
     if not all(x["noise_gate_passed"] for rows in measurements for x in rows):
         return {"version": VERSION, "value": None, "reason": "noisy_timing"}

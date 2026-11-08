@@ -53,11 +53,26 @@ alone do not establish safety. Candidates are never imported on the host.
 After review, run:
 
     .venv/bin/python -m training.rl_pilot evaluate --output training/rl-pilot-next --acknowledge-gpu-container-risk
+
+Each `evaluate` invocation now conducts **one** GPU session per reviewed
+candidate, not two consecutive sessions. Repeat the same `evaluate` command
+in a separate operator-initiated session (preferably with a real idle interval
+and comparable hardware load), before scoring:
+
+    .venv/bin/python -m training.rl_pilot evaluate --output training/rl-pilot-next --acknowledge-gpu-container-risk
     .venv/bin/python -m training.rl_pilot score --output training/rl-pilot-next
     .venv-training/bin/python -m training.rl_pilot update --output training/rl-pilot-next
 
-The evaluator invokes the existing exact-hash-approved paired GPU Docker runner
-twice per structurally valid sample. GPU Docker is not a security VM.
+The evaluator uses the existing exact-hash-approved paired GPU Docker runner
+once per eligible candidate per operator invocation. Review approval is
+still separate from launch authorization. GPU Docker is not a security VM.
+
+The scorer verifies an evaluation receipt against complete host-generated
+paired records, including a canonical SHA-256 fingerprint of every session
+record and the exact source/ref identities. The optimizer checks the receipt
+hash, recalculates rewards and rejects changed evidence. This strengthens
+provenance but cannot make locally editable files cryptographically
+tamper-proof against a malicious local operator.
 Model generation exits before GPU evaluation, avoiding competing GPU workloads.
 
 The optimizer performs one gradient-clipped AdamW step at 1e-6 using
@@ -94,3 +109,39 @@ deliberate; do not assume repeated unconstrained negative-reward updates are
 stable. The next milestone is a fresh batch from the updated adapter, including
 a correctly generated and reviewed kernel that can earn a measured reward.
 A frozen untouched evaluation set is still needed before claiming improvement.
+
+## Next milestone: frozen held-out model comparison
+
+This repository already has `training/evaluation_suite_v2.json`, but it was
+used for prior adapter comparison. Therefore **do not describe it as an
+untouched RL holdout**. Before further training, freeze a small new, independent
+suite for the RL pilot:
+
+    .venv/bin/python -m training.rl_freeze_eval --output training/rl_holdout_v1.json
+
+The new suite reserves clamp, row-maximum and row-variance tasks, all with
+trusted references and pre-registered GPU evaluation workloads. They are
+drawn from the existing catalog, so this is a **fresh RL-held-out split, not
+proof of completely unseen task novelty**. Do not train on these reserved
+examples or use their evaluation results to tune reward thresholds, prompts,
+or checkpoint selection. Preserve the emitted manifest SHA-256.
+
+For a future baseline-versus-RL-adapter comparison:
+
+    .venv-training/bin/python -m training.compare_adapter \
+      --suite training/rl_holdout_v1.json \
+      --adapter training/rl-pilot-next/updated_adapter \
+      --variants base adapter
+
+This command produces candidate source runs and static validation records,
+without importing or GPU-executing generated sources. The comparator now loads
+the pinned base tokenizer, so an RL adapter containing only weights/config
+is accepted. The candidate outputs still require manual source review and
+exact-hash approval before separate GPU evaluation. Report baseline and
+updated-model correctness and performance at identical budgets. A single
+three-task sample has very low statistical power; report it as a smoke test.
+
+**Important:** The above paths and the next successful-kernel GPU reward are
+not yet evaluated here. The first pilot had only negative rewards from two
+static failures. Do not report improved model quality until the measured
+held-out comparison is complete.
