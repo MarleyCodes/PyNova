@@ -55,6 +55,40 @@ EVALUATIONS = {
 
 EVALUATIONS[MAX_TASK] = EVALUATIONS[SUM_TASK]
 EVALUATIONS[MEAN_TASK] = EVALUATIONS[SUM_TASK]
+
+# Optional paired profiles preserve all v1 trusted evaluation definitions and
+# historical records. Distinct train and held-out sets prevent selection on
+# the validation measurements. The profile is ONLY for SUM_TASK initially.
+PAIRED_PROFILE_VERSION = 2
+REDUCTION_TRAIN_PROFILE = "reduction-train-v2"
+REDUCTION_VALIDATION_PROFILE = "reduction-validation-v2"
+PAIRED_BENCHMARK_PROFILES = {
+    REDUCTION_TRAIN_PROFILE: (
+        (128, 255), (128, 257), (256, 511), (256, 513),
+        (512, 1023), (512, 1024), (512, 1025),
+        (512, 2047), (512, 2049), (128, 4095),
+        (128, 4097), (4096, 1024),
+    ),
+    REDUCTION_VALIDATION_PROFILE: (
+        (64, 256), (384, 500), (768, 1000), (2048, 1024),
+        (384, 1536), (640, 2050), (64, 4000), (96, 4096),
+        (128, 4098),
+    ),
+}
+if set(PAIRED_BENCHMARK_PROFILES[REDUCTION_TRAIN_PROFILE]) & set(
+        PAIRED_BENCHMARK_PROFILES[REDUCTION_VALIDATION_PROFILE]):
+    raise AssertionError("Training and validation shapes must not overlap")
+
+
+def paired_benchmark_profile(task_id: str, name: str = "default"):
+    """Return exact ordered shapes and profile version; fail on unknown profiles."""
+    if task_id not in EVALUATIONS:
+        raise ValueError("Unsupported paired evaluation task")
+    if name == "default":
+        return EVALUATIONS[task_id].benchmark_shapes, EVALUATION_VERSION
+    if task_id != SUM_TASK or name not in PAIRED_BENCHMARK_PROFILES:
+        raise ValueError("Unsupported paired benchmark profile for task")
+    return PAIRED_BENCHMARK_PROFILES[name], PAIRED_PROFILE_VERSION
 EVALUATIONS[SILU_TASK] = EvaluationSpec(
     EVALUATIONS[POLYNOMIAL_TASK].benchmark_shapes,
     EVALUATIONS[POLYNOMIAL_TASK].extra_cases + (("strided", (513,)), ("zeros", (129,))),

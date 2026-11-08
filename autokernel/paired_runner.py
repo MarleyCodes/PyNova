@@ -21,7 +21,7 @@ from .container_runner import (
     IMAGE_ID, MAX_LOG_BYTES, TASK_ID, _image_id, _run_bounded,
     _verify_and_stage, _stage_worker, WORKER_SUPPORT_FILES, RunnerError,
 )
-from .task_catalog import BY_ID, EVALUATIONS, EVALUATION_VERSION
+from .task_catalog import BY_ID, EVALUATIONS, EVALUATION_VERSION, paired_benchmark_profile
 from .paired_stats import InvalidMeasurements, ROUNDS, summarise_rounds
 from .records import append_jsonl, now_utc
 
@@ -30,7 +30,8 @@ MAX_RECORD_BYTES = 70_000
 BENCH_SIZES = (100_000, 1_000_000, 4_000_000, 16_000_000)
 
 
-def _paired_command(parent_source, child_source, worker, image_id, name, parent_hash, child_hash, task_id=TASK_ID):
+def _paired_command(parent_source, child_source, worker, image_id, name, parent_hash, child_hash,
+                    task_id=TASK_ID, benchmark_profile="default"):
     if not IMAGE_ID.fullmatch(image_id):
         raise RunnerError("Unrecognized pinned Docker image ID")
     if not re.fullmatch(r"ak-pair-[0-9a-f]{16}", name):
@@ -38,8 +39,10 @@ def _paired_command(parent_source, child_source, worker, image_id, name, parent_
     for digest in (parent_hash, child_hash):
         if not re.fullmatch(r"[a-f0-9]{64}", digest):
             raise RunnerError("Invalid source digest")
-    if task_id not in EVALUATIONS:
-        raise RunnerError("Unsupported paired task")
+    try:
+        paired_benchmark_profile(task_id, benchmark_profile)
+    except ValueError as exc:
+        raise RunnerError(str(exc)) from exc
     mounts = []
     for filename in (*WORKER_SUPPORT_FILES, "_container_worker.py"):
         mounts.extend(["--mount", f"type=bind,src={worker.with_name(filename)},dst=/work/autokernel/{filename},readonly"])
@@ -57,6 +60,7 @@ def _paired_command(parent_source, child_source, worker, image_id, name, parent_
         "-e", f"AUTOKERNEL_PARENT_SHA256={parent_hash}",
         "-e", f"AUTOKERNEL_CHILD_SHA256={child_hash}",
         "-e", f"AUTOKERNEL_TASK_ID={task_id}",
+        "-e", f"AUTOKERNEL_PAIRED_PROFILE={benchmark_profile}",
         *mounts,
         "--mount", f"type=bind,src={parent_source},dst=/work/parent.py,readonly",
         "--mount", f"type=bind,src={child_source},dst=/work/child.py,readonly",
@@ -66,7 +70,8 @@ def _paired_command(parent_source, child_source, worker, image_id, name, parent_
     ]
 
 
-def _parse_paired_result(output: str, parent_hash: str, child_hash: str, task_id=TASK_ID):
+def _parse_paired_result(output: str, parent_hash: str, child_hash: str,
+                         task_id=TASK_ID, benchmark_profile="default"):
     found = [line[len(PREFIX):] for line in output.splitlines() if line.startswith(PREFIX)]
     if len(found) != 1 or len(found[0].encode("utf-8")) > MAX_RECORD_BYTES:
         raise RunnerError("Expected exactly one bounded paired worker result")
@@ -83,6 +88,17 @@ def _parse_paired_result(output: str, parent_hash: str, child_hash: str, task_id
         raise RunnerError("Paired worker returned incorrect candidate identity")
     if result.get("status") not in ("evaluated", "correctness_failed", "worker_failed"):
         raise RunnerError("Invalid paired worker status")
+    try:
+        expected_shapes, profile_version = paired_benchmark_profile(task_id, benchmark_profile)
+    except ValueError as exc:
+        raise RunnerError(str(exc)) from exc
+    # Historical v1 mocked/worker records may have no profile fields.
+    recorded_name = result.get("benchmark_profile", "default")
+    recorded_version = result.get("benchmark_profile_version",
+                                  EVALUATION_VERSION if recorded_name == "default" else None)
+    if recorded_name != benchmark_profile or type(recorded_version) is not int or (
+            recorded_version != profile_version):
+        raise RunnerError("Paired benchmark profile identity/version mismatch")
     correct = result.get("correctness")
     benches = result.get("benchmarks")
     if not isinstance(correct, dict) or not isinstance(benches, list):
@@ -100,9 +116,9 @@ def _parse_paired_result(output: str, parent_hash: str, child_hash: str, task_id
         if (correct.get("passed") is not True or
             not isinstance(counts, dict) or
             any(type(counts.get(k)) is not int or counts[k] < minimum for k in ("parent", "child")) or
-            len(benches) != len(evaluation.benchmark_shapes)):
+            len(benches) != len(expected_shapes)):
             raise RunnerError("Insufficient evidence for evaluated pair")
-        for bench, shape in zip(benches, evaluation.benchmark_shapes):
+        for bench, shape in zip(benches, expected_shapes):
             if (not isinstance(bench, dict) or bench.get("input_size") != math.prod(shape) or
                     (not legacy and (bench.get("input_shape") != list(shape) or
                                      bench.get("dtype") != BY_ID[task_id].dtype))):
@@ -158,7 +174,7 @@ def _verify_shared_parent_lineage(parent_details: dict, child_details: dict,
 
 def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
                  child_sha256: str, acknowledged: bool, timeout: float = 600,
-                 compare_siblings: bool = False,
+                 compare_siblings: bool = False, benchmark_profile: str = "default",
                  image_lookup=_image_id, runner=_run_bounded):
     """Run one reviewed pair; use injected hooks for non-Docker regression tests."""
     if not acknowledged:
@@ -177,6 +193,10 @@ def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
         task_id = parent_details["request"]["task_id"]
         if task_id not in EVALUATIONS or child_details["request"]["task_id"] != task_id:
             raise RunnerError("Paired runs must be for the same supported task")
+        try:
+            paired_benchmark_profile(task_id, benchmark_profile)
+        except ValueError as exc:
+            raise RunnerError(str(exc)) from exc
         if parent_details["run_dir"] == child_details["run_dir"] and parent_sha256 != child_sha256:
             raise RunnerError("Same run directory must have identical hashes")
         if compare_siblings:
@@ -210,7 +230,8 @@ def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
                     review[key] != details["request"][key] for key in ("task_id", "snapshot", "attempt")):
                 raise RunnerError("Approval or source changed before paired execution")
         command = _paired_command(
-            parent_path, child_path, worker, image_id, name, parent_sha256, child_sha256, task_id)
+            parent_path, child_path, worker, image_id, name, parent_sha256, child_sha256,
+            task_id, benchmark_profile)
         started = now_utc()
         returncode, output, timed_out, output_exceeded = runner(command, name, timeout)
 
@@ -228,7 +249,8 @@ def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
         failure = f"docker_or_worker_exit_{returncode}"
     else:
         try:
-            parsed = _parse_paired_result(output, parent_sha256, child_sha256, task_id)
+            parsed = _parse_paired_result(output, parent_sha256, child_sha256,
+                                          task_id, benchmark_profile)
             if parsed["status"] == "worker_failed" and returncode != 1:
                 raise RunnerError("Worker failure and exit code disagree")
             if parsed["status"] in ("evaluated", "correctness_failed") and returncode != 0:
@@ -250,6 +272,7 @@ def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
     feedback = [
         f"Task: {task_id}",
         f"Comparison mode: {mode}",
+        f"Benchmark profile: {benchmark_profile}",
         f"Reference: {parent_details['run_dir'].name} ({parent_sha256})",
         f"Candidate: {child_details['run_dir'].name} ({child_sha256})",
         f"Paired evaluation status: {status}",
@@ -275,6 +298,9 @@ def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
         "schema_version": 1,
         "record_type": "paired_container_candidate_evaluation",
         "comparison_mode": mode,
+        "benchmark_profile": benchmark_profile,
+        "benchmark_profile_version": (
+            parsed.get("benchmark_profile_version") if parsed else None),
         "timestamp": started,
         "task_id": task_id,
         "evaluation_version": parsed.get("evaluation_version") if parsed else None,
@@ -313,6 +339,8 @@ def main(argv=None):
     parser.add_argument("--child-sha256", required=True)
     parser.add_argument("--compare-siblings", action="store_true",
                         help="require the two approved inputs to share one reviewed original parent")
+    parser.add_argument("--benchmark-profile", default="default",
+                        help="default, reduction-train-v2, or reduction-validation-v2")
     parser.add_argument("--acknowledge-gpu-container-risk", action="store_true")
     parser.add_argument("--timeout", type=float, default=600)
     args = parser.parse_args(argv)
@@ -321,7 +349,8 @@ def main(argv=None):
             args.parent_run, args.child_run,
             parent_sha256=args.parent_sha256, child_sha256=args.child_sha256,
             acknowledged=args.acknowledge_gpu_container_risk,
-            timeout=args.timeout, compare_siblings=args.compare_siblings)
+            timeout=args.timeout, compare_siblings=args.compare_siblings,
+            benchmark_profile=args.benchmark_profile)
     except (RunnerError, ApprovalError, OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.exit(2, f"Refused or failed to launch: {exc}\n")
     print(f"Pair evaluation: {record['status']}")
