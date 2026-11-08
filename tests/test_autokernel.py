@@ -60,6 +60,42 @@ class StaticTests(unittest.TestCase):
         source = SOURCE.replace(", mask=i < n", "")
         self.assertEqual([issue.code for issue in validate(source)], ["mask", "mask"])
 
+
+    def test_rejects_nested_tuple_grid(self):
+        source = SOURCE.replace(
+            "    kernel[(triton.cdiv(x.numel(), 256),)](x, y, x.numel(), 256)",
+            "    grid = (triton.cdiv(x.numel(), 256),)\n    kernel[(grid,)](x, y, x.numel(), 256)",
+        )
+        self.assertIn("nested_grid", self.codes(source))
+
+    def test_accepts_grid_tuple_variable_without_extra_tuple(self):
+        source = SOURCE.replace(
+            "    kernel[(triton.cdiv(x.numel(), 256),)](x, y, x.numel(), 256)",
+            "    grid = (triton.cdiv(x.numel(), 256),)\n    kernel[grid](x, y, x.numel(), 256, num_warps=4)",
+        )
+        self.assertEqual(validate(source), [])
+
+    def test_rejects_unknown_launch_keyword(self):
+        source = SOURCE.replace(
+            "kernel[(triton.cdiv(x.numel(), 256),)](x, y, x.numel(), 256)",
+            "kernel[(triton.cdiv(x.numel(), 256),)](x, y, x.numel(), block=256)",
+        )
+        self.assertIn("launch_keyword", self.codes(source))
+
+    def test_rejects_invalid_tensor_ptr_method(self):
+        source = SOURCE.replace(
+            "(x, y, x.numel(), 256)\n    return y",
+            "(x.contiguous().ptr(), y, x.numel(), 256)\n    return y",
+        )
+        self.assertIn("tensor_ptr", self.codes(source))
+
+    def test_rejects_mask_argument_on_tl_exp(self):
+        source = SOURCE.replace(
+            "values * values + 2 * values + 1",
+            "tl.exp(values, mask=i < n)",
+        )
+        self.assertIn("unsupported_triton_keyword", self.codes(source))
+
     def test_extracts_complete_markdown_fence(self):
         fenced = "```python\n" + SOURCE + "```"
         self.assertEqual(extract_source(fenced), SOURCE)
