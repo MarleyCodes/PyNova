@@ -31,7 +31,18 @@ def main():
     if extraction not in ("strict_v1", "single_python_fence_v1"):
         raise ValueError("Unsupported source extraction policy")
     from autokernel.task_catalog import BY_ID, EVALUATIONS, EVALUATION_VERSION
-    if not suite["tasks"] or any(BY_ID[item["task_id"]].split != "validation" for item in suite["tasks"]):
+    task_ids = [item["task_id"] for item in suite.get("tasks", [])]
+    if not task_ids or len(task_ids) != len(set(task_ids)):
+        raise ValueError("Comparison suite needs unique task IDs")
+    if suite.get("purpose") == "rl_heldout_v1":
+        # This reserved probe is isolated from the RL pilot's SUM_TASK only.
+        # Do not use these tasks for RL rollouts after freezing this suite.
+        reserved = ("elementwise_clamp_004", "reduction_max_003",
+                    "reduction_variance_004")
+        if tuple(task_ids) != reserved or any(
+                BY_ID[task].task_id == "reduction_sum_001" for task in task_ids):
+            raise ValueError("RL held-out suite identity changed")
+    elif any(BY_ID[item["task_id"]].split != "validation" for item in suite["tasks"]):
         raise ValueError("Comparison suite must contain validation tasks only")
     if suite["evaluation_version"] != EVALUATION_VERSION:
         raise ValueError("Evaluation version differs from frozen suite")
@@ -43,7 +54,9 @@ def main():
     checkpoint = json.loads((ROOT / "training/base_checkpoint.json").read_text())
     adapter = args.adapter.resolve()
     output = Path(tempfile.mkdtemp(prefix="comparison-", dir=ROOT / "training"))
-    tokenizer = AutoTokenizer.from_pretrained(adapter, local_files_only=True)
+    # RL adapters contain weights/config only; use the pinned base tokenizer.
+    tokenizer = AutoTokenizer.from_pretrained(checkpoint["snapshot"],
+                                               local_files_only=True)
     base = AutoModelForCausalLM.from_pretrained(
         checkpoint["snapshot"], local_files_only=True, trust_remote_code=False,
         device_map={"": 0}, dtype=torch.bfloat16, attn_implementation="sdpa",
