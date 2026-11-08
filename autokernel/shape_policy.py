@@ -284,7 +284,7 @@ def validate_held_out(policy_path: Path, reference_run: Path,
     candidates = [_checked_run(c) for c in candidate_runs]
     listed = policy.get("candidates")
     if not isinstance(listed, list) or len(candidates) != len(listed):
-        raise PolicyError("Validation requires every original candidate source")
+        raise PolicyError("Validation candidate identities differ from frozen policy: every original candidate source is required")
     found = {(c["run_dir"].name, c["sha256"], c["warps"]) for c in candidates}
     expected = {(c["run_id"], c["sha256"], c["warps"]) for c in listed}
     if found != expected or len(found) != len(candidates):
