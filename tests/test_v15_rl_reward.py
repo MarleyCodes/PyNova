@@ -182,6 +182,7 @@ def test_evaluator_connects_approved_action_to_two_sessions(tmp_path):
 def test_all_static_failures_can_be_scored_without_gpu(tmp_path):
     from unittest.mock import patch
     from training.rl_pilot import evaluate, score
+    from autokernel.rl_reward import LEGACY_VERSION
     reference = parent(tmp_path)
     details = inspect(reference)
     bad = tmp_path / "bad_run"
@@ -194,6 +195,7 @@ def test_all_static_failures_can_be_scored_without_gpu(tmp_path):
     batch.mkdir()
     (batch / "rollout.json").write_text(json.dumps({
         "reference_run": str(reference), "reference_sha256": details["sha256"],
+        "reward_version": LEGACY_VERSION,
         "samples": [{"run_dir": str(bad), "source_sha256": digest,
                      "static_failed": True}],
     }))
