@@ -16,6 +16,12 @@ RESULT_PREFIX = "AUTOKERNEL_RESULT_JSON="
 SOURCE_PATH = Path("/work/candidate.py")
 
 
+class CandidateExecutionError(RuntimeError):
+    """The candidate raised while compiling, launching, or synchronizing."""
+
+
+
+
 def _load_candidate():
     spec = importlib.util.spec_from_file_location("reviewed_candidate", SOURCE_PATH)
     if spec is None or spec.loader is None:
@@ -47,8 +53,11 @@ def _input(torch, dtype, kind, shape):
 
 def _check(torch, fn, expected, x, evaluation):
     original = x.clone()
-    actual = fn(x)
-    torch.cuda.synchronize()
+    try:
+        actual = fn(x)
+        torch.cuda.synchronize()
+    except Exception as exc:
+        raise CandidateExecutionError(f"{type(exc).__name__}: {str(exc)[:900]}") from exc
     if not isinstance(actual, torch.Tensor):
         raise AssertionError("candidate did not return a torch.Tensor")
     torch.testing.assert_close(x, original, atol=0, rtol=0, equal_nan=True)
@@ -63,6 +72,8 @@ def _check_case(torch, fn, reference, x, label, evaluation, result, passed):
         result["status"] = "correctness_failed"
         result["correctness"] = {
             "passed": False, "tests_passed": passed, "failed_case": label,
+            "failure_stage": ("candidate_execution" if isinstance(exc, CandidateExecutionError)
+                              else "output_validation"),
             "error": f"{type(exc).__name__}: {str(exc)[:1000]}",
         }
         return False
@@ -147,14 +158,28 @@ def main():
             "cuda_runtime": torch.version.cuda,
         })
         expected = reference(task_id)
-        _evaluate(BY_ID[task_id], evaluation, _load_candidate(), expected, result)
+        # Distinguish candidate import errors from GPU/Docker infrastructure errors.
+        try:
+            candidate = _load_candidate()
+        except Exception as exc:
+            result.update(
+                status="candidate_load_failed",
+                correctness={
+                    "passed": False, "tests_passed": 0,
+                    "failed_case": "candidate_import",
+                    "failure_stage": "candidate_import",
+                    "error": f"{type(exc).__name__}: {str(exc)[:1000]}",
+                },
+            )
+        else:
+            _evaluate(BY_ID[task_id], evaluation, candidate, expected, result)
     except Exception as exc:
         result["error"] = f"{type(exc).__name__}: {str(exc)[:1200]}"
         result["traceback_tail"] = traceback.format_exc(limit=4)[-2500:]
     finally:
         # The candidate shares this interpreter with the worker.
         print(RESULT_PREFIX + json.dumps(result, allow_nan=False, default=str), flush=True)
-    return 0 if result["status"] in {"evaluated", "correctness_failed"} else 1
+    return 0 if result["status"] in {"evaluated", "correctness_failed", "candidate_load_failed"} else 1
 
 
 if __name__ == "__main__":
