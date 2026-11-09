@@ -20,7 +20,10 @@ from pathlib import Path
 import shlex
 import sys
 
-from .approval import ApprovalError, approve, inspect, verify
+from .approval import (
+    ApprovalError, approve, inspect, verify, verify_trusted_template,
+    _canonical_template_proof,
+)
 from .container_runner import execute_reviewed
 from .correctness_first import build_candidate
 from .correctness_templates import SUPPORTED, check_parameters, render, VERSION as TEMPLATE_VERSION
@@ -188,6 +191,45 @@ def _review_item(path, sha, *, interactive=False):
             print(f"Reviewed exact snapshot recorded: {sha}")
 
 
+def _canonical_verify_queue(items):
+    """Preflight EVERY candidate before creating ANY trusted verification records.
+
+    No human code-review attestation is written. Only the canonical fixed
+    renderer and restricted v29/v31 origins are permitted.
+    """
+    pending = []
+    for path, digest in items:
+        details = inspect(path)
+        if details["sha256"] != digest:
+            raise ValueError("Pinned candidate digest differs")
+        if _approve_status(path, digest):
+            continue
+        if (details["run_dir"] / "review_approval.json").exists() or (
+                details["run_dir"] / "trusted_template_verification.json").exists() or (
+                details["run_dir"] / "review_revoked.json").exists():
+            raise ValueError("Existing bad/revoked authorization requires operator attention")
+        _canonical_template_proof(details)
+        pending.append((path, digest))
+    for path, digest in pending:
+        verify_trusted_template(path, expected_sha256=digest)
+    return len(pending)
+
+
+def authorize_seeds(workspace):
+    """User-delegated deterministic template verification; never GPU."""
+    manifest = _read_seed(workspace)
+    count = _canonical_verify_queue([
+        (item["run_dir"], item["source_sha256"])
+        for item in manifest["baselines"]
+    ])
+    return {
+        "canonical_templates_verified": count,
+        "human_source_review_claimed": False,
+        "gpu_executed": False,
+        "training_eligible": False,
+    }
+
+
 def review_seeds(workspace, *, interactive=False):
     manifest = _read_seed(workspace)
     count = 0
@@ -237,6 +279,22 @@ def prepare_studies(workspace, output_root, runs_dir, configs=()):
             "candidates": len(created["candidates"])
         })
     return studies
+
+
+def authorize_studies(root):
+    """Verify all study snapshots against the exact canonical renderer."""
+    queue = [
+        (path, candidate["source_sha256"])
+        for _, _, _, candidates in _studies(root)
+        for candidate, path in candidates
+    ]
+    count = _canonical_verify_queue(queue)
+    return {
+        "canonical_templates_verified": count,
+        "human_source_review_claimed": False,
+        "gpu_executed": False,
+        "training_eligible": False,
+    }
 
 
 def review_studies(root, *, interactive=False):
@@ -443,7 +501,7 @@ def main(argv=None):
     seed_parser.add_argument("--output", required=True, type=Path)
     seed_parser.add_argument("--runs-dir", default=Path("autokernel_runs"), type=Path)
     seed_parser.add_argument("--task", action="append", choices=sorted(SUPPORTED))
-    for action in ("review-seeds", "baseline-plan", "run-baselines", "prepare-studies"):
+    for action in ("review-seeds", "authorize-seeds", "baseline-plan", "run-baselines", "prepare-studies"):
         p = sub.add_parser(action)
         p.add_argument("--workspace", required=True, type=Path)
         if action == "review-seeds":
@@ -454,7 +512,7 @@ def main(argv=None):
             p.add_argument("--config", action="append", default=[])
         if action == "run-baselines":
             _add_execute_args(p, default_runs=6)
-    for action in ("review-studies", "study-plan", "run-studies", "report-studies"):
+    for action in ("review-studies", "authorize-studies", "study-plan", "run-studies", "report-studies"):
         p = sub.add_parser(action)
         p.add_argument("--study-root", required=True, type=Path)
         if action == "review-studies":
@@ -466,6 +524,8 @@ def main(argv=None):
         out = seed(a.output, a.runs_dir, a.task)
     elif a.command == "review-seeds":
         out = {"unreviewed": review_seeds(a.workspace, interactive=a.interactive)}
+    elif a.command == "authorize-seeds":
+        out = authorize_seeds(a.workspace)
     elif a.command == "baseline-plan":
         out = baseline_plan(a.workspace)
     elif a.command == "run-baselines":
@@ -476,6 +536,8 @@ def main(argv=None):
         out = prepare_studies(a.workspace, a.output_root, a.runs_dir, a.config)
     elif a.command == "review-studies":
         out = {"unreviewed": review_studies(a.study_root, interactive=a.interactive)}
+    elif a.command == "authorize-studies":
+        out = authorize_studies(a.study_root)
     elif a.command == "study-plan":
         out = study_plan(a.study_root)
     elif a.command == "run-studies":
