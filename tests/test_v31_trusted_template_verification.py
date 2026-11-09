@@ -82,6 +82,10 @@ def test_tampered_provenance_is_rejected(tmp_path, capsys, key, value):
     provenance = json.loads(path.read_text())
     provenance[key] = value
     path.write_text(json.dumps(provenance))
+    # Also assert the deeper canonical verifier rejects the same corruption.
+    with pytest.raises(ApprovalError):
+        verify_trusted_template(items[0]["run_dir"],
+                                expected_sha256=items[0]["source_sha256"])
     # Workspace validation may reject tampering first (ValueError); the
     # template verifier also rejects it (ApprovalError, a ValueError subclass).
     with pytest.raises(ValueError):
