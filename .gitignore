@@ -44,3 +44,8 @@ autokernel_sweeps/
 
 # Provisional policy-fit and held-out audit reports
 tuning_reports/
+
+# Immutable local Hugging Face checkpoint pinning and GPU preflight results
+training/local_checkpoints/
+training/qlora-smoke-*.json
+training/rl-pilot-*/
