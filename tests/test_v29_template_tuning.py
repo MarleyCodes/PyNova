@@ -155,6 +155,7 @@ def test_prepare_produces_only_unapproved_exact_template_runs(tmp_path, capsys):
     manifest, baseline = _study(tmp_path, capsys, count=3)
     assert len(manifest["candidates"]) == 3
     assert (tmp_path / "study" / "manifest.json").is_file()
+    assert (tmp_path / "study" / "manifest.sha256").is_file()
     for row in manifest["candidates"]:
         child = Path(row["run_dir"])
         detail = inspect(child)
