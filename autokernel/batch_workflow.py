@@ -332,6 +332,16 @@ def _manifest_digest(path):
     return hashlib.sha256((Path(path) / "manifest.json").read_bytes()).hexdigest()
 
 
+def bootstrap(output, runs_dir, tasks=()):
+    """One CPU-only command: generate and verify fixed trusted baselines."""
+    generated = seed(output, runs_dir, tasks)
+    status = authorize_seeds(output)
+    return {
+        "created_baselines": len(generated["baselines"]),
+        **status, "baseline_plan": baseline_plan(output),
+    }
+
+
 def baseline_plan(workspace):
     manifest = _read_seed(workspace)
     ops, blocked, completed = [], [], []
@@ -401,6 +411,16 @@ def study_plan(root):
             _manifest_digest(path) for path, _, _, _ in studies
         ]), "blocked": blocked, "studies": overviews, "planned_gpu_runs": len(ops),
         "gpu_executed_by_plan": False, "training_eligible": False,
+    }
+
+
+def expand(workspace, output_root, runs_dir, configs=()):
+    """One CPU-only command: preregister and verify canonical variants."""
+    studies = prepare_studies(workspace, output_root, runs_dir, configs)
+    status = authorize_studies(output_root)
+    return {
+        "prepared_studies": studies, **status,
+        "study_plan": study_plan(output_root),
     }
 
 
@@ -482,6 +502,46 @@ def run_studies(root, *, expected_hash, execute=False, ack=False, max_runs=12):
     }
 
 
+def _interactive_batch_confirmation(plan, max_runs):
+    """One explicit bounded user acknowledgement, with no copied SHA needed."""
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise ValueError("GPU batch confirmation requires an interactive terminal")
+    if plan["blocked"]:
+        raise ValueError("Batch blocked: " + "; ".join(plan["blocked"]))
+    planned = min(max_runs, plan["planned_gpu_runs"])
+    print(json.dumps({
+        "mode": plan["mode"],
+        "plan_sha256": plan["plan_sha256"],
+        "planned_gpu_runs_in_this_batch": planned,
+        "remaining": plan["planned_gpu_runs"],
+        "operations": plan["operations"][:planned],
+        "warning": "Reviewed canonical fixed templates execute in restricted GPU Docker, "
+                   "which is NOT a security VM. No result is a verified optimization.",
+    }, indent=2), flush=True)
+    if planned == 0:
+        return False
+    typed = input(f"To authorize these {planned} GPU runs, type RUN {planned}: ").strip()
+    if typed != f"RUN {planned}":
+        raise ValueError("GPU batch acknowledgement not supplied; no execution")
+    return True
+
+
+def guided_baselines(workspace, *, max_runs=6):
+    plan = baseline_plan(workspace)
+    if not _interactive_batch_confirmation(plan, max_runs):
+        return {"executed": [], "message": "No pending baseline GPU runs"}
+    return run_baselines(workspace, expected_hash=plan["plan_sha256"],
+                         execute=True, ack=True, max_runs=max_runs)
+
+
+def guided_studies(root, *, max_runs=12):
+    plan = study_plan(root)
+    if not _interactive_batch_confirmation(plan, max_runs):
+        return {"executed": [], "message": "No pending paired GPU runs"}
+    return run_studies(root, expected_hash=plan["plan_sha256"],
+                       execute=True, ack=True, max_runs=max_runs)
+
+
 def report_studies(root):
     return {
         "version": VERSION,
@@ -497,31 +557,40 @@ def report_studies(root):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    seed_parser = sub.add_parser("seed", help="Create inert 256/4 baseline snapshots")
-    seed_parser.add_argument("--output", required=True, type=Path)
-    seed_parser.add_argument("--runs-dir", default=Path("autokernel_runs"), type=Path)
-    seed_parser.add_argument("--task", action="append", choices=sorted(SUPPORTED))
-    for action in ("review-seeds", "authorize-seeds", "baseline-plan", "run-baselines", "prepare-studies"):
+    for mode in ("seed", "bootstrap"):
+        seed_parser = sub.add_parser(
+            mode, help="Generate inert baselines" + (
+                " and verify exact trusted templates" if mode == "bootstrap" else ""))
+        seed_parser.add_argument("--output", required=True, type=Path)
+        seed_parser.add_argument("--runs-dir", default=Path("autokernel_runs"), type=Path)
+        seed_parser.add_argument("--task", action="append", choices=sorted(SUPPORTED))
+    for action in ("review-seeds", "authorize-seeds", "baseline-plan", "run-baselines", "run-baselines-guided", "prepare-studies", "expand"):
         p = sub.add_parser(action)
         p.add_argument("--workspace", required=True, type=Path)
         if action == "review-seeds":
             p.add_argument("--interactive", action="store_true")
-        if action == "prepare-studies":
+        if action in ("prepare-studies", "expand"):
             p.add_argument("--output-root", required=True, type=Path)
             p.add_argument("--runs-dir", default=Path("autokernel_runs"), type=Path)
             p.add_argument("--config", action="append", default=[])
         if action == "run-baselines":
             _add_execute_args(p, default_runs=6)
-    for action in ("review-studies", "authorize-studies", "study-plan", "run-studies", "report-studies"):
+        if action == "run-baselines-guided":
+            p.add_argument("--max-runs", type=int, default=6)
+    for action in ("review-studies", "authorize-studies", "study-plan", "run-studies", "run-studies-guided", "report-studies"):
         p = sub.add_parser(action)
         p.add_argument("--study-root", required=True, type=Path)
         if action == "review-studies":
             p.add_argument("--interactive", action="store_true")
         if action == "run-studies":
             _add_execute_args(p, default_runs=12)
+        if action == "run-studies-guided":
+            p.add_argument("--max-runs", type=int, default=12)
     a = parser.parse_args(argv)
     if a.command == "seed":
         out = seed(a.output, a.runs_dir, a.task)
+    elif a.command == "bootstrap":
+        out = bootstrap(a.output, a.runs_dir, a.task)
     elif a.command == "review-seeds":
         out = {"unreviewed": review_seeds(a.workspace, interactive=a.interactive)}
     elif a.command == "authorize-seeds":
@@ -532,8 +601,12 @@ def main(argv=None):
         out = run_baselines(a.workspace, expected_hash=a.plan_sha256,
                             execute=a.execute_reviewed_batch, ack=a.acknowledge_gpu_container_risk,
                             max_runs=a.max_runs)
+    elif a.command == "run-baselines-guided":
+        out = guided_baselines(a.workspace, max_runs=a.max_runs)
     elif a.command == "prepare-studies":
         out = prepare_studies(a.workspace, a.output_root, a.runs_dir, a.config)
+    elif a.command == "expand":
+        out = expand(a.workspace, a.output_root, a.runs_dir, a.config)
     elif a.command == "review-studies":
         out = {"unreviewed": review_studies(a.study_root, interactive=a.interactive)}
     elif a.command == "authorize-studies":
@@ -544,6 +617,8 @@ def main(argv=None):
         out = run_studies(a.study_root, expected_hash=a.plan_sha256,
                           execute=a.execute_reviewed_batch, ack=a.acknowledge_gpu_container_risk,
                           max_runs=a.max_runs)
+    elif a.command == "run-studies-guided":
+        out = guided_studies(a.study_root, max_runs=a.max_runs)
     else:
         out = report_studies(a.study_root)
     print(json.dumps(out, indent=2, allow_nan=False))
