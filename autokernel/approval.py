@@ -266,7 +266,7 @@ def verify(run_directory: str | Path) -> dict:
     manual_exists = manual_path.exists() or manual_path.is_symlink()
     trusted_exists = trusted_path.exists() or trusted_path.is_symlink()
     if manual_exists == trusted_exists:
-        raise ApprovalError("Require exactly one manual review or trusted-template verification")
+        raise ApprovalError("Require exactly one authorization record: review_approval.json (manual review) or trusted_template_verification.json (canonical verification)")
     approval = _load_json_file(manual_path if manual_exists else trusted_path)
     checks = [
         ("run_id", details["run_dir"].name),
