@@ -100,3 +100,28 @@ def test_cli_passes_checkpoint_to_update_without_loading_model(tmp_path):
         module.main(["update", "--output", str(output),
                      "--checkpoint", str(config)])
     assert invoke.call_args.kwargs["checkpoint_path"] == config
+
+
+def test_preflight_does_not_reset_uninitialized_cuda_allocator(tmp_path):
+    """Fresh-process preflight must reach load_model without CUDA reset."""
+    import torch
+    from training.model_preflight import check
+
+    class StopBeforeModelLoad(Exception):
+        pass
+
+    with (patch("training.model_preflight.resolve_checkpoint",
+                return_value={"model": "Qwen/test"}) as resolved,
+          patch("training.model_preflight.load_model",
+                side_effect=StopBeforeModelLoad) as loader,
+          patch.object(torch.cuda, "is_available", return_value=True),
+          patch.object(torch, "manual_seed"),
+          patch.object(torch.cuda, "reset_peak_memory_stats",
+                       side_effect=AssertionError("Do not reset before CUDA init"))
+          as reset):
+        with pytest.raises(StopBeforeModelLoad):
+            check(checkpoint_path=tmp_path / "config.json", tokens=1536,
+                  output=tmp_path / "report.json")
+    resolved.assert_called_once()
+    loader.assert_called_once()
+    reset.assert_not_called()
