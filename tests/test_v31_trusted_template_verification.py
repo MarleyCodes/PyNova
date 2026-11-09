@@ -143,3 +143,39 @@ def test_auto_verified_source_is_accepted_by_exact_hash_staging(tmp_path, capsys
     with pytest.raises(RunnerError):
         _verify_and_stage(
             Path(items[0]["run_dir"]), "f" * 64, stagedir)
+
+
+
+def test_guided_gpu_command_does_not_run_without_explicit_prompt_confirmation(
+        tmp_path, capsys, monkeypatch):
+    work, items = _seed(tmp_path, capsys)
+    batch.authorize_seeds(work)
+    monkeypatch.setattr(batch.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(batch.sys.stdout, "isatty", lambda: True)
+    launched = []
+    monkeypatch.setattr(batch, "execute_reviewed",
+                        lambda *args, **kw: launched.append((args, kw)))
+    monkeypatch.setattr("builtins.input", lambda prompt: "no")
+    with pytest.raises(ValueError, match="acknowledgement"):
+        batch.guided_baselines(work, max_runs=1)
+    assert launched == []
+
+
+def test_guided_gpu_command_requires_real_tty(tmp_path, capsys, monkeypatch):
+    work, items = _seed(tmp_path, capsys)
+    batch.authorize_seeds(work)
+    monkeypatch.setattr(batch.sys.stdin, "isatty", lambda: False)
+    with pytest.raises(ValueError, match="interactive terminal"):
+        batch.guided_baselines(work, max_runs=1)
+
+
+def test_bootstrap_creates_and_verifies_without_gpu(tmp_path, capsys):
+    out = batch.bootstrap(tmp_path / "seed", tmp_path / "runs",
+                          ["elementwise_square_016"])
+    assert out["created_baselines"] == 1
+    assert out["canonical_templates_verified"] == 1
+    assert out["baseline_plan"]["planned_gpu_runs"] == 1
+    assert out["baseline_plan"]["blocked"] == []
+    assert out["human_source_review_claimed"] is False
+    assert out["gpu_executed"] is False
+    capsys.readouterr()
