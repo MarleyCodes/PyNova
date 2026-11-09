@@ -5,14 +5,14 @@ correctness or speed benchmark. It reuses the exact pinned Hugging Face
 Qwen2.5-Coder-14B-Instruct checkpoint from the successful v0.23 14B training
 run and compares:
 
-- **Baseline**: the frozen pre-update \`initial_adapter\`
-- **Trained**: the frozen post-update \`updated_adapter\`
+- **Baseline**: the frozen pre-update `initial_adapter`
+- **Trained**: the frozen post-update `updated_adapter`
 
 Each arm independently generates **5 samples per task**, for **3 frozen
 held-out tasks** (15 generated candidates per arm, 30 total). The heldouts are
-\`elementwise_clamp_004\`, \`reduction_max_003\`, and
-\`reduction_variance_004\`. They are explicitly excluded from the RL train
-split allowlist, despite having catalog split \`train\`.
+`elementwise_clamp_004`, `reduction_max_003`, and
+`reduction_variance_004`. They are explicitly excluded from the RL train
+split allowlist, despite having catalog split `train`.
 
 For each task/trial pair, both arms use the **identical task prompt**, RNG
 seed, sampling settings and token budget. The two models load sequentially;
@@ -23,24 +23,24 @@ Neither arm executes candidate kernels.
 ## Install after the current RL update has ended
 
 This branch includes the progress bar from v0.24 (PR #15) and is based on its
-branch. Keep any uncommitted local work; check \`git status --short\` before
-switching, and do not use \`git reset --hard\` or \`git clean\`.
+branch. Keep any uncommitted local work; check `git status --short` before
+switching, and do not use `git reset --hard` or `git clean`.
 
-\`\`\`bash
+```bash
 cd ~/projects/autokernel
 git status --short
 git fetch origin
 git switch --track origin/feat/qlora-14b-heldout-eval-v25
 
 .venv/bin/python -m pytest -q tests/test_v25_heldout_qlora_eval.py
-\`\`\`
+```
 
-If you already created the tracking branch, use \`git switch
-feat/qlora-14b-heldout-eval-v25\` and \`git pull --ff-only\`.
+If you already created the tracking branch, use `git switch
+feat/qlora-14b-heldout-eval-v25` and `git pull --ff-only`.
 
 ## Run the original (baseline) adapter
 
-\`\`\`bash
+```bash
 cd ~/projects/autokernel
 set -o pipefail
 .venv-training/bin/python -m training.heldout_qlora_eval run \
@@ -52,14 +52,14 @@ set -o pipefail
   --seed 20261110 \
   --max-new-tokens 1024 \
   2>&1 | tee training/heldout-14b-baseline-v25.log
-\`\`\`
+```
 
 ## Run the trained adapter
 
 Run this as a separate command after the baseline process exits to avoid
 loading both large models at once:
 
-\`\`\`bash
+```bash
 set -o pipefail
 .venv-training/bin/python -m training.heldout_qlora_eval run \
   --training-run training/rl-pilot-14b-all50-v23 \
@@ -70,29 +70,29 @@ set -o pipefail
   --seed 20261110 \
   --max-new-tokens 1024 \
   2>&1 | tee training/heldout-14b-trained-v25.log
-\`\`\`
+```
 
 Each completed sample is recorded as an individually committed, immutable
-\`<task_id>-<trial>.json\`. An interrupted run can be restarted with the
+`<task_id>-<trial>.json`. An interrupted run can be restarted with the
 same command: the script verifies and skips previously completed records.
 Changing the seed, trials, model checkpoint, prompts, training weights or
 other plan fields is refused for an existing output directory.
 
 ## Produce a verified paired report (CPU only)
 
-\`\`\`bash
+```bash
 .venv/bin/python -m training.heldout_qlora_eval report \
   --training-run training/rl-pilot-14b-all50-v23 \
   --checkpoint training/local_checkpoints/qwen25-coder-14b.json \
   --output training/heldout-14b-v25 \
   | tee training/heldout-14b-report-v25.log
-\`\`\`
+```
 
-The immutable report is \`training/heldout-14b-v25/evaluation_report.json\`.
+The immutable report is `training/heldout-14b-v25/evaluation_report.json`.
 It includes baseline/trained static passes, rates, percentage-point difference,
 per-task breakdown and paired discordances:
-- \`trained_only_pass\`: RL model passes a seed/task where baseline fails.
-- \`baseline_only_pass\`: baseline passes where RL model fails.
+- `trained_only_pass`: RL model passes a seed/task where baseline fails.
+- `baseline_only_pass`: baseline passes where RL model fails.
 
 ### How to interpret
 
