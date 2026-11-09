@@ -59,10 +59,42 @@ def nll(model, tokens, prompt_length):
     return model(input_ids=ids, labels=labels).loss * (len(tokens) - prompt_length)
 
 
-def rollout(output, parent, samples, adapter=None):
+def rollout_prompt(source, mode):
+    """Return a versioned, training-only prompt without held-out information."""
+    if mode == "open_v1":
+        return ("Optimize this float32 CUDA row-sum kernel. Return complete Python source only. "
+                "Preserve candidate(x), empty rows, masks and arbitrary tensor strides. "
+                "Use only torch, triton and triton.language imports. Make one modest "
+                "optimization to the implementation below; do not call external code. "
+                "Evaluation uses the reduction-train-v2 training workloads.\n\n" + source)
+    if mode == "warp_launch_only_v1":
+        if source.count("num_warps=4") != 1:
+            raise ValueError("Warp-only prompt requires exactly one num_warps=4 launch")
+        return (
+            "You are given a manually reviewed, GPU-correct Triton row-sum "
+            "implementation. Generate a minimal valid optimization candidate. "
+            "Return the COMPLETE Python source, with no prose or Markdown. "
+            "Make EXACTLY ONE change to the code below: in candidate(x), change "
+            "the existing Triton kernel launch option num_warps=4 to either "
+            "num_warps=1 or num_warps=2. Choose one. Do NOT change anything "
+            "else: preserve imports, function definitions, kernel bodies, "
+            "masks, strides, empty-input handling, output allocation and "
+            "the complete candidate(x) wrapper. Do not add extra arithmetic, "
+            "loops, slicing, atomics, context managers or new functions. "
+            "Do not produce code that is identical to the input; changing "
+            "the launch option is required. We will test correctness and "
+            "performance on training workloads only.\n\n" + source
+        )
+    raise ValueError("Unknown RL rollout prompt mode")
+
+
+def rollout(output, parent, samples, adapter=None, seed=42,
+            prompt_mode="open_v1"):
     import torch
     if not 1 <= samples <= 4:
         raise ValueError("Pilot supports 1-4 samples")
+    if type(seed) is not int or not 0 <= seed < 2**32:
+        raise ValueError("Sampling seed must be an integer in [0, 2**32)")
     d = inspect(parent)
     verify(parent)
     if d["request"]["task_id"] != SUM_TASK or BY_ID[SUM_TASK].split != "train":
@@ -72,18 +104,20 @@ def rollout(output, parent, samples, adapter=None):
     model.save_pretrained(output / "initial_adapter", safe_serialization=True)
     model.eval()
     model.config.use_cache = True
-    prompt = ("Optimize this float32 CUDA row-sum kernel. Return complete Python source only. "
-              "Preserve candidate(x), empty rows, masks and arbitrary tensor strides. "
-              "Use only torch, triton and triton.language imports. Make one modest "
-              "optimization to the implementation below; do not call external code. "
-              "Evaluation uses the reduction-train-v2 training workloads.\n\n" + d["source"])
+    prompt = rollout_prompt(d["source"], prompt_mode)
+    # load_model seeds initialization at 42 for reproducible fresh LoRA.
+    # Sampling is independently seeded after model/adapter initialization,
+    # avoiding identical random streams on successive training iterations.
+    torch.manual_seed(seed)
     prefix = tokenizer.apply_chat_template([{"role":"user","content":prompt}],
                                           tokenize=True, add_generation_prompt=True)
     data = {"algorithm":"single_step_on_policy_reinforce", "task_id":SUM_TASK,
             "reward_version":VERSION, "checkpoint":checkpoint,
             "reference_run":str(d["run_dir"]), "reference_sha256":d["sha256"],
-            "prompt":prompt, "prompt_ids":prefix, "sampling":{"temperature":1.0,
-            "top_p":1.0, "top_k":0, "max_new_tokens":1024, "seed":42}, "samples":[]}
+            "prompt":prompt, "prompt_ids":prefix,
+            "prompt_mode":prompt_mode,
+            "sampling":{"temperature":1.0, "top_p":1.0, "top_k":0,
+                        "max_new_tokens":1024, "seed":seed}, "samples":[]}
     for i in range(samples):
         ids = torch.tensor([prefix],device="cuda")
         with torch.no_grad():
@@ -501,6 +535,10 @@ def main():
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--parent",type=Path,default=ROOT/"autokernel_runs/run-6fmzpl30")
     p.add_argument("--samples",type=int,default=2)
+    p.add_argument("--seed",type=int,default=42,
+                   help="Reproducible sampling seed; set a different seed for a fresh batch")
+    p.add_argument("--prompt-mode",choices=("open_v1","warp_launch_only_v1"),
+                   default="open_v1",help="Versioned training-only generation prompt")
     p.add_argument("--adapter",type=Path,help="Optional prior adapter for a fresh on-policy batch")
     p.add_argument("--acknowledge-gpu-container-risk",action="store_true")
     p.add_argument("--run-dir",type=Path,help="Exact rollout candidate to manually reject")
@@ -509,7 +547,9 @@ def main():
     p.add_argument("--reviewed-source",action="store_true",
                    help="Attest to reviewing the exact source before rejecting")
     a=p.parse_args()
-    if a.phase=="rollout": rollout(a.output,a.parent,a.samples,a.adapter)
+    if a.phase=="rollout":
+        rollout(a.output,a.parent,a.samples,a.adapter,
+                seed=a.seed,prompt_mode=a.prompt_mode)
     elif a.phase=="reject":
         if not a.run_dir or not a.sha256 or not a.reason:
             p.error("reject requires --run-dir, --sha256 and --reason")
