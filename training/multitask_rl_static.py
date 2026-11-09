@@ -232,6 +232,59 @@ def score(output):
     return scores
 
 
+def _verify_token_trajectories(output, data, tokenizer):
+    """Verify saved token completions reproduce exact UTF-8 source bytes.
+
+    Path.read_text() performs universal-newline conversion, which can change
+    CRLF-containing generated sources. The SHA-256 authenticates raw bytes, so
+    replay validation must compare the same raw bytes, not normalized text.
+    """
+    verified = 0
+    for sample in data["samples"]:
+        identity = f'{sample["task_id"]} sample {sample["sample_index"]}'
+        prompt_ids = data["prompts"][sample["task_id"]]["prompt_ids"]
+        tokens = sample["tokens"]
+        if (not isinstance(tokens, list)
+                or tokens[:len(prompt_ids)] != prompt_ids
+                or len(tokens) <= len(prompt_ids)):
+            raise ValueError(f"Token trajectory does not belong to prompt: {identity}")
+        response = tokenizer.decode(tokens[len(prompt_ids):],
+                                    skip_special_tokens=True)
+        expected = extract_source(response, allow_surrounding_prose=True)
+        source_path = _source_file(output, sample)
+        actual = source_path.read_bytes().decode("utf-8")
+        if expected != actual:
+            mismatch = next((i for i, (a, b) in enumerate(zip(expected, actual))
+                             if a != b), min(len(expected), len(actual)))
+            raise ValueError(
+                f"Action bytes differ from on-policy token trajectory: {identity}; "
+                f"first_character_difference={mismatch}, "
+                f"replayed_chars={len(expected)}, source_chars={len(actual)}; "
+                f"replayed_excerpt={expected[max(0,mismatch-24):mismatch+40]!r}, "
+                f"source_excerpt={actual[max(0,mismatch-24):mismatch+40]!r}"
+            )
+        verified += 1
+    return verified
+
+
+def audit(output, *, checkpoint_path=None):
+    """Offline tokenizer-only integrity check; NEVER load model or GPU."""
+    from transformers import AutoTokenizer
+    data = _load_rollout(output)
+    checkpoint = resolve_checkpoint(checkpoint_path)
+    if checkpoint != data.get("checkpoint"):
+        raise ValueError("Checkpoint differs from rollout; pass the matching --checkpoint")
+    tokenizer = AutoTokenizer.from_pretrained(
+        checkpoint["snapshot"], local_files_only=True, trust_remote_code=False)
+    verified = _verify_token_trajectories(output, data, tokenizer)
+    result = {"status": "verified", "samples": verified,
+              "checkpoint": checkpoint["model"],
+              "source_token_replay_exact": True,
+              "generated_kernels_executed": False}
+    print(json.dumps(result, indent=2))
+    return result
+
+
 def update(output, *, checkpoint_path=None):
     import torch
     from peft import PeftModel, get_peft_model_state_dict
@@ -258,21 +311,12 @@ def update(output, *, checkpoint_path=None):
     expected_checkpoint = resolve_checkpoint(checkpoint_path)
     if expected_checkpoint != data["checkpoint"]:
         raise ValueError("Frozen checkpoint differs from rollout; pass matching --checkpoint")
+    # Verify the tokenizer replay on CPU BEFORE allocating the 14B policy.
+    # The same pinned tokenizer is reloaded by load_model.
+    audit(output, checkpoint_path=checkpoint_path)
     tokenizer, model, checkpoint = load_model(
         output / "initial_adapter", checkpoint_path=checkpoint_path)
     model.config.use_cache = False
-    # Verify ALL trajectories before performing even one parameter update.
-    for sample in data["samples"]:
-        prompt_ids = data["prompts"][sample["task_id"]]["prompt_ids"]
-        tokens = sample["tokens"]
-        if (not isinstance(tokens, list) or
-                tokens[:len(prompt_ids)] != prompt_ids or
-                len(tokens) <= len(prompt_ids)):
-            raise ValueError("Token trajectory does not belong to its task prompt")
-        response = tokenizer.decode(tokens[len(prompt_ids):], skip_special_tokens=True)
-        if (extract_source(response, allow_surrounding_prose=True) !=
-                _source_file(output, sample).read_text(encoding="utf-8")):
-            raise ValueError("Action bytes differ from on-policy token trajectory")
     before = {k: v.detach().cpu().clone()
               for k, v in get_peft_model_state_dict(model).items()}
     params = [p for p in model.parameters() if p.requires_grad]
@@ -330,7 +374,7 @@ def update(output, *, checkpoint_path=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("plan", "rollout", "score", "update"))
+    parser.add_argument("phase", choices=("plan", "rollout", "score", "audit", "update"))
     parser.add_argument("--output", type=Path,
                         help="New audit directory; required except for plan")
     parser.add_argument("--task", action="append", default=[],
@@ -359,6 +403,8 @@ def main(argv=None):
                 adapter=args.adapter, checkpoint_path=args.checkpoint)
     elif args.phase == "score":
         score(args.output)
+    elif args.phase == "audit":
+        audit(args.output, checkpoint_path=args.checkpoint)
     else:
         update(args.output, checkpoint_path=args.checkpoint)
 
