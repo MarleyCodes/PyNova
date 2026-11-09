@@ -296,3 +296,66 @@ def test_failed_baseline_never_automatically_retried(tmp_path, capsys):
     plan = batch.baseline_plan(workspace)
     assert plan["operations"] == []
     assert any("unsuccessfully" in x for x in plan["blocked"])
+
+
+def test_plan_hash_changes_when_workspace_manifest_changes(tmp_path, capsys):
+    workspace, item = _seed(tmp_path, capsys)
+    approve(item["run_dir"], expected_sha256=item["source_sha256"], reviewed=True)
+    original = batch.baseline_plan(workspace)["plan_sha256"]
+    manifest_path = workspace / "manifest.json"
+    contents = json.loads(manifest_path.read_text())
+    contents["created_at"] = "2026-11-10T00:00:00+00:00"
+    batch._write_manifest(workspace, contents)
+    changed = batch.baseline_plan(workspace)["plan_sha256"]
+    assert changed != original
+    with pytest.raises(ValueError):
+        batch.run_baselines(workspace, expected_hash=original,
+                            execute=True, ack=True)
+
+
+def test_failed_control_stops_batch_without_running_candidates(tmp_path, capsys, monkeypatch):
+    root = _study(tmp_path, capsys)
+    _, manifest, _, candidates = batch._studies(root)[0]
+    item, path = candidates[0]
+    approve(path, expected_sha256=item["source_sha256"], reviewed=True)
+    calls = []
+    def fake_pair(parent, child, *, parent_sha256, child_sha256,
+                  acknowledged, timeout, benchmark_profile):
+        calls.append((parent, child))
+        record = _paired_evidence(
+            manifest, inspect(parent), inspect(child),
+            (datetime.fromisoformat(manifest["created_at"])
+             + timedelta(seconds=200 + len(calls))).isoformat(),
+            speedup=1.0,
+        )
+        if len(calls) == 1:
+            # A real runner would persist the failed evidence before returning.
+            record["status"] = "correctness_failed"
+            record["correctness"] = {
+                "passed": False, "failed_candidate": "child",
+                "failed_case": "random", "error": "simulated"
+            }
+            record["benchmarks"] = []
+        _append_record(child, record)
+        return record
+    monkeypatch.setattr(batch, "execute_pair", fake_pair)
+    plan = batch.study_plan(root)
+    assert len(plan["operations"]) == 5
+    with pytest.raises(RuntimeError, match="non-evaluated"):
+        batch.run_studies(root, expected_hash=plan["plan_sha256"],
+                          execute=True, ack=True, max_runs=5)
+    assert len(calls) == 1
+
+
+def test_review_requires_typed_full_sha_before_approval(tmp_path, capsys, monkeypatch):
+    workspace, item = _seed(tmp_path, capsys)
+    # Force the interactive review path with mocked terminal IO only.
+    monkeypatch.setattr(batch.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(batch.sys.stdout, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: "wrong")
+    with pytest.raises(ValueError, match="Typed digest differs"):
+        batch.review_seeds(workspace, interactive=True)
+    assert not (Path(item["run_dir"]) / "review_approval.json").exists()
+    monkeypatch.setattr("builtins.input", lambda prompt: item["source_sha256"])
+    assert batch.review_seeds(workspace, interactive=True) == 1
+    assert (Path(item["run_dir"]) / "review_approval.json").exists()
