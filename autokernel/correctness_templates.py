@@ -31,8 +31,10 @@ SUPPORTED = frozenset(UNARY_EXPRESSIONS) | SPECIAL_TASKS
 
 
 def _check_task(task_id):
+    if not isinstance(task_id, str):
+        raise ValueError("Task identity must be a string")
     spec = BY_ID.get(task_id)
-    if (not isinstance(task_id, str) or task_id not in SUPPORTED
+    if (task_id not in SUPPORTED
             or spec is None or spec.split != "train"
             or task_id in RESERVED_RL_HOLDOUT
             or not spec.runner_supported or task_id not in EVALUATIONS):
@@ -85,7 +87,7 @@ import triton
 import triton.language as tl
 
 @triton.jit
-def _autokernel_max_abs(X, Y, ROW_STRIDE, COL_STRIDE, N_COLS, BLOCK_SIZE: tl.constexpr):
+def _autokernel_max_abs(X, Y, ROW_STRIDE, COL_STRIDE, N_ROWS, N_COLS, BLOCK_SIZE: tl.constexpr):
     row = tl.program_id(0)
     col = tl.arange(0, BLOCK_SIZE)
     valid = col < N_COLS
@@ -94,7 +96,7 @@ def _autokernel_max_abs(X, Y, ROW_STRIDE, COL_STRIDE, N_COLS, BLOCK_SIZE: tl.con
     )
     magnitude = tl.abs(value)
     maximum = tl.max(magnitude, axis=0)
-    tl.store(Y + row, maximum, mask=row >= 0)
+    tl.store(Y + row, maximum, mask=row < N_ROWS)
 
 def candidate(x):
     if x.ndim != 2 or x.dtype != torch.float32 or not x.is_cuda:
@@ -110,7 +112,7 @@ def candidate(x):
     block = max({block_size}, triton.next_power_of_2(cols))
     grid = (rows,)
     _autokernel_max_abs[grid](
-        x, output, x.stride(0), x.stride(1), cols,
+        x, output, x.stride(0), x.stride(1), rows, cols,
         BLOCK_SIZE=block, num_warps={num_warps},
     )
     return output
