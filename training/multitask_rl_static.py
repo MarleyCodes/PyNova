@@ -206,7 +206,7 @@ def weight_plan(task_ids, scored):
     weights = {}
     for indices, policy in task_plans:
         for local_index, weight in policy["weights"].items():
-            weights[indices[local_index]] = weight / len(task_plans)
+            weights[str(indices[local_index])] = weight / len(task_plans)
     if not math.isclose(sum(weights.values()), 0.0, abs_tol=1e-12):
         raise ValueError("Per-task centered weights do not sum to zero")
     return {"status": "ready", "reason": None, "tasks": details,
@@ -272,8 +272,9 @@ def update(output):
     optimizer = torch.optim.AdamW(params, lr=1e-6, weight_decay=0.0)
     optimizer.zero_grad(set_to_none=True)
     losses = []
-    for index, weight in sorted(computed_plan["weights"].items()):
-        sample = data["samples"][index]
+    for index_text, weight in sorted(computed_plan["weights"].items(),
+                                     key=lambda pair: int(pair[0])):
+        sample = data["samples"][int(index_text)]
         prefix = data["prompts"][sample["task_id"]]["prompt_ids"]
         tokens = sample["tokens"]
         model.eval()
