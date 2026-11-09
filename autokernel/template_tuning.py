@@ -5,7 +5,6 @@ Docker, approves a snapshot, or ranks a result without evidence. Reuses
 existing approved hash-gated paired_runner and 9-round ABBA/BAAB protocol.
 """
 import argparse
-from collections import Counter
 from datetime import datetime
 import hashlib
 import json
@@ -174,6 +173,7 @@ def _checked_manifest(directory):
             or manifest.get("baseline_run_id") != baseline["run_dir"].name
             or manifest.get("baseline_source_sha256") != baseline["sha256"]
             or manifest.get("baseline_parameters") != params
+            or manifest.get("baseline_evaluation_timestamp") != evaluated["timestamp"]
             or manifest.get("template_version") != TEMPLATE_VERSION):
         raise ValueError("Baseline identity or template version changed")
     if manifest.get("required_candidate_sessions") != MIN_CANDIDATE_SESSIONS or (
@@ -206,6 +206,8 @@ def _checked_manifest(directory):
         provenance = _regular_json(path / "constrained_provenance.json")
         if (provenance.get("source_sha256") != c["source_sha256"]
                 or provenance.get("proposal") != config
+                or provenance.get("template_version") != TEMPLATE_VERSION
+                or provenance.get("source_origin") != "trusted_constant_template_not_model_python"
                 or provenance.get("origin") != "v29_preregistered_parameter_grid"):
             raise ValueError("Candidate provenance differs from study")
         verified.append((c, path))
@@ -258,7 +260,8 @@ def _summarize_record(row, manifest):
     """Validate real paired evidence and recover shape-wise paired statistics."""
     if row.get("status") == "correctness_failed":
         correct = row.get("correctness", {})
-        if (not isinstance(correct, dict) or correct.get("passed") is not False
+        if (row.get("process_returncode") != 0
+                or not isinstance(correct, dict) or correct.get("passed") is not False
                 or row.get("benchmarks") != []
                 or correct.get("failed_candidate") not in ("parent", "child")):
             raise ValueError("Malformed paired correctness failure evidence")
