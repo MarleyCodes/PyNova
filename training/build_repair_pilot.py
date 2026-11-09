@@ -18,8 +18,12 @@ def main():
     repairs = []
     for row in rows:
         metadata = row["metadata"]
-        if metadata["split"] != "train":
-            raise ValueError("Validation/test task found in training")
+        from autokernel.task_catalog import BY_ID, RESERVED_RL_HOLDOUT
+        if (metadata["split"] != "train" or
+                metadata["task_id"] not in BY_ID or
+                BY_ID[metadata["task_id"]].split != "train" or
+                metadata["task_id"] in RESERVED_RL_HOLDOUT):
+            raise ValueError("Validation/test/reserved holdout task found in training")
         run = ROOT / "autokernel_runs" / metadata["run_id"]
         details, result, _ = load_parent(run)
         if result["status"] != "evaluated" or details["sha256"] != metadata["source_sha256"]:

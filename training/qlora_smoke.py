@@ -25,8 +25,16 @@ def main():
     dataset = args.dataset.resolve()
     raw = dataset.read_bytes()
     rows = [json.loads(line) for line in raw.splitlines()]
-    if not rows or any(row["metadata"]["split"] != "train" for row in rows):
+    from autokernel.task_catalog import BY_ID, RESERVED_RL_HOLDOUT
+    if not rows:
         raise ValueError("Require a nonempty training-only dataset")
+    for row in rows:
+        meta = row.get("metadata", {})
+        task_id = meta.get("task_id")
+        if (task_id not in BY_ID or meta.get("split") != "train"
+                or BY_ID[task_id].split != "train"
+                or task_id in RESERVED_RL_HOLDOUT):
+            raise ValueError("Non-training or reserved RL holdout task in SFT dataset")
     tokenizer = AutoTokenizer.from_pretrained(checkpoint["snapshot"], local_files_only=True)
     batches = []
     for row in rows:

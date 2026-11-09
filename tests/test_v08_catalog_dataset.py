@@ -12,7 +12,7 @@ from autokernel.dataset import DatasetError, build, scan, export_curated
 
 
 @pytest.mark.parametrize('task', TASKS, ids=lambda t: t.task_id)
-def test_all_20_trusted_references_cpu(task):
+def test_all_catalog_trusted_references_cpu(task):
     import torch
     from autokernel.trusted_references import reference
     func = reference(task.task_id)
@@ -26,19 +26,20 @@ def test_all_20_trusted_references_cpu(task):
 
 
 def test_catalog_splits_and_worker_support():
-    assert len(TASKS) == len(BY_ID) == 20
+    assert len(TASKS) == len(BY_ID) == 65
     assert {t.split for t in TASKS} == {'train', 'validation', 'test'}
-    assert len([t for t in TASKS if t.split == 'train']) == 12
+    assert len([t for t in TASKS if t.split == 'train']) == 57
     assert len([t for t in TASKS if t.split == 'validation']) == 4
     assert len([t for t in TASKS if t.split == 'test']) == 4
     assert {t.family for t in TASKS if t.split == 'train'}.isdisjoint(
         {t.family for t in TASKS if t.split == 'test'})
-    assert [t.task_id for t in TASKS if t.runner_supported] == [
-        'elementwise_polynomial_001', 'elementwise_silu_002', 'elementwise_tanh_affine_003', 'elementwise_clamp_004',
-        'reduction_sum_001', 'reduction_mean_002', 'reduction_max_003', 'reduction_variance_004',
-        'normalization_softmax_001', 'normalization_logsoftmax_002',
-        'normalization_layernorm_003', 'normalization_rmsnorm_004',
-    ]
+    assert len([t for t in TASKS if t.runner_supported]) == 57
+    from autokernel.task_catalog import RESERVED_RL_HOLDOUT
+    assert len([t for t in TASKS
+                if t.split == 'train' and t.runner_supported
+                and t.task_id not in RESERVED_RL_HOLDOUT]) == 50
+    for task_id in RESERVED_RL_HOLDOUT:
+        assert task_id in BY_ID
     assert get_task('elementwise_polynomial_001').reference_expression == 'return x*x + 2*x + 1'
 
 
