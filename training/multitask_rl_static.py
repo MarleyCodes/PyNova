@@ -16,6 +16,7 @@ from autokernel.static import validate
 from training.multitask_collect import eligible_ids, select_tasks
 from training.rl_pilot import load_model, nll, resolve_checkpoint
 from training.rl_v2_policy import syntax_fingerprint, v2_weight_plan
+from training.update_progress import GradientProgress
 
 POLICY = "multitask_static_structure_v1"
 MAX_SAMPLES_PER_TASK = 4
@@ -323,6 +324,7 @@ def update(output, *, checkpoint_path=None):
     optimizer = torch.optim.AdamW(params, lr=1e-6, weight_decay=0.0)
     optimizer.zero_grad(set_to_none=True)
     losses = []
+    progress = GradientProgress(len(computed_plan["weights"]))
     for index_text, weight in sorted(computed_plan["weights"].items(),
                                      key=lambda pair: int(pair[0])):
         sample = data["samples"][int(index_text)]
@@ -340,8 +342,11 @@ def update(output, *, checkpoint_path=None):
             raise ValueError("Non-finite REINFORCE loss")
         loss.backward()
         losses.append(float(loss.detach()))
+        progress.advance(task_id=sample["task_id"])
+    progress.phase("all gradient contributions accumulated; clipping and optimizer step")
     norm = torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
     optimizer.step()
+    progress.phase("optimizer step completed; saving and verifying updated adapter")
     after = {k: v.detach().cpu().clone()
              for k, v in get_peft_model_state_dict(model).items()}
     changed = sum(not torch.equal(before[k], value) for k, value in after.items())
