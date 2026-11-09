@@ -35,11 +35,18 @@ def _return_is_input(value):
 
 
 def _pointer_offset(expr):
-    """Extract a simple base_pointer + offset shape for task-specific checks."""
-    if (isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add)
-            and isinstance(expr.left, ast.Name)):
-        return ast.dump(expr.right, include_attributes=False)
-    return None
+    """Normalize the additive index terms after a pointer base name.
+
+    Handle nested a + b + c ASTs rather than only a + b; this catches the
+    two-dimensional identity mapping in the frozen flip-columns example.
+    """
+    terms = []
+    while isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
+        terms.append(ast.dump(expr.right, include_attributes=False))
+        expr = expr.left
+    if not isinstance(expr, ast.Name) or not terms:
+        return None
+    return tuple(reversed(terms))
 
 
 def inspect_v2(source, *, task_id=None):
