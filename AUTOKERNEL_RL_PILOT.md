@@ -241,3 +241,66 @@ weight changes alone do not prove model improvement.
 **Do not** automatically punish repeated hashes as if they were GPU failures.
 Retain exact generated source and sample-token evidence; skip redundant
 experiments only through an explicit, versioned handling policy.
+
+## Prospective reward policy v2 (experimental)
+
+The four GPU-correct training candidates in v5 received identical v1
+rewards of +0.25 because all their speed changes fell inside the original
+3% deadband. **Do not rescore or rewrite v5.** Its update was a correctness-
+reinforcement smoke test, not demonstrated performance optimization.
+
+Select v2 only when creating a **new on-policy rollout**. This flag and the
+policy identity are frozen in the new `rollout.json`; subsequent `score` and
+`update` infer and verify the same policy from this manifest:
+
+    .venv-training/bin/python -m training.rl_pilot rollout \
+      --output training/rl-pilot-v6 \
+      --parent autokernel_runs/run-6fmzpl30 \
+      --adapter training/rl-pilot-v5/updated_adapter \
+      --samples 4 --seed 20261111 \
+      --prompt-mode warp_launch_only_v1 --reward-policy v2
+
+This is a **generation-only** command. It does not approve generated source or
+execute it. Inspect and approve each exact-source hash before manually running
+the paired GPU evaluation twice, in separate operator-invoked sessions; do
+not benchmark while a game or AI inference is using the GPU. After two
+sessions, `score --output training/rl-pilot-v6` writes the rewards once.
+Inspect them before any `update`.
+
+**V2 reward:** correctness and evidence-gating requirements remain identical
+to v1. Invalid or manually rejected source earns -1; infrastructure failures,
+noisy timings and incomplete evidence **abstain** with `null`. For correct,
+adequately measured source, the numeric reward is:
+
+    0.25 + clip(2*log(geomean(parent_time/child_time)), -0.65, +0.65)
+         - clip(max(0, log(0.98/repeated_worst_shape_ratio)), 0, 0.35)
+
+Then clamp the total to [-0.75,+0.95].
+`repeated_worst_shape_ratio` is the minimum across training shapes of
+the **higher** of the two session ratios for that shape. Thus the
+shape-specific penalty applies only when BOTH sessions show a regression
+greater than 2% for the **same** training shape. This is a provisional
+engineering objective, not an inferential claim about generalization.
+The old 15% timing noise gate is **unchanged**; do not relax it to force a
+non-abstaining reward.
+
+**V2 optimizer:** normalize source with `ast.dump(..., include_attributes=False)`
+and hash it as `python_ast_v1`. This groups sources differing only in comments
+or whitespace. Such syntactic identity does **not** prove arbitrary code is
+semantically equivalent. A duplicate group with missing or strongly conflicting
+reward evidence is excluded conservatively. Each remaining group receives
+equal total weight regardless of how many copies Qwen generated. Subtract the
+**mean reward across distinct groups**, scale the centered advantages by
+`max(0.05, largest_absolute_group_advantage)`, and use a per-completion
+REINFORCE loss with that bounded group-level weight. A batch with fewer than
+two reliable groups or with a group reward spread below 0.01 is marked
+`skipped` with no model update. This prevents a correctness-only uniform
+reward from being incorrectly described as a performance preference.
+The old v1 optimizer and reward function remain available for historical
+batches and their exact policy identity is checked on each update.
+
+The v2 mechanism is still an extremely small, exploratory policy-gradient
+experiment. It lacks a KL anchor and an advantage-value estimator, and uses
+a tiny sample batch. It **does not** establish that RL improved Qwen. Reserve
+the frozen `training/rl_holdout_v1.json` for precommitted evaluations, not
+reward shaping or repeated checkpoint selection.

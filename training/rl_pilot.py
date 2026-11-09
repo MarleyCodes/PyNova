@@ -14,7 +14,8 @@ from autokernel.ollama import extract_source
 from autokernel.records import candidate_record, register_candidate, register_evaluation_request
 from autokernel.static import validate
 from autokernel.task_catalog import SUM_TASK, BY_ID
-from autokernel.rl_reward import reward, VERSION, LEGACY_VERSION
+from autokernel.rl_reward import reward, VERSION, LEGACY_VERSION, VERSION_V2
+from training.rl_v2_policy import syntax_fingerprint, v2_weight_plan
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -89,12 +90,15 @@ def rollout_prompt(source, mode):
 
 
 def rollout(output, parent, samples, adapter=None, seed=42,
-            prompt_mode="open_v1"):
+            prompt_mode="open_v1", reward_policy="v1"):
     import torch
     if not 1 <= samples <= 4:
         raise ValueError("Pilot supports 1-4 samples")
     if type(seed) is not int or not 0 <= seed < 2**32:
         raise ValueError("Sampling seed must be an integer in [0, 2**32)")
+    if reward_policy not in ("v1", "v2"):
+        raise ValueError("Unsupported prospective reward policy")
+    reward_version = VERSION if reward_policy == "v1" else VERSION_V2
     d = inspect(parent)
     verify(parent)
     if d["request"]["task_id"] != SUM_TASK or BY_ID[SUM_TASK].split != "train":
@@ -112,7 +116,7 @@ def rollout(output, parent, samples, adapter=None, seed=42,
     prefix = tokenizer.apply_chat_template([{"role":"user","content":prompt}],
                                           tokenize=True, add_generation_prompt=True)
     data = {"algorithm":"single_step_on_policy_reinforce", "task_id":SUM_TASK,
-            "reward_version":VERSION, "checkpoint":checkpoint,
+            "reward_version":reward_version, "checkpoint":checkpoint,
             "reference_run":str(d["run_dir"]), "reference_sha256":d["sha256"],
             "prompt":prompt, "prompt_ids":prefix,
             "prompt_mode":prompt_mode,
@@ -371,7 +375,7 @@ def evaluate(output, acknowledged):
 
 def score(output):
     data = json.loads((output / "rollout.json").read_text())
-    if data.get("reward_version") not in (VERSION, LEGACY_VERSION):
+    if data.get("reward_version") not in (VERSION, VERSION_V2, LEGACY_VERSION):
         raise ValueError("Unsupported rollout reward policy version")
     if not (output / "evaluation.json").exists() and _all_non_gpu(data, output):
         # No candidate can execute: write the empty audit receipt without a
@@ -387,7 +391,8 @@ def score(output):
            len(item["sessions"]) != 2
            for sample, item in zip(data["samples"], receipt["samples"])):
         raise ValueError("Complete two separately initiated GPU sessions before scoring")
-    result = {"reward_version": VERSION, "rollout_reward_version": data["reward_version"],
+    scoring_policy = VERSION_V2 if data["reward_version"] == VERSION_V2 else VERSION
+    result = {"reward_version": scoring_policy, "rollout_reward_version": data["reward_version"],
               "reward_policy_amendment": ("New manual review-rejection category introduced "
                  "after sampling; previous numeric outcomes unchanged")
                  if data["reward_version"] == LEGACY_VERSION else None,
@@ -409,13 +414,18 @@ def score(output):
             sessions = _recorded_sessions(data, sample)
         value = reward(sessions, parent_hash=data["reference_sha256"],
                        child_hash=sample["source_sha256"], static_failed=failed,
-                       review_rejected=review is not None)
+                       review_rejected=review is not None, policy=scoring_policy)
         rejection_path = folder / "rl_review_rejection.json"
-        result["samples"].append({
+        entry = {
             "run_dir": str(folder), "reward": value,
             "review_rejection_sha256": digest(rejection_path) if review else None,
             "evidence_sha256": digest(folder / "experiment_records.jsonl")
-                if (folder / "experiment_records.jsonl").exists() else None})
+                if (folder / "experiment_records.jsonl").exists() else None}
+        if scoring_policy == VERSION_V2:
+            # Snapshot-derived, not model-asserted. Ignore comments and spacing
+            # but never claim this establishes semantic equivalence.
+            entry["syntax_fingerprint"] = syntax_fingerprint(source)
+        result["samples"].append(entry)
     write(output / "rewards.json", result)
     print(json.dumps(result, indent=2))
 
@@ -424,9 +434,10 @@ def update(output):
     from peft import get_peft_model_state_dict, PeftModel
     data = json.loads((output/"rollout.json").read_text())
     rewards = json.loads((output/"rewards.json").read_text())
+    expected_policy = VERSION_V2 if data.get("reward_version") == VERSION_V2 else VERSION
     if (rewards["rollout_sha256"] != digest(output/"rollout.json") or
-            data.get("reward_version") not in (VERSION, LEGACY_VERSION) or
-            rewards.get("reward_version") != VERSION or
+            data.get("reward_version") not in (VERSION, VERSION_V2, LEGACY_VERSION) or
+            rewards.get("reward_version") != expected_policy or
             rewards.get("rollout_reward_version") != data["reward_version"]):
         raise ValueError("Rollout/reward policy identity changed")
     receipt = _receipt(output, data)
@@ -455,19 +466,36 @@ def update(output):
             sessions = _recorded_sessions(data, sample)
         recomputed = reward(sessions, parent_hash=data["reference_sha256"],
                             child_hash=sample["source_sha256"], static_failed=failed,
-                            review_rejected=review is not None)
+                            review_rejected=review is not None, policy=expected_policy)
         if recomputed != item["reward"]:
             raise ValueError("Reward differs from current evidence")
+        if (expected_policy == VERSION_V2 and
+                item.get("syntax_fingerprint") !=
+                syntax_fingerprint((folder / "attempt-001.py").read_text())):
+            raise ValueError("V2 syntax fingerprint differs from source")
     if any(not sample["static_failed"] and
            _review_rejection(output, data, sample) is None and
            len(item["sessions"]) != 2
            for sample, item in zip(data["samples"], receipt["samples"])):
         raise ValueError("Incomplete GPU evaluation receipt")
-    selected = [(s,r) for s,r in zip(data["samples"], rewards["samples"])
-                if r["reward"]["value"] is not None]
-    if not selected:
-        write(output/"update_report.json",{"status":"skipped","reason":"all rewards abstained"})
-        return
+    if expected_policy == VERSION_V2:
+        plan = v2_weight_plan(rewards["samples"])
+        if plan["status"] != "ready":
+            write(output/"update_report.json", {
+                "status": "skipped", "reason": plan["reason"],
+                "reward_version": expected_policy, "v2_group_plan": plan})
+            print("V2 update skipped:", plan["reason"], flush=True)
+            return
+        selected = [(i, data["samples"][i], rewards["samples"][i], weight)
+                    for i, weight in sorted(plan["weights"].items())]
+    else:
+        plan = None
+        selected = [(i, s, r, r["reward"]["value"])
+                    for i, (s, r) in enumerate(zip(data["samples"], rewards["samples"]))
+                    if r["reward"]["value"] is not None]
+        if not selected:
+            write(output/"update_report.json",{"status":"skipped","reason":"all rewards abstained"})
+            return
     tokenizer, model, checkpoint = load_model(output/"initial_adapter")
     if checkpoint != data["checkpoint"]:
         raise ValueError("Base checkpoint changed")
@@ -477,7 +505,7 @@ def update(output):
     optimizer = torch.optim.AdamW(params, lr=1e-6, weight_decay=0.)
     optimizer.zero_grad(set_to_none=True)
     losses=[]
-    for sample, item in selected:
+    for i, sample, item, weight in selected:
         if item["run_dir"] != sample["run_dir"]:
             raise ValueError("Reward assigned to wrong action")
         folder=Path(sample["run_dir"])
@@ -500,7 +528,9 @@ def update(output):
         if type(value) not in (int,float) or not -1 <= value <= 1:
             raise ValueError("Invalid reward")
         model.train()
-        loss=value*nll(model,tokens,len(prefix))/len(selected)
+        # V1: original uncentered REINFORCE; V2: centered advantage with
+        # equal total weight per distinct Python AST group.
+        loss=weight*nll(model,tokens,len(prefix))/(len(selected) if plan is None else 1)
         if not torch.isfinite(loss):
             raise ValueError("Nonfinite objective")
         loss.backward()
@@ -517,7 +547,10 @@ def update(output):
     actual=get_peft_model_state_dict(restored)
     assert all(torch.equal(v,actual[k].detach().cpu()) for k,v in after.items())
     write(output/"update_report.json",{"status":"updated","algorithm":"single_step_REINFORCE",
-        "baseline":0,"sequence_log_probability":"sum over sampled completion tokens",
+        "baseline":plan["baseline"] if plan is not None else 0,
+        "v2_group_plan": ({k:v for k,v in plan.items() if k != "weights"}
+                          if plan is not None else None),
+        "sequence_log_probability":"sum over sampled completion tokens",
         "steps":1,"learning_rate":1e-6,"gradient_clip":1.,"gradient_norm":float(norm),
         "losses":losses,"used_samples":len(selected),"changed_adapter_tensors":changed,
         "reload_weights_exact":True,"quality_improvement_demonstrated":False,
@@ -540,6 +573,8 @@ def main():
     p.add_argument("--prompt-mode",choices=("open_v1","warp_launch_only_v1"),
                    default="open_v1",help="Versioned training-only generation prompt")
     p.add_argument("--adapter",type=Path,help="Optional prior adapter for a fresh on-policy batch")
+    p.add_argument("--reward-policy",choices=("v1","v2"),default="v1",
+                   help="Versioned prospective policy; never rescore an old rollout")
     p.add_argument("--acknowledge-gpu-container-risk",action="store_true")
     p.add_argument("--run-dir",type=Path,help="Exact rollout candidate to manually reject")
     p.add_argument("--sha256",help="Full hash from source inspection")
@@ -549,7 +584,7 @@ def main():
     a=p.parse_args()
     if a.phase=="rollout":
         rollout(a.output,a.parent,a.samples,a.adapter,
-                seed=a.seed,prompt_mode=a.prompt_mode)
+                seed=a.seed,prompt_mode=a.prompt_mode,reward_policy=a.reward_policy)
     elif a.phase=="reject":
         if not a.run_dir or not a.sha256 or not a.reason:
             p.error("reject requires --run-dir, --sha256 and --reason")
