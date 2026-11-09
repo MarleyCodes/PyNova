@@ -61,8 +61,10 @@ def _read_seed(workspace):
             or any(c not in "0123456789abcdef" for c in expected)
             or hashlib.sha256((out / "manifest.json").read_bytes()).hexdigest() != expected):
         raise ValueError("Workspace manifest checksum differs")
-    if manifest.get("version") != VERSION or manifest.get("template_version") != TEMPLATE_VERSION:
-        raise ValueError("Unsupported workspace schema or template version")
+    if (manifest.get("version") != VERSION
+            or manifest.get("template_version") != TEMPLATE_VERSION
+            or manifest.get("baseline_parameters") != BASE_PARAMS):
+        raise ValueError("Unsupported workspace schema, baseline or template version")
     runs = manifest.get("baselines")
     if not isinstance(runs, list) or not runs or len(runs) > len(SUPPORTED):
         raise ValueError("Invalid baseline roster")
@@ -138,11 +140,14 @@ def seed(output, runs_dir, tasks=()):
 def _candidate_evidence(item):
     """Return first reviewed single-source evaluation, or None; never retry failures."""
     rows = _jsonl(Path(item["run_dir"]) / "experiment_records.jsonl")
-    matching = [r for r in rows
-                if r.get("record_type") == "reviewed_container_candidate_evaluation"
-                and r.get("run_id") == item["run_id"]
+    relevant = [r for r in rows if
+                r.get("record_type") == "reviewed_container_candidate_evaluation"]
+    matching = [r for r in relevant
+                if r.get("run_id") == item["run_id"]
                 and r.get("source_sha256") == item["source_sha256"]
                 and r.get("task_id") == item["task_id"]]
+    if len(matching) != len(relevant):
+        raise ValueError("Conflicting baseline evaluation evidence")
     if len(matching) > 1:
         raise ValueError("Multiple baseline GPU evaluations: manual inspection required")
     return matching[0] if matching else None
@@ -255,10 +260,18 @@ def _op(kind, directory, parent, child, parent_sha, child_sha, task):
     }
 
 
-def _plan_hash(ops):
-    canonical = json.dumps({"version": VERSION, "operations": ops},
-                           sort_keys=True, separators=(",", ":"), allow_nan=False)
+def _plan_hash(ops, *, manifests=()):
+    # Pin both concrete commands AND the immutable study/workspace manifests.
+    # Recompute this exact hash immediately before approving a bounded batch.
+    canonical = json.dumps({
+        "version": VERSION, "operations": ops,
+        "manifest_digests": list(manifests),
+    }, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _manifest_digest(path):
+    return hashlib.sha256((Path(path) / "manifest.json").read_bytes()).hexdigest()
 
 
 def baseline_plan(workspace):
@@ -277,8 +290,8 @@ def baseline_plan(workspace):
                        item["source_sha256"], item["source_sha256"], item["task_id"]))
     return {
         "version": VERSION, "mode": "baseline", "operations": ops,
-        "plan_sha256": _plan_hash(ops), "blocked": blocked,
-        "completed": completed, "planned_gpu_runs": len(ops),
+        "plan_sha256": _plan_hash(ops, manifests=[_manifest_digest(workspace)]),
+        "blocked": blocked, "completed": completed, "planned_gpu_runs": len(ops),
         "gpu_executed_by_plan": False, "training_eligible": False,
     }
 
@@ -326,8 +339,9 @@ def study_plan(root):
     ops.extend(x for x in operations if x["kind"] == "candidate")
     return {
         "version": VERSION, "mode": "paired", "operations": ops,
-        "plan_sha256": _plan_hash(ops), "blocked": blocked,
-        "studies": overviews, "planned_gpu_runs": len(ops),
+        "plan_sha256": _plan_hash(ops, manifests=[
+            _manifest_digest(path) for path, _, _, _ in studies
+        ]), "blocked": blocked, "studies": overviews, "planned_gpu_runs": len(ops),
         "gpu_executed_by_plan": False, "training_eligible": False,
     }
 
