@@ -46,7 +46,10 @@ def static_reward(source):
                 "issue_codes": [], "reason": "static_only_pass_not_gpu_verified"}
     # Unique defect types count more than duplicate occurrences. The fixed
     # policy is declared before sampling; rewards never use GPU timings.
-    penalty = min(1.0, 0.10 + 0.15 * len(set(codes)) + 0.02 * len(codes))
+    # A parse failure must be strictly worse than ordinary structural
+    # defects; otherwise the model could learn to prefer short invalid code.
+    penalty = (1.0 if "syntax" in codes else
+               min(0.95, 0.10 + 0.15 * len(set(codes)) + 0.02 * len(codes)))
     return {"version": POLICY, "value": -round(penalty, 6),
             "static_pass": False, "issue_codes": codes,
             "reason": "static_structure_violations"}
