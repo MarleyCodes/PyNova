@@ -55,15 +55,26 @@ def collect(runs_dir: Path):
                     or parent["request"]["task_id"] != task_id
                     or child["request"]["task_id"] != task_id):
                 continue
-            if record.get("status") != "evaluated" or record.get("correctness", {}).get("passed") is not True:
+            correct = record.get("correctness")
+            if (record.get("status") != "evaluated" or
+                    record.get("process_returncode") != 0 or
+                    not isinstance(correct, dict) or correct.get("passed") is not True):
                 continue
             profile = record.get("benchmark_profile", "default")
             try:
                 expected, version = paired_benchmark_profile(task_id, profile)
             except ValueError:
                 continue
+            from autokernel.task_catalog import EVALUATION_VERSION
+            counts = correct.get("tests_passed")
+            minimum = len(EVALUATIONS[task_id].correctness_cases(task)) + len(expected)
             if (record.get("benchmark_profile_version") != version
-                    or len(record.get("benchmarks", [])) != len(expected)):
+                    or record.get("evaluation_version") != EVALUATION_VERSION
+                    or not isinstance(counts, dict)
+                    or any(type(counts.get(k)) is not int or counts[k] < minimum
+                           for k in ("parent", "child"))
+                    or not isinstance(record.get("benchmarks"), list)
+                    or len(record["benchmarks"]) != len(expected)):
                 continue
             summaries = []
             try:

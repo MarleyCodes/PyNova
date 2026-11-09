@@ -13,7 +13,7 @@ import random
 import re
 
 from autokernel.approval import inspect, verify
-from autokernel.dataset import scan, DatasetError
+from autokernel.dataset import scan, DatasetError, canonical_sft_prompt
 from autokernel.task_catalog import BY_ID, CATALOG_VERSION, RESERVED_RL_HOLDOUT
 
 SHA = re.compile(r"[0-9a-f]{64}\Z")
@@ -39,10 +39,9 @@ def prepare(*, curated: Path, runs_dir: Path, output: Path,
     if not entries or len(entries) > 10000:
         raise ValueError("Need between 1 and 10000 curated examples")
 
-    inventoried, _, warnings = scan(runs_dir)
-    if warnings:
-        raise ValueError("Input inventory contains errors; resolve before training: "
-                         + "; ".join(warnings[:5]))
+    # Only records supporting selected sources must verify. Unrelated old
+    # failures in the runs directory must not make a valid curated set unusable.
+    inventoried, _, _warnings = scan(runs_dir)
     evidence = {(r["run_id"], r["source_sha256"], r["task_id"]): r
                 for r in inventoried if r["configured_suite_passed"]}
     groups = {}
@@ -71,6 +70,9 @@ def prepare(*, curated: Path, runs_dir: Path, output: Path,
                 or [m.get("role") for m in messages] != ["user", "assistant"]
                 or not all(isinstance(m.get("content"), str) for m in messages)):
             raise ValueError("Expected one user prompt and one assistant source")
+        if (meta.get("prompt_provenance") != "catalog_derived_not_original_generation_prompt"
+                or messages[0]["content"] != canonical_sft_prompt(task)):
+            raise ValueError("SFT prompt differs from trusted catalog template")
         source = messages[1]["content"]
         if hashlib.sha256(source.encode("utf-8")).hexdigest() != sha:
             raise ValueError("Curated text differs from source hash")

@@ -189,6 +189,19 @@ def _curation_decisions(path: Path):
     return payload['decisions']
 
 
+
+def canonical_sft_prompt(task):
+    """One trusted prompt template; SFT inputs may not inject held-out data."""
+    return (f"Implement the following PyTorch operation as a Triton GPU kernel. "
+                  f"Return complete Python source with a candidate entrypoint.\n"
+                  f"Task: {task.task_id}\nDescription: {task.description}\n"
+                  f"Reference signature: {task.signature}\n"
+                  f"Reference expression: {task.reference_expression}\n"
+                  f"Input dtype: {task.dtype}\n"
+                  f"Example input shapes (one tuple per argument): {task.input_cases}\n"
+                  "Preserve shapes, dtypes, and numerical correctness.")
+
+
 def export_curated(runs_dir: Path, inventory: list, manifest: Path):
     """Export SFT examples only with human curation and full evidence checks.
 
@@ -217,14 +230,7 @@ def export_curated(runs_dir: Path, inventory: list, manifest: Path):
         entry = {'snapshot': row['snapshot'], 'source_sha256': row['source_sha256']}
         source = _safe_source(run_dir, entry)
         task = BY_ID[row['task_id']]
-        prompt = (f"Implement the following PyTorch operation as a Triton GPU kernel. "
-                  f"Return complete Python source with a candidate entrypoint.\n"
-                  f"Task: {task.task_id}\nDescription: {task.description}\n"
-                  f"Reference signature: {task.signature}\n"
-                  f"Reference expression: {task.reference_expression}\n"
-                  f"Input dtype: {task.dtype}\n"
-                  f"Example input shapes (one tuple per argument): {task.input_cases}\n"
-                  "Preserve shapes, dtypes, and numerical correctness.")
+        prompt = canonical_sft_prompt(task)
         training.append({
             'schema_version': DATASET_SCHEMA_VERSION,
             'messages': [

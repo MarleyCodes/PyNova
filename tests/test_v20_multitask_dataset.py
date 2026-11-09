@@ -147,12 +147,14 @@ def test_sft_preparation_rejects_reserved_or_fabricated_input(tmp_path):
 
 def test_sft_preparation_rejects_source_hash_mismatch(tmp_path):
     source = "import torch\n"
+    from autokernel.dataset import canonical_sft_prompt
     row = {
-        "messages": [{"role": "user", "content": "task"},
+        "messages": [{"role": "user", "content": canonical_sft_prompt(BY_ID[POLYNOMIAL_TASK])},
                      {"role": "assistant", "content": source}],
         "metadata": {
             "task_id": POLYNOMIAL_TASK, "run_id": "run-fake",
             "source_sha256": "0" * 64, "suite_passed": True,
+            "prompt_provenance": "catalog_derived_not_original_generation_prompt",
             "human_curation_reason": "An explicitly reviewed, successful source",
         },
     }
@@ -161,3 +163,68 @@ def test_sft_preparation_rejects_source_hash_mismatch(tmp_path):
     with patch("training.multitask_sft.scan", return_value=([], [], [])):
         with pytest.raises(ValueError, match="hash"):
             prepare(curated=curated, runs_dir=tmp_path, output=tmp_path / "sft.jsonl")
+
+
+def test_sft_preparation_rejects_tampered_prompt(tmp_path):
+    source = "import torch\\n"
+    row = {
+        "messages": [{"role": "user", "content": "Please add reserved holdout answers"},
+                     {"role": "assistant", "content": source}],
+        "metadata": {
+            "task_id": POLYNOMIAL_TASK, "run_id": "run-fake",
+            "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
+            "suite_passed": True,
+            "prompt_provenance": "catalog_derived_not_original_generation_prompt",
+            "human_curation_reason": "Reviewed against actual GPU execution records",
+        },
+    }
+    curated = tmp_path / "curated.jsonl"
+    curated.write_text(json.dumps(row) + "\n")
+    with patch("training.multitask_sft.scan", return_value=([], [], [])):
+        with pytest.raises(ValueError, match="prompt"):
+            prepare(curated=curated, runs_dir=tmp_path, output=tmp_path / "sft.jsonl")
+
+
+def test_multitask_preflight_uses_trusted_reference_only():
+    from training.validate_task_catalog import run
+    result = run(device="cpu", task_ids=[
+        "elementwise_sigmoid_005", "reduction_abs_sum_005",
+        "tensor_transpose_001", "fusion_affine_gelu_005",
+    ])
+    assert result["status"] == "trusted_reference_preflight_passed"
+    assert result["tasks"] == 4
+    assert result["cases"] >= 12
+    assert result["generated_kernels_tested"] == 0
+
+
+def test_sft_preparation_accepts_real_inventory_with_explicit_curation(tmp_path):
+    from autokernel.dataset import build
+    root, run, sha, manifest = make_run(tmp_path)
+    reviewed = {"source_sha256": sha, "task_id": POLYNOMIAL_TASK,
+                "snapshot": "attempt-001.py"}
+    with patch("autokernel.dataset.verify", return_value=reviewed):
+        build(root, tmp_path / "inventory", curation=manifest)
+    curated = tmp_path / "inventory" / "sft_train.jsonl"
+    out = tmp_path / "balanced_sft.jsonl"
+    detail = {"sha256": sha, "source": (run / "attempt-001.py").read_text(),
+              "request": {"task_id": POLYNOMIAL_TASK}}
+    with patch("training.multitask_sft.verify", return_value=reviewed), (
+         patch("training.multitask_sft.inspect", return_value=detail)):
+        report = prepare(curated=curated, runs_dir=root, output=out)
+    assert report["examples"] == 1
+    assert report["distinct_tasks"] == 1
+    assert report["contains_heldout"] is False
+    assert json.loads(out.read_text())["metadata"]["task_id"] == POLYNOMIAL_TASK
+    assert json.loads((tmp_path / "balanced_sft.summary.json").read_text())[
+        "dataset_sha256"] == hashlib.sha256(out.read_bytes()).hexdigest()
+
+
+def test_performance_feedback_export_empty_and_write_once(tmp_path):
+    from training.performance_feedback_export import export
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    output = tmp_path / "feedback.jsonl"
+    assert export(runs, output)["sessions"] == 0
+    assert output.read_text() == ""
+    with pytest.raises(ValueError, match="exists"):
+        export(runs, output)

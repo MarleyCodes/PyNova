@@ -43,6 +43,8 @@ From the repo root in WSL:
 ```bash
 python -m pytest -q tests/test_v08_catalog_dataset.py tests/test_v20_multitask_dataset.py
 python -m pytest -q
+python -m training.validate_task_catalog --device cpu
+python -m training.validate_task_catalog --device cuda
 python -m autokernel.task_catalog list --split train
 ```
 
