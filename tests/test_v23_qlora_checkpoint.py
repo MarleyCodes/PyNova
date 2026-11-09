@@ -125,3 +125,50 @@ def test_preflight_does_not_reset_uninitialized_cuda_allocator(tmp_path):
     resolved.assert_called_once()
     loader.assert_called_once()
     reset.assert_not_called()
+
+
+def _make_replay_sample(tmp_path, source, task_id="elementwise_sin_023"):
+    from training.multitask_rl_static import POLICY, sha256
+    root = tmp_path / "rollout"
+    folder = root / "snapshots"
+    folder.mkdir(parents=True)
+    filename = f"snapshots/{task_id}-01.py"
+    path = root / filename
+    path.write_bytes(source.encode("utf-8"))
+    sample = {
+        "task_id": task_id, "sample_index": 1, "source_file": filename,
+        "source_sha256": sha256(path), "tokens": [10, 11, 12, 13],
+    }
+    data = {
+        "policy": POLICY, "task_ids": [task_id],
+        "prompts": {task_id: {"prompt_ids": [10, 11]}},
+        "samples": [sample],
+    }
+    return root, data
+
+
+def test_replay_preserves_original_crlf_bytes(tmp_path):
+    from training.multitask_rl_static import _verify_token_trajectories
+
+    # Universal newline conversion was the source of a false integrity
+    # failure; the recorded raw source bytes must be compared exactly.
+    original = "import torch\r\nimport triton\n"
+    output, data = _make_replay_sample(tmp_path, original)
+    assert (output / data["samples"][0]["source_file"]).read_text() != original
+
+    tokenizer = SimpleNamespace(
+        decode=lambda tokens, skip_special_tokens:
+            "import torch\r\nimport triton"
+    )
+    assert _verify_token_trajectories(output, data, tokenizer) == 1
+
+
+def test_replay_detects_real_mismatch_and_names_sample(tmp_path):
+    from training.multitask_rl_static import _verify_token_trajectories
+
+    output, data = _make_replay_sample(tmp_path, "import torch\nwrong\n")
+    tokenizer = SimpleNamespace(
+        decode=lambda tokens, skip_special_tokens: "import torch\nright"
+    )
+    with pytest.raises(ValueError, match="elementwise_sin_023 sample 1"):
+        _verify_token_trajectories(output, data, tokenizer)
