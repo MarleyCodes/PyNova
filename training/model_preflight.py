@@ -45,7 +45,11 @@ def check(*, checkpoint_path, tokens, output):
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA is required for QLoRA smoke test")
     torch.manual_seed(20261109)
-    torch.cuda.reset_peak_memory_stats(0)
+    # This command is a fresh Python process. CUDA allocator peaks start at
+    # zero and include the model load automatically. Calling
+    # reset_peak_memory_stats before CUDA initialization fails on some
+    # PyTorch/WSL/driver combinations ("Invalid device argument").
+    # Avoid the unnecessary reset and record the natural process peak.
     tokenizer, model, loaded = load_model(checkpoint_path=checkpoint_path)
     if loaded != checkpoint:
         raise ValueError("Checkpoint changed during load")
