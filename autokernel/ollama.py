@@ -41,12 +41,19 @@ def task_prompt(task_id: str) -> str:
 
 
 def generate(prompt: str, model: str, timeout: float) -> str:
+    request_data = {
+        "model": model, "prompt": prompt, "stream": False,
+        "options": {"temperature": 0.2, "num_predict": 2000},
+    }
+    # Qwen3.5 defaults to thinking; its thinking tokens can exhaust the
+    # prediction budget, leaving response='' and an invalid Python snapshot.
+    # Ollama requires 'think' at the TOP LEVEL, not inside 'options'.
+    # Preserve historical Qwen2.5 behavior for controlled comparisons.
+    if model.lower().startswith("qwen3.5:"):
+        request_data["think"] = False
     request = Request(
         "http://localhost:11434/api/generate",
-        data=json.dumps({
-            "model": model, "prompt": prompt, "stream": False,
-            "options": {"temperature": 0.2, "num_predict": 2000},
-        }).encode(),
+        data=json.dumps(request_data).encode(),
         headers={"Content-Type": "application/json"},
     )
     with urlopen(request, timeout=timeout) as response:
@@ -56,6 +63,15 @@ def generate(prompt: str, model: str, timeout: float) -> str:
     result = json.loads(payload)
     if not isinstance(result, dict) or not isinstance(result.get("response"), str):
         raise ValueError("Ollama did not return a text response")
+    if not result["response"].strip():
+        thought = result.get("thinking")
+        thinking_chars = len(thought) if isinstance(thought, str) else 0
+        raise ValueError(
+            f"Ollama returned no final answer for {model} "
+            f"(thinking_chars={thinking_chars}, "
+            f"done_reason={result.get('done_reason', 'unknown')}); "
+            "check thinking mode and output token budget."
+        )
     return result["response"]
 
 
