@@ -81,6 +81,18 @@ def validate(source: str) -> list[Issue]:
         kernels = {name: kernels[name] for name in sorted(launched)}
 
     for kernel in kernels.values():
+        # Triton tensors do not support NumPy-style dynamic boolean
+        # compression (e.g. offsets = offsets[offsets < n]). Preserve
+        # vector lanes and mask tl.load/tl.store instead.
+        for node in function_body(kernel):
+            if (isinstance(node, ast.Subscript) and
+                    isinstance(node.slice, (ast.Compare, ast.BoolOp))):
+                issues.append(Issue(
+                    "dynamic_boolean_indexing",
+                    "Do not dynamically filter Triton tensor lanes; keep tl.arange "
+                    "offsets intact and use masked tl.load/tl.store.",
+                    node.lineno,
+                ))
         calls = [node for node in function_body(kernel) if isinstance(node, ast.Call)]
         for call in calls:
             if (path(call.func) == "tl.exp"
@@ -153,9 +165,41 @@ def check_wrapper_calls(wrapper: ast.FunctionDef,
             ))
 
         kernel = kernels[target.id]
-        parameters = {
+        ordered_parameters = [
             arg.arg for arg in kernel.args.posonlyargs + kernel.args.args
-        }
+        ]
+        parameters = set(ordered_parameters)
+        # A syntactically valid launch can still omit required constexpr
+        # parameters. Triton would fail when the generated kernel is run.
+        if any(isinstance(arg, ast.Starred) for arg in node.args) or any(
+                keyword.arg is None for keyword in node.keywords):
+            issues.append(Issue(
+                "dynamic_launch_args",
+                "Pass explicit kernel launch arguments; *args/**kwargs cannot "
+                "be statically checked.",
+                node.lineno,
+            ))
+        else:
+            supplied = set(ordered_parameters[:len(node.args)])
+            supplied.update(
+                keyword.arg for keyword in node.keywords if keyword.arg in parameters
+            )
+            required_count = len(ordered_parameters) - len(kernel.args.defaults)
+            missing = [name for name in ordered_parameters[:required_count]
+                       if name not in supplied]
+            if missing:
+                issues.append(Issue(
+                    "missing_launch_argument",
+                    "Required Triton kernel argument(s) absent from launch: "
+                    + ", ".join(missing) + ".",
+                    node.lineno,
+                ))
+            if len(node.args) > len(ordered_parameters):
+                issues.append(Issue(
+                    "excess_launch_arguments",
+                    "Too many positional arguments for the Triton kernel.",
+                    node.lineno,
+                ))
         for keyword in node.keywords:
             if (keyword.arg is not None
                     and keyword.arg not in parameters
