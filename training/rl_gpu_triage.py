@@ -52,6 +52,8 @@ def selection(rollout_dir, *, limit=8, explicit_tasks=()):
         raise ValueError("Duplicate requested task IDs")
     rollout, scores = _evidence(rollout_dir)
     train_tasks = set(rollout["task_ids"])
+    if not all(isinstance(t, str) for t in explicit_tasks):
+        raise ValueError("Task IDs must be strings")
     if any(t not in train_tasks or t in RESERVED_RL_HOLDOUT for t in explicit_tasks):
         raise ValueError("A requested task is not in the frozen training rollout")
 
@@ -100,6 +102,7 @@ def selection(rollout_dir, *, limit=8, explicit_tasks=()):
             bool(row["reward"]["static_pass"]) for row in scores["rows"]),
         "available_distinct_tasks_with_pass": len(by_task),
         "requested_limit": limit,
+        "explicit_tasks": list(explicit_tasks),
         "samples": [{
             "task_id": sample["task_id"],
             "sample_index": sample["sample_index"],
@@ -201,7 +204,7 @@ def _checked_manifest(manifest_dir, rollout_dir):
         explicit_tasks=tuple(manifest.get("explicit_tasks", ())),
     )
     for key in ("version", "rollout_sha256", "scores_sha256",
-                "model", "task_split", "samples"):
+                "model", "task_split", "explicit_tasks", "samples"):
         if manifest.get(key) != expected[key]:
             raise ValueError(f"Exported manifest has inconsistent {key}")
     root = Path(manifest["runs_root"])
@@ -259,7 +262,10 @@ def report(manifest_dir, *, rollout_dir):
             latest = evaluations[-1]
             status = latest["status"]
             if status == "evaluated":
-                if (latest.get("process_returncode") != 0
+                if (latest.get("record_type") != "reviewed_container_candidate_evaluation"
+                        or latest.get("source_kind") != "model_generated"
+                        or latest.get("candidate_evaluated") is not True
+                        or latest.get("process_returncode") != 0
                         or latest.get("correctness", {}).get("passed") is not True):
                     raise ValueError("Claimed successful GPU measurement is inconsistent")
                 validate_evaluation_evidence(latest, c["task_id"])
