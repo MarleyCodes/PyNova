@@ -82,7 +82,9 @@ def test_tampered_provenance_is_rejected(tmp_path, capsys, key, value):
     provenance = json.loads(path.read_text())
     provenance[key] = value
     path.write_text(json.dumps(provenance))
-    with pytest.raises(ApprovalError):
+    # Workspace validation may reject tampering first (ValueError); the
+    # template verifier also rejects it (ApprovalError, a ValueError subclass).
+    with pytest.raises(ValueError):
         batch.authorize_seeds(work)
     assert not (Path(items[0]["run_dir"]) / "trusted_template_verification.json").exists()
 
@@ -125,7 +127,9 @@ def test_auto_verification_preflights_all_before_writing_any(tmp_path, capsys):
     contents = json.loads(second.read_text())
     contents["origin"] = "non_allowlisted_source"
     second.write_text(json.dumps(contents))
-    with pytest.raises(ApprovalError):
+    # Both rejection paths are valid. The key invariant is fail-closed
+    # preflight: no verification record is written for any candidate.
+    with pytest.raises(ValueError):
         batch.authorize_seeds(work)
     assert all(not (Path(item["run_dir"]) / "trusted_template_verification.json").exists()
                for item in rows)
