@@ -29,20 +29,52 @@ def write(path, data):
         json.dump(data, f, indent=2, allow_nan=False)
 
 
-def load_model(adapter=None):
+def resolve_checkpoint(checkpoint_path=None):
+    """Read an explicitly pinned local Hugging Face snapshot configuration.
+
+    The checkpoint is deliberately NOT downloaded when sampling or updating:
+    doing so could silently change the policy used for on-policy RL.
+    """
+    import re
+    path = (Path(checkpoint_path) if checkpoint_path is not None
+            else ROOT / "training/base_checkpoint.json")
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"Checkpoint config missing or symlinked: {path}")
+    checkpoint = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(checkpoint, dict):
+        raise ValueError("Checkpoint config must be a JSON object")
+    if not isinstance(checkpoint.get("model"), str) or not checkpoint["model"].strip():
+        raise ValueError("Checkpoint model ID missing")
+    revision = checkpoint.get("revision")
+    snapshot = checkpoint.get("snapshot")
+    if (not isinstance(revision, str)
+            or re.fullmatch(r"[0-9a-f]{40}", revision) is None
+            or not isinstance(snapshot, str) or not snapshot):
+        raise ValueError("Checkpoint must specify a full 40-character immutable revision and snapshot")
+    # Do not trust a mutable 'main' ref or a stale/mismatched snapshot.
+    if Path(snapshot).name != revision:
+        raise ValueError("Checkpoint snapshot directory does not match pinned revision")
+    if not Path(snapshot).is_dir():
+        raise ValueError(f"Hugging Face snapshot is not present locally: {snapshot}")
+    return checkpoint
+
+
+def load_model(adapter=None, checkpoint_path=None):
     import torch
     from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
     from peft import LoraConfig, get_peft_model, PeftModel, prepare_model_for_kbit_training
     torch.manual_seed(42)
-    checkpoint = json.loads((ROOT / "training/base_checkpoint.json").read_text())
+    checkpoint = resolve_checkpoint(checkpoint_path)
     tokenizer = AutoTokenizer.from_pretrained(checkpoint["snapshot"], local_files_only=True)
     model = AutoModelForCausalLM.from_pretrained(
         checkpoint["snapshot"], local_files_only=True, trust_remote_code=False,
         quantization_config=BitsAndBytesConfig(load_in_4bit=True,
             bnb_4bit_quant_type="nf4", bnb_4bit_use_double_quant=True,
             bnb_4bit_compute_dtype=torch.bfloat16),
-        device_map={"": 0}, torch_dtype=torch.bfloat16, attn_implementation="sdpa")
-    model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+        device_map={"": 0}, dtype=torch.bfloat16, attn_implementation="sdpa")
+    model = prepare_model_for_kbit_training(
+        model, use_gradient_checkpointing=True,
+        gradient_checkpointing_kwargs={"use_reentrant": False})
     if adapter:
         model = PeftModel.from_pretrained(model, adapter, is_trainable=True)
     else:
