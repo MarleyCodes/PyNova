@@ -167,13 +167,14 @@ def _checked_manifest(directory):
     p = Path(directory)
     manifest_path = p / "manifest.json"
     checksum_path = p / "manifest.sha256"
-    if checksum_path.is_symlink() or not checksum_path.is_file():
-        raise ValueError("Study manifest checksum missing or symlinked")
+    manifest = _regular_json(manifest_path)
+    if (checksum_path.is_symlink() or not checksum_path.is_file()
+            or checksum_path.stat().st_size > 100):
+        raise ValueError("Study manifest checksum missing, symlinked or oversized")
     digest = checksum_path.read_text(encoding="ascii").strip()
     if (len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)
             or hashlib.sha256(manifest_path.read_bytes()).hexdigest() != digest):
         raise ValueError("Study manifest SHA-256 checksum differs")
-    manifest = _regular_json(manifest_path)
     if (manifest.get("version") != VERSION
             or manifest.get("benchmark_profile") != "default"
             or manifest.get("selection_outcome") != "pre_registered_before_paired_gpu_results"):
