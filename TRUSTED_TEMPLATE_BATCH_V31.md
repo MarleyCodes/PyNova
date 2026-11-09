@@ -8,6 +8,35 @@ human_source_reviewed=false; it NEVER claims that you reviewed source you
 did not review. This is not a general permission to execute AI-generated
 Python. Explicit GPU batch authorization remains mandatory.
 
+## Simplest option: one command runs the whole workflow
+
+From your WSL checkout of the new branch (after verifying it is clean):
+
+~~~bash
+cd ~/projects/autokernel
+git fetch origin
+git switch --track origin/feat/v31-trusted-template-auto-authorization
+bash scripts/v31_trusted_batch.sh
+~~~
+
+The shell entry point first runs the new and full CPU test suites.
+If they pass, it automatically creates or resumes verified baseline
+snapshots, evaluates the baselines, expands five studies, runs all
+pending paired sessions in batches of up to 24, and saves the final
+report to training/v31-studies/report-v31.json.
+
+It never attests that you personally reviewed each source. Before
+**each** GPU batch, it prints the exact hashes and prompts you to
+type RUN followed by that batch's count. Denying confirmation stops
+the script without running that batch. This is not background work;
+it runs in your current terminal and may execute many GPU sessions.
+
+If the new branch is already tracked locally, use git switch
+feat/v31-trusted-template-auto-authorization instead of git switch --track.
+Do not discard uncommitted changes.
+
+## Individual steps (optional)
+
 ## Setup and test
 
 Run from your existing WSL Ubuntu repository:
