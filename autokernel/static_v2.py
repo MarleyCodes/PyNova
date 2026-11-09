@@ -75,7 +75,9 @@ def inspect_v2(source, *, task_id=None):
         for node in ast.walk(wrapper):
             if isinstance(node, ast.Return) and _return_is_input(node.value):
                 emit("returns_input", "candidate(x) returns the input, not a distinct computed output.", node.lineno)
-            if isinstance(node, ast.Call) and _call_name(node) == "data_ptr":
+            if (isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "data_ptr"):
                 emit("raw_data_ptr", "Pass a live torch.Tensor directly to Triton; do not pass .data_ptr() integers.", node.lineno)
                 owner = node.func.value
                 if (isinstance(owner, ast.Call)
