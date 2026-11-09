@@ -242,6 +242,8 @@ def _sessions(run_dir, *, manifest, parent_hash, child_hash, child_run_id):
                 or row.get("benchmark_profile") != "default"
                 or row.get("benchmark_profile_version") != manifest["benchmark_profile_version"]
                 or row.get("comparison_mode") != "ordinary_reviewed_pair"
+                or row.get("parent_source_kind") != "trusted_template_parameter_proposal"
+                or row.get("child_source_kind") != "trusted_template_parameter_proposal"
                 or row.get("training_eligible") is not False
                 or row.get("optimization_verified") is not False):
             raise ValueError("Paired measurement has inconsistent experimental identity")
@@ -254,8 +256,18 @@ def _sessions(run_dir, *, manifest, parent_hash, child_hash, child_run_id):
 
 def _summarize_record(row, manifest):
     """Validate real paired evidence and recover shape-wise paired statistics."""
+    if row.get("status") == "correctness_failed":
+        correct = row.get("correctness", {})
+        if (not isinstance(correct, dict) or correct.get("passed") is not False
+                or row.get("benchmarks") != []
+                or correct.get("failed_candidate") not in ("parent", "child")):
+            raise ValueError("Malformed paired correctness failure evidence")
+        return {"status": correct["failed_candidate"] + "_correctness_failed",
+                "shapes": [], "gpu": None, "image_id": None}
     if row.get("status") != "evaluated":
-        return {"status": row.get("status") or "unknown", "shapes": [],
+        if row.get("status") not in ("execution_failed", "worker_failed"):
+            raise ValueError("Unknown paired session status")
+        return {"status": row["status"], "shapes": [],
                 "gpu": None, "image_id": None}
     expected, version = paired_benchmark_profile(manifest["task_id"], "default")
     correct = row.get("correctness", {})
@@ -336,7 +348,10 @@ def _evaluate_candidate(rows, manifest, *, control, control_hardware):
     if not entries:
         result["status"] = "not_measured"
         return result
-    if any(row["status"] == "correctness_failed" for row in entries):
+    if any(row["status"] == "parent_correctness_failed" for row in entries):
+        result["status"] = "baseline_correctness_failed"
+        return result
+    if any(row["status"] == "child_correctness_failed" for row in entries):
         result["status"] = "correctness_failed"
         return result
     if any(row["status"] != "evaluated" for row in entries):
