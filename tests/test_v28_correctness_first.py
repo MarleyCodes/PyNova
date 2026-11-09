@@ -172,6 +172,28 @@ def candidate(x):
             "returns_input", "invalid_grid_subscript"} <= codes
 
 
+
+@pytest.mark.parametrize("expression,expected", [
+    ("x.data_ptr()", {"raw_data_ptr"}),
+    ("torch.empty_like(x).data_ptr()",
+     {"raw_data_ptr", "temporary_output_pointer"}),
+    ("torch.zeros_like(x).data_ptr()",
+     {"raw_data_ptr", "temporary_output_pointer"}),
+])
+def test_v2_detects_pointer_methods_on_named_and_temporary_receivers(
+        expression, expected):
+    source = "import torch\ndef candidate(x):\n    return " + expression + "\n"
+    codes = {issue.code for issue in inspect_v2(source)}
+    assert expected <= codes
+
+
+def test_v2_does_not_flag_tensor_arguments_as_raw_pointers():
+    source = "import torch\ndef candidate(x):\n    output = torch.empty_like(x)\n    return output\n"
+    assert "raw_data_ptr" not in {issue.code for issue in inspect_v2(source)}
+    assert "temporary_output_pointer" not in {
+        issue.code for issue in inspect_v2(source)}
+
+
 def test_v2_flags_dynamic_reduction_arange():
     source = """
 import triton
