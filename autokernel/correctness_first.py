@@ -76,6 +76,11 @@ def hf_proposal(prompt, *, checkpoint_path, adapter, max_new_tokens=128):
         raise ValueError("HF completion budget must be 32-256 tokens")
     from training.rl_pilot import load_model
     import torch
+    adapter = Path(adapter)
+    weights = adapter / "adapter_model.safetensors"
+    if adapter.is_symlink() or weights.is_symlink() or not weights.is_file():
+        raise ValueError("HF adapter requires a regular, local safetensors file")
+    adapter_hash = hashlib.sha256(weights.read_bytes()).hexdigest()
     tokenizer, model, checkpoint = load_model(
         adapter=adapter, checkpoint_path=checkpoint_path)
     model.eval()
@@ -93,7 +98,10 @@ def hf_proposal(prompt, *, checkpoint_path, adapter, max_new_tokens=128):
         )
     completion = generated[0].tolist()[len(prompt_tokens):]
     response = tokenizer.decode(completion, skip_special_tokens=True).strip()
-    return response, checkpoint
+    if hashlib.sha256(weights.read_bytes()).hexdigest() != adapter_hash:
+        raise ValueError("HF adapter weights changed while proposing parameters")
+    return response, {**checkpoint, "adapter_sha256": adapter_hash,
+                      "adapter_path": str(adapter.resolve())}
 
 
 def build_candidate(*, task_id, proposal_text, runs_dir, origin,
@@ -131,6 +139,8 @@ def build_candidate(*, task_id, proposal_text, runs_dir, origin,
         "created_at": now_utc(), "task_id": task_id, "origin": origin,
         "model": model_id, "checkpoint": checkpoint,
         "template_version": TEMPLATE_VERSION, "static_gate_version": GATE_VERSION,
+        "renderer_sha256": hashlib.sha256(
+            Path(__file__).with_name("correctness_templates.py").read_bytes()).hexdigest(),
         "proposal": params,
         "proposal_response_sha256": hashlib.sha256(
             proposal_text.encode("utf-8")).hexdigest(),
