@@ -110,7 +110,7 @@ def study_plan(baseline, config_values=()):
 
 
 def prepare(baseline, output, *, runs_dir, config_values=()):
-    """Write one immutable study manifest and unapproved candidate snapshots."""
+    """Write one checksummed study manifest and unapproved candidate snapshots."""
     out = Path(output)
     runs_dir = Path(runs_dir)
     if out.exists() or out.is_symlink() or not out.parent.is_dir() or out.parent.is_symlink():
@@ -150,8 +150,10 @@ def prepare(baseline, output, *, runs_dir, config_values=()):
             "training_eligible": False,
             "optimization_verified": False,
         }
-        (out / "manifest.json").write_text(
-            json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        manifest_bytes = (json.dumps(manifest, indent=2, allow_nan=False) + "\n").encode("utf-8")
+        (out / "manifest.json").write_bytes(manifest_bytes)
+        (out / "manifest.sha256").write_text(
+            hashlib.sha256(manifest_bytes).hexdigest() + "\n", encoding="ascii")
     except BaseException:
         # Never erase created run folders (audit trail); leave a readable note.
         (out / "INCOMPLETE.txt").write_text(
@@ -163,7 +165,15 @@ def prepare(baseline, output, *, runs_dir, config_values=()):
 
 def _checked_manifest(directory):
     p = Path(directory)
-    manifest = _regular_json(p / "manifest.json")
+    manifest_path = p / "manifest.json"
+    checksum_path = p / "manifest.sha256"
+    if checksum_path.is_symlink() or not checksum_path.is_file():
+        raise ValueError("Study manifest checksum missing or symlinked")
+    digest = checksum_path.read_text(encoding="ascii").strip()
+    if (len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest)
+            or hashlib.sha256(manifest_path.read_bytes()).hexdigest() != digest):
+        raise ValueError("Study manifest SHA-256 checksum differs")
+    manifest = _regular_json(manifest_path)
     if (manifest.get("version") != VERSION
             or manifest.get("benchmark_profile") != "default"
             or manifest.get("selection_outcome") != "pre_registered_before_paired_gpu_results"):
