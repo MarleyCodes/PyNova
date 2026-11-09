@@ -12,7 +12,7 @@ import re
 
 from .approval import ApprovalError, verify
 from .container_runner import RunnerError, validate_evaluation_evidence
-from .task_catalog import CATALOG_VERSION, BY_ID, EVALUATIONS
+from .task_catalog import CATALOG_VERSION, BY_ID, EVALUATIONS, RESERVED_RL_HOLDOUT
 
 DATASET_SCHEMA_VERSION = 1
 SHA_RE = re.compile(r"[0-9a-f]{64}\Z")
@@ -189,6 +189,19 @@ def _curation_decisions(path: Path):
     return payload['decisions']
 
 
+
+def canonical_sft_prompt(task):
+    """One trusted prompt template; SFT inputs may not inject held-out data."""
+    return (f"Implement the following PyTorch operation as a Triton GPU kernel. "
+                  f"Return complete Python source with a candidate entrypoint.\n"
+                  f"Task: {task.task_id}\nDescription: {task.description}\n"
+                  f"Reference signature: {task.signature}\n"
+                  f"Reference expression: {task.reference_expression}\n"
+                  f"Input dtype: {task.dtype}\n"
+                  f"Example input shapes (one tuple per argument): {task.input_cases}\n"
+                  "Preserve shapes, dtypes, and numerical correctness.")
+
+
 def export_curated(runs_dir: Path, inventory: list, manifest: Path):
     """Export SFT examples only with human curation and full evidence checks.
 
@@ -201,8 +214,9 @@ def export_curated(runs_dir: Path, inventory: list, manifest: Path):
     for decision in decisions:
         key = (decision['run_id'], decision['sha256'])
         row = index.get(key)
-        if row is not None and row['split'] != 'train':
-            raise DatasetError(f"Cannot export held-out {row['split']} task for training: {key}")
+        if row is not None and (row['split'] != 'train'
+                                or row['task_id'] in RESERVED_RL_HOLDOUT):
+            raise DatasetError(f"Cannot export held-out/reserved task for training: {key}")
         if row is None or not row['configured_suite_passed']:
             raise DatasetError(f"Decision lacks matching, evaluated source: {key}")
         run_dir = Path(runs_dir) / row['run_id']
@@ -216,14 +230,7 @@ def export_curated(runs_dir: Path, inventory: list, manifest: Path):
         entry = {'snapshot': row['snapshot'], 'source_sha256': row['source_sha256']}
         source = _safe_source(run_dir, entry)
         task = BY_ID[row['task_id']]
-        prompt = (f"Implement the following PyTorch operation as a Triton GPU kernel. "
-                  f"Return complete Python source with a candidate entrypoint.\n"
-                  f"Task: {task.task_id}\nDescription: {task.description}\n"
-                  f"Reference signature: {task.signature}\n"
-                  f"Reference expression: {task.reference_expression}\n"
-                  f"Input dtype: {task.dtype}\n"
-                  f"Example input shapes (one tuple per argument): {task.input_cases}\n"
-                  "Preserve shapes, dtypes, and numerical correctness.")
+        prompt = canonical_sft_prompt(task)
         training.append({
             'schema_version': DATASET_SCHEMA_VERSION,
             'messages': [
@@ -232,6 +239,7 @@ def export_curated(runs_dir: Path, inventory: list, manifest: Path):
             ],
             'metadata': {
                 'task_id': task.task_id, 'split': 'train', 'catalog_version': CATALOG_VERSION,
+                'holdout_excluded': True,
                 'run_id': row['run_id'], 'source_sha256': row['source_sha256'],
                 'source_kind': row['source_kind'], 'model': row['model'],
                 'prompt_provenance': 'catalog_derived_not_original_generation_prompt',
