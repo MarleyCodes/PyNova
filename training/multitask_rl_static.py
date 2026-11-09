@@ -14,7 +14,7 @@ from pathlib import Path
 from autokernel.ollama import extract_source, task_prompt
 from autokernel.static import validate
 from training.multitask_collect import eligible_ids, select_tasks
-from training.rl_pilot import load_model, nll
+from training.rl_pilot import load_model, nll, resolve_checkpoint
 from training.rl_v2_policy import syntax_fingerprint, v2_weight_plan
 
 POLICY = "multitask_static_structure_v1"
@@ -107,7 +107,8 @@ def plan(*, tasks, samples, seed, max_new_tokens):
             "objective": "static_structure_only_not_performance"}
 
 
-def rollout(output, *, tasks, samples=3, seed=42, max_new_tokens=1024, adapter=None):
+def rollout(output, *, tasks, samples=3, seed=42, max_new_tokens=1024, adapter=None,
+            checkpoint_path=None):
     import torch
     metadata = plan(tasks=tasks, samples=samples, seed=seed,
                     max_new_tokens=max_new_tokens)
@@ -115,7 +116,7 @@ def rollout(output, *, tasks, samples=3, seed=42, max_new_tokens=1024, adapter=N
         raise ValueError("Output already exists; refusing to overwrite trajectories")
     # Load before creating the immutable output, to avoid an orphaned directory
     # when the local checkpoint is missing.
-    tokenizer, model, checkpoint = load_model(adapter)
+    tokenizer, model, checkpoint = load_model(adapter, checkpoint_path=checkpoint_path)
     output.mkdir(parents=True, exist_ok=False)
     (output / "snapshots").mkdir()
     model.save_pretrained(output / "initial_adapter", safe_serialization=True)
@@ -231,7 +232,7 @@ def score(output):
     return scores
 
 
-def update(output):
+def update(output, *, checkpoint_path=None):
     import torch
     from peft import PeftModel, get_peft_model_state_dict
     data = _load_rollout(output)
@@ -253,9 +254,12 @@ def update(output):
             "status": "skipped", "reason": computed_plan["reason"],
             "quality_improvement_demonstrated": False})
         return
-    tokenizer, model, checkpoint = load_model(output / "initial_adapter")
-    if checkpoint != data["checkpoint"]:
-        raise ValueError("The frozen base checkpoint changed")
+    # Compare checkpoint identity before allocating a different large base.
+    expected_checkpoint = resolve_checkpoint(checkpoint_path)
+    if expected_checkpoint != data["checkpoint"]:
+        raise ValueError("Frozen checkpoint differs from rollout; pass matching --checkpoint")
+    tokenizer, model, checkpoint = load_model(
+        output / "initial_adapter", checkpoint_path=checkpoint_path)
     model.config.use_cache = False
     # Verify ALL trajectories before performing even one parameter update.
     for sample in data["samples"]:
@@ -337,6 +341,8 @@ def main(argv=None):
     parser.add_argument("--max-new-tokens", type=int, default=1024)
     parser.add_argument("--adapter", type=Path,
                         help="Existing adapter, only for sampling a fresh rollout")
+    parser.add_argument("--checkpoint", type=Path,
+                        help="Pinned local HF checkpoint config; use for both rollout and update")
     args = parser.parse_args(argv)
     if args.phase in ("plan", "rollout"):
         tasks = select_tasks(explicit=args.task, limit=args.limit, seed=args.seed)
@@ -350,11 +356,11 @@ def main(argv=None):
     if args.phase == "rollout":
         rollout(args.output, tasks=tasks, samples=args.per_task,
                 seed=args.seed, max_new_tokens=args.max_new_tokens,
-                adapter=args.adapter)
+                adapter=args.adapter, checkpoint_path=args.checkpoint)
     elif args.phase == "score":
         score(args.output)
     else:
-        update(args.output)
+        update(args.output, checkpoint_path=args.checkpoint)
 
 
 if __name__ == "__main__":
