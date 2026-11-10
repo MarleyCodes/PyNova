@@ -37,6 +37,24 @@ if ! flock -n 8; then
   exit 3
 fi
 
+# Fail BEFORE detaching if local baseline history, source provenance,
+# preregistration, controls or pending GPU plan cannot be validated.
+# This is CPU-only: it never calls the GPU evaluator.
+echo "Preflight: preparing/resuming exact six-configuration studies and validating existing evidence..."
+.venv/bin/python -m autokernel.v32_warp_study prepare \
+  --workspace training/v31-baseline-seeds \
+  --study-root training/v32-warp-studies \
+  --runs-dir autokernel_runs | .venv/bin/python -c '
+import json, sys
+scope = json.load(sys.stdin)
+if scope["blocked"]:
+    raise SystemExit("Refusing detached run: " + "; ".join(scope["blocked"]))
+assert scope["max_paired_gpu_sessions"] == 100
+assert len(scope["task_ids"]) == 5 and len(scope["configs"]) == 6
+print("Source and evidence preflight passed; "
+      f"{scope[\"planned_paired_gpu_sessions\"]} paired GPU sessions remain.")
+'
+
 LOG="training/v32-overnight-$(date -u +%Y%m%dT%H%M%SZ).log"
 if [[ -e "$LOG" || -L "$LOG" ]]; then
   echo "Log exists; refusing overwrite: $LOG" >&2
