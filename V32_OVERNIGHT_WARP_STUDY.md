@@ -32,8 +32,8 @@ If this branch is already created locally, substitute:
 git switch feat/v32-overnight-warp-search
 ~~~
 
-The launcher runs the FULL pytest suite *before* detaching.
-If a test fails, it refuses to start GPU work. When tests pass, it
+The launcher first acquires the shared experiment lock, then runs the FULL pytest suite and checks the existing v0.31 baseline evidence and the exact v0.32 preregistered study data *before* detaching.
+If any test or source/evidence preflight fails, it refuses to start GPU work. When tests pass, it
 prints the detached PID and its exact log path and returns control to
 your shell. You can then close the terminal.
 
