@@ -36,9 +36,14 @@ match the fixed trusted renderer, task, parameters and allowed provenance.
 The original record is kept; the program does not invent a new human review.
 
 A failed test, mismatched source/provenance, unexpected task roster,
-failed same-source control, noisy measurement or GPU error halts the
-batch. It never retries such failures automatically. Successfully
-completed sessions remain recorded; a later invocation can resume.
+failed/noisy same-source negative control, incorrect candidate or Docker
+execution failure stops the entire campaign. A candidate with a clean
+correctness pass but a noisy paired timing distribution is **excluded from
+further unattended evaluation**; its evidence remains recorded as noisy
+and cannot be used as an optimization winner or training reward.
+Measurements of unaffected candidates continue. Neither failures nor
+noisy candidates are automatically retried. Previously completed sessions
+remain recorded; a later invocation resumes unaffected work.
 
 IMPORTANT: Windows must be configured NOT to sleep while the computer
 is plugged in. Find Windows Settings > System > Power > screen/sleep
