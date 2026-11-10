@@ -8,7 +8,51 @@ human_source_reviewed=false; it NEVER claims that you reviewed source you
 did not review. This is not a general permission to execute AI-generated
 Python. Explicit GPU batch authorization remains mandatory.
 
-## Simplest option: one command runs the whole workflow
+## Run unattended overnight (recommended)
+
+Switch to the trusted-template branch, then launch one detached process:
+
+~~~bash
+cd ~/projects/autokernel
+bash scripts/v31_start_overnight.sh --acknowledge-gpu-container-risk
+~~~
+
+The command returns after starting a background process; it prints its PID
+and unique logfile. You can close the terminal. It automatically runs
+the full test suite, creates/resumes the five trusted-template baseline
+tasks, evaluates at most five baseline GPU sessions, creates and verifies
+15 preregistered candidates, then runs at most 55 paired GPU sessions
+in groups of up to 24 before writing the final report.
+
+There are no interactive prompts or individual source reviews in this
+mode. The explicit acknowledgement flag grants up-front authorization
+only to this narrow, fixed list of trusted templates and GPU workloads,
+not arbitrary AI-generated Python.
+
+A failed test, mismatched source/provenance, unexpected task roster,
+failed same-source control, noisy measurement or GPU error halts the
+batch. It never retries such failures automatically. Successfully
+completed sessions remain recorded; a later invocation can resume.
+
+IMPORTANT: Windows must be configured NOT to sleep while the computer
+is plugged in. Find Windows Settings > System > Power > screen/sleep
+options. Turning off the display is fine. nohup does not prevent Windows
+sleep or preserve the run through a reboot. Leave the PC plugged in
+with unobstructed cooling.
+
+To check later, use the printed log path:
+
+~~~bash
+tail -n 60 training/v31-overnight-YYYYMMDDTHHMMSSZ.log
+~~~
+
+On complete success, see training/v31-studies/report-v31.json.
+On failure, inspect the error log and (when available)
+training/v31-studies/report-v31-partial.json.
+
+## Other ways to run
+
+## Interactive one-command alternative
 
 From your WSL checkout of the new branch (after verifying it is clean):
 
