@@ -20,6 +20,23 @@ runs = sorted(Path("training/sft-runs").glob("v34-*/report.json"),
               key=lambda p: p.stat().st_mtime, reverse=True)
 if not runs:
     print("No v0.34 report yet.")
+    logs = sorted(Path("training/sft-logs").glob("v34-*.log"),
+                  key=lambda x: x.stat().st_mtime, reverse=True)
+    if logs:
+        import os
+        pidfile = Path("training/sft-runs/latest.pid")
+        live = False
+        if pidfile.exists():
+            try:
+                os.kill(int(pidfile.read_text()), 0)
+                live = True
+            except (ValueError, PermissionError, ProcessLookupError):
+                pass
+        print("Worker:", "running" if live else "stopped or not started")
+        print("Log:", logs[0])
+        if not live:
+            print("Last output:",
+                  " | ".join(logs[0].read_text(errors="replace").splitlines()[-2:])[-320:])
 else:
     p = runs[0]
     r = json.loads(p.read_text())
