@@ -55,3 +55,5 @@ training/rl-pilot-*/
 
 training/sft-runs/
 training/sft-logs/
+training/v35-runs/
+training/v35-logs/
