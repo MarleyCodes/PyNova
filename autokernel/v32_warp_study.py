@@ -227,6 +227,63 @@ def _safe_json(path, data):
     temp_path.replace(path)
 
 
+def _render_markdown(data):
+    """Human-readable companion to the machine-readable scientific report."""
+    lines = [
+        "# AutoKernel v0.32 — preregistered warp/tile study",
+        "",
+        f"Generated: {data['generated_at']}",
+        f"Status: **{data['status']}**",
+        "",
+        "This report is descriptive, not an independent demonstration of a",
+        "new best kernel. Baseline: fixed 256/4 trusted-template code.",
+        "All values are median geometric-mean speedup ratios relative to",
+        "the corresponding same-task 256/4 baseline (higher is faster).",
+        "",
+        "## Candidate outcomes",
+        "",
+        "| Task | Block | Warps | Sessions | Status | Observed speedup |",
+        "| --- | ---: | ---: | ---: | --- | ---: |",
+    ]
+    for study in data["results"]:
+        task = study["task_id"]
+        for candidate in study["result"]["candidates"]:
+            c = candidate["config"]
+            gain = candidate.get("median_session_geomean_speedup")
+            ratio = f"{gain:.6f}×" if gain is not None else "not reliable"
+            lines.append(
+                f"| {task} | {c['block_size']} | {c['num_warps']} | "
+                f"{candidate['sessions']} | {candidate['status']} | {ratio} |")
+    lines += [
+        "",
+        "## Study integrity",
+        "",
+        f"- Recorded paired sessions: {data['scope']['recorded_paired_sessions']}",
+        f"- Eligible sessions still planned: {data['scope']['planned_paired_gpu_sessions']}",
+        f"- Excluded noisy candidates: {len(data['scope']['excluded_noisy_candidates'])}",
+        f"- Blocked conditions: {data['scope']['blocked']}",
+        "- Control protocol: two same-source independent sessions per task",
+        "- Candidate protocol: three independent paired sessions per candidate",
+        "- Timing protocol: nine counterbalanced ABBA/BAAB rounds per session",
+        "- Minimum practical gain for provisional interest: 3%",
+        "- Training reward eligibility: **false**",
+        "- Independently verified optimization: **false**",
+        "- Holdout validation: **not performed**",
+        "- Multiple-comparisons adjustment: **not performed**",
+        "",
+        "No noisy or incomplete candidate is assumed to have speedup 1.0; "
+        "its speedup is simply unresolved.",
+        "",
+        "See the accompanying JSON and original "
+        "autokernel_runs/run-*/experiment_records.jsonl for detailed "
+        "shape-wise evidence, source SHA-256 and container metadata.",
+        "See docs/RESEARCH_REPORT_2026-11-10.md for earlier v0.31 data",
+        "and the overall research rationale.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def report(workspace, study_root, output):
     summary = validate(workspace, study_root)
     studies = batch.report_studies(study_root)
@@ -252,8 +309,13 @@ def report(workspace, study_root, output):
                 "is a verified optimization; Qwen has not been evaluated.",
     }
     _safe_json(output, output_data)
+    markdown_path = Path(output).with_suffix(".md")
+    if markdown_path.is_symlink() or not markdown_path.parent.is_dir():
+        raise ValueError("Unsafe Markdown report path")
+    markdown_path.write_text(_render_markdown(output_data), encoding="utf-8")
     return {
         "report": str(output),
+        "markdown_report": str(markdown_path),
         "status": output_data["status"],
         "recorded_sessions": summary["recorded_paired_sessions"],
         "excluded_noisy_candidates": len(summary["excluded_noisy_candidates"]),
