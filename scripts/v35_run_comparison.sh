@@ -17,7 +17,7 @@ if [[ "$MODE" == "--status" ]]; then
 import json
 from pathlib import Path
 import os
-paths = sorted(Path("training/v35-runs").glob("*/manifest.json"),
+paths = sorted(Path("training/v35-runs").glob("*/experiment/manifest.json"),
                key=lambda p:p.stat().st_mtime, reverse=True)
 if not paths:
     print("No v0.35 inference runs yet.")
@@ -25,7 +25,7 @@ else:
     parent = paths[0].parent
     manifest = json.loads(paths[0].read_text())
     summary = parent / "summary.json"
-    pidfile = parent / "worker.pid"
+    pidfile = parent.parent / "worker.pid"
     active = False
     if pidfile.exists():
         try:
@@ -45,7 +45,7 @@ else:
     else:
         print("No outputs saved yet")
     print("GPU correctness / performance: NOT TESTED")
-    print("Full log:",parent / "worker.log")
+    print("Full log:",parent.parent / "worker.log")
 PY
   exit
 fi
