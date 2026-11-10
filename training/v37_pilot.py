@@ -138,9 +138,37 @@ def _first_receipt(folder: Path, entry):
             or record.get("source_reviewed") is not True
             or record.get("gpu_launch_acknowledged") is not True):
         raise ValueError("Incorrect/forged/incompatible GPU receipt identity")
-    # The worker receipt was structurally checked by the host runner before
-    # creating this record. This file remains ordinary local evidence, not a
-    # cryptographic attestation against an adversarial Docker candidate.
+    # Re-validate stored per-case evidence on every read. Source-hash and
+    # suite checks alone must not turn a manually edited journal into success.
+    from autokernel.general_container_runner import (
+        PREFIX, parse_worker_receipt)
+    from autokernel.container_runner import RunnerError
+    if record["status"] in (
+            "correctness_passed", "correctness_failed",
+            "candidate_load_failed", "worker_failed"):
+        evidence = {
+            "version": record["version"],
+            "task_id": record["task_id"],
+            "source_sha256": record["source_sha256"],
+            "suite_sha256": record["suite_sha256"],
+            "status": record["status"],
+            "correctness": record["correctness"],
+            "cases": record["cases"],
+            "benchmark_performed": record["benchmark_performed"],
+            "performance": record["performance"],
+        }
+        if record["status"] == "candidate_load_failed":
+            evidence["failure"] = record["failure"]
+        parse_worker_receipt(
+            PREFIX + json.dumps(evidence, allow_nan=False),
+            entry["source_sha256"], entry["task_id"], suite_sha)
+    elif record["status"] == "infrastructure_failure":
+        if (record["correctness"].get("passed") is not False
+                or record["cases"] or record["correctness"].get("tests_passed") != 0):
+            raise ValueError("Infrastructure failure cannot claim correctness")
+    else:
+        raise ValueError("Unknown stored GPU result status")
+    # Records remain local evidence, NOT attestation against malicious code.
     return record
 
 
