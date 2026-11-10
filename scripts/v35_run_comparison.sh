@@ -33,19 +33,29 @@ else:
             active = True
         except (ProcessLookupError,PermissionError,ValueError):
             pass
+    data = json.loads(summary.read_text()) if summary.exists() else {}
+    models = data.get("models",{})
+    generated = sum(x.get("generated",0) for x in models.values())
+    expected = 2 * len(manifest["task_ids"])
+    state = ("COMPLETE: generated both model responses for every task"
+             if generated == expected else
+             "RUNNING" if active else
+             "STOPPED EARLY: check logged error")
     print("Run:",parent)
-    print("Status:", "running" if active else "stopped or finished")
-    print("Expected outputs:",2*len(manifest["task_ids"]))
+    print("Status:",state)
+    print("Outputs:",generated,"/",expected)
     if summary.exists():
-        data = json.loads(summary.read_text())
-        for name,x in data["models"].items():
+        for name,x in models.items():
             print(name+":", x["generated"],"generated,",
                   x["python_syntax"],"Python-parseable,",
                   x["legacy_gate_accepted"],"eligible for review")
-    else:
-        print("No outputs saved yet")
+    log = parent.parent / "worker.log"
+    if not active and generated < expected and log.is_file():
+        lines = log.read_text(errors="replace").splitlines()
+        if lines:
+            print("Last log lines:"," | ".join(lines[-3:])[-500:])
     print("GPU correctness / performance: NOT TESTED")
-    print("Full log:",parent.parent / "worker.log")
+    print("Full log:",log)
 PY
   exit
 fi
