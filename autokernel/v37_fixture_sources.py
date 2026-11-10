@@ -22,7 +22,7 @@ import triton.language as tl
 
 
 @triton.jit
-def _general_matmul(A, B, Bias, Out, M, N, K,
+def _general_matmul(A, B, Bias, Out, M, N, K, OUTPUT_ELEMENTS,
                     A_S0, A_S1, A_SB, B_S0, B_S1, B_SB, BiasStride,
                     BATCHED: tl.constexpr, USE_BIAS: tl.constexpr,
                     USE_RELU: tl.constexpr, BLOCK: tl.constexpr):
@@ -34,8 +34,7 @@ def _general_matmul(A, B, Bias, Out, M, N, K,
         batch = tl.full((BLOCK,), 0, tl.int32)
     row = (idx // N) % M
     col = idx % N
-    valid = idx < tl.num_programs(1) * total if False else idx < tl.load
-    # The line above is replaced below with an explicit total-output count.
+    valid = idx < OUTPUT_ELEMENTS
     acc = tl.full((BLOCK,), 0, tl.float32)
     for k in range(0, K):
         av = tl.load(A + batch * A_SB + row * A_S0 + k * A_S1,
@@ -50,12 +49,6 @@ def _general_matmul(A, B, Bias, Out, M, N, K,
         acc = tl.maximum(acc, 0.0)
     tl.store(Out + idx, acc, mask=valid)
 '''
-# Review note: use OUTPUT_ELEMENTS rather than inference from grid or runtime.
-_MATMUL_KERNEL = _MATMUL_KERNEL.replace(
-    "Out, M, N, K,", "Out, M, N, K, OUTPUT_ELEMENTS,").replace(
-    "    valid = idx < tl.num_programs(1) * total if False else idx < tl.load\n"
-    "    # The line above is replaced below with an explicit total-output count.\n",
-    "    valid = idx < OUTPUT_ELEMENTS\n")
 
 
 def _matmul_wrapper(*, batched=False, bias=False, relu=False):
