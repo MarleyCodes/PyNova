@@ -40,6 +40,31 @@ def task_prompt(task_id: str) -> str:
     )
 
 
+
+def general_task_prompt(task_id: str) -> str:
+    """General Triton program prompt without prescribing one canonical skeleton.
+
+    Source must still have the task's callable entrypoint and a real Triton
+    JIT kernel. CUDA correctness is evaluated separately after manual review.
+    """
+    task = BY_ID[task_id]
+    evaluation = EVALUATIONS[task_id]
+    shape_examples = tuple(shape for _, shape in evaluation.correctness_cases(task))
+    return (
+        f"Write complete efficient Triton Python source for {task.description}.\n"
+        f"Trusted PyTorch semantics: {task.signature}: {task.reference_expression}\n"
+        f"Float32 CUDA inputs. Correctness cases include {shape_examples}.\n"
+        "Provide a callable function named candidate with exactly the same "
+        "positional arguments as the trusted reference.\n"
+        "Implement the computation using one or more Triton JIT kernels; "
+        "use PyTorch for allocation only, not as a substitute for the computation.\n"
+        "Handle irregular shapes, empty inputs where applicable, and "
+        "noncontiguous inputs. You may choose any valid Triton tiling, "
+        "launch pattern, imports, helpers, and masking strategy.\n"
+        "Output only complete Python source. Do not include Markdown."
+    )
+
+
 def generate(prompt: str, model: str, timeout: float) -> str:
     request_data = {
         "model": model, "prompt": prompt, "stream": False,
