@@ -52,7 +52,7 @@ if scope["blocked"]:
     raise SystemExit("Refusing detached run: " + "; ".join(scope["blocked"]))
 assert scope["max_paired_gpu_sessions"] == 100
 assert len(scope["task_ids"]) == 5 and len(scope["configs"]) == 6
-print("Source and evidence preflight passed; "
+print("Source and evidence preflight passed; " +
       str(scope["planned_paired_gpu_sessions"]) + " paired GPU sessions remain.")
 '
 
