@@ -218,3 +218,53 @@ def test_shell_launcher_is_valid_bash():
     proc = subprocess.run(["bash", "-n", str(script)], capture_output=True,
                           text=True, timeout=10)
     assert proc.returncode == 0, proc.stderr
+
+
+def test_core_generator_general_profile_vs_unchanged_legacy(tmp_path):
+    from argparse import Namespace
+    from autokernel.__main__ import run
+
+    def args(profile, dirname):
+        return Namespace(
+            task="normalization_softmax_001",
+            model="test-stub", timeout=1.0, max_attempts=1,
+            seed=None, benchmark_trusted_fixture=False,
+            runs_dir=tmp_path / dirname,
+            extract_single_code_block=False,
+            validation_profile=profile,
+        )
+
+    def stub_request(prompt, model, timeout):
+        # No model connection, candidate import or generated-code execution.
+        assert "candidate" in prompt and "Triton" in prompt
+        return NONCANONICAL
+
+    general = args(GENERAL_PROFILE, "general")
+    assert run(general, request=stub_request) == 0
+    general_run = next(general.runs_dir.glob("run-*"))
+    assert inspect(general_run)["validation_profile"] == GENERAL_PROFILE
+    with pytest.raises(ApprovalError):
+        verify(general_run)
+
+    legacy = args("legacy_template_v1", "legacy")
+    assert run(legacy, request=stub_request) == 1
+    legacy_run = next(legacy.runs_dir.glob("run-*"))
+    assert not (legacy_run / "evaluation_request.json").exists()
+
+
+def test_generator_general_rejects_non_triton_pytorch_fallback(tmp_path):
+    from argparse import Namespace
+    from autokernel.__main__ import run
+    a = Namespace(
+        task="normalization_softmax_001",
+        model="stub", timeout=1.0, max_attempts=1,
+        seed=None, benchmark_trusted_fixture=False,
+        runs_dir=tmp_path / "fallback",
+        extract_single_code_block=False,
+        validation_profile=GENERAL_PROFILE,
+    )
+    def request(*_):
+        return "import torch\n\ndef candidate(x):\n    return torch.softmax(x, dim=-1)\n"
+    assert run(a, request=request) == 1
+    root = next(a.runs_dir.glob("run-*"))
+    assert not (root / "evaluation_request.json").exists()
