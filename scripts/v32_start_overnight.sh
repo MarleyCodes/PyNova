@@ -21,10 +21,6 @@ if [[ ! -d training/v31-baseline-seeds ]]; then
   exit 2
 fi
 
-echo "Preflight: running CPU-only test suite before overnight launch."
-.venv/bin/python -m pytest -q
-echo "Tests passed."
-
 # Reject a second GPU runner while v0.31 or v0.32 is active.
 mkdir -p training
 if ! command -v flock >/dev/null 2>&1; then
@@ -36,6 +32,11 @@ if ! flock -n 8; then
   echo "Another v0.31/v0.32 GPU runner is already active" >&2
   exit 3
 fi
+
+# Never run the CPU test suite against an active paired GPU benchmark.
+echo "Preflight: running CPU-only test suite before overnight launch."
+.venv/bin/python -m pytest -q
+echo "Tests passed."
 
 # Fail BEFORE detaching if local baseline history, source provenance,
 # preregistration, controls or pending GPU plan cannot be validated.
