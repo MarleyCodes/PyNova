@@ -82,16 +82,57 @@ def test_overnight_rejects_extra_studies(monkeypatch):
         guard.check_studies("seed", "studies")
 
 
-def test_overnight_rejects_untrusted_authorization_record(monkeypatch):
-    monkeypatch.setattr(guard, "verify", lambda run: {
-        "record_type": "candidate_review_approval",
-        "source_sha256": "a" * 64,
-        "human_source_reviewed": None,
-        "execution_authorized": False,
-        "training_eligible": False,
-    })
-    with pytest.raises(ValueError, match="canonical-template"):
-        guard._canonical("run", "a" * 64)
+def test_overnight_accepts_existing_manual_review_only_for_exact_fixed_template(
+        tmp_path, capsys):
+    from autokernel.approval import approve
+    from autokernel.batch_workflow import seed
+
+    manifest = seed(tmp_path / "seed", tmp_path / "runs",
+                    ["elementwise_square_016"])
+    capsys.readouterr()
+    item = manifest["baselines"][0]
+    manual = approve(item["run_dir"], expected_sha256=item["source_sha256"],
+                     reviewed=True)
+    assert manual["record_type"] == "candidate_review_approval"
+
+    authorized = guard._canonical(item["run_dir"], item["source_sha256"])
+    assert authorized["record_type"] == "candidate_review_approval"
+    assert not (Path(item["run_dir"]) / "trusted_template_verification.json").exists()
+
+
+def test_overnight_rejects_manually_approved_but_unallowlisted_origin(
+        tmp_path, capsys):
+    from autokernel.approval import approve
+    from autokernel.correctness_first import build_candidate
+
+    item = build_candidate(
+        task_id="elementwise_square_016",
+        proposal_text='{"block_size":256,"num_warps":4}',
+        runs_dir=tmp_path / "runs", origin="manual_parameters",
+    )
+    capsys.readouterr()
+    approve(item["run_dir"], expected_sha256=item["source_sha256"], reviewed=True)
+    with pytest.raises(ValueError, match="not allowlisted"):
+        guard._canonical(item["run_dir"], item["source_sha256"])
+
+
+def test_overnight_rejects_tampered_provenance_after_manual_review(
+        tmp_path, capsys):
+    from autokernel.approval import approve
+    from autokernel.batch_workflow import seed
+    import json
+
+    manifest = seed(tmp_path / "seed", tmp_path / "runs",
+                    ["elementwise_cube_017"])
+    capsys.readouterr()
+    item = manifest["baselines"][0]
+    approve(item["run_dir"], expected_sha256=item["source_sha256"], reviewed=True)
+    metadata_path = Path(item["run_dir"]) / "constrained_provenance.json"
+    metadata = json.loads(metadata_path.read_text())
+    metadata["renderer_sha256"] = "f" * 64
+    metadata_path.write_text(json.dumps(metadata))
+    with pytest.raises(ValueError, match="not allowlisted"):
+        guard._canonical(item["run_dir"], item["source_sha256"])
 
 
 @pytest.mark.parametrize("filename", (
