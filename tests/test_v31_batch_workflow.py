@@ -359,3 +359,151 @@ def test_review_requires_typed_full_sha_before_approval(tmp_path, capsys, monkey
     monkeypatch.setattr("builtins.input", lambda prompt: item["source_sha256"])
     assert batch.review_seeds(workspace, interactive=True) == 1
     assert (Path(item["run_dir"]) / "review_approval.json").exists()
+
+
+
+def _make_two_candidate_study(tmp_path, capsys):
+    workspace, _ = _evaluated_seed(tmp_path, capsys)
+    root = tmp_path / "studies"
+    batch.prepare_studies(workspace, root, tmp_path / "runs",
+                          ["512:4", "1024:4"])
+    _, manifest, baseline, candidates = batch._studies(root)[0]
+    for item, path in candidates:
+        approve(path, expected_sha256=item["source_sha256"], reviewed=True)
+    return root, manifest, baseline, candidates
+
+
+def _make_noisy(row):
+    """Force the pre-registered relative timing range to fail for one shape."""
+    row["benchmarks"][0]["paired_rounds"][4]["timings_us"][0] *= 3.0
+    return row
+
+
+def test_candidate_noise_excludes_only_affected_variant_then_continues(
+        tmp_path, capsys, monkeypatch):
+    root, manifest, base, candidates = _make_two_candidate_study(tmp_path, capsys)
+    bad = candidates[0][1]
+    good = candidates[1][1]
+    calls = []
+
+    def fake_pair(parent, child, *, parent_sha256, child_sha256,
+                  acknowledged, timeout, benchmark_profile):
+        assert acknowledged is True
+        assert benchmark_profile == "default"
+        index = len(calls)
+        calls.append(str(child))
+        parent_data, child_data = inspect(parent), inspect(child)
+        row = _paired_evidence(
+            manifest, parent_data, child_data,
+            (datetime.fromisoformat(manifest["created_at"])
+             + timedelta(seconds=100 + index)).isoformat(),
+            speedup=1.0 if str(parent) == str(child) else 1.08)
+        if str(child) == str(bad):
+            _make_noisy(row)
+        _append_record(child, row)
+        return row
+
+    monkeypatch.setattr(batch, "execute_pair", fake_pair)
+    initial = batch.study_plan(root)
+    assert initial["planned_gpu_runs"] == 8  # 2 controls + 3 per candidate
+    assert initial["blocked"] == []
+
+    outcome = batch.run_studies(
+        root, expected_hash=initial["plan_sha256"],
+        execute=True, ack=True, max_runs=8,
+    )
+    assert len(calls) == 6
+    assert calls.count(str(bad)) == 1  # no repeated noisy source
+    assert calls.count(str(good)) == 3
+    assert len(outcome["skipped_noisy_repetitions"]) == 2
+    assert outcome["excluded_noisy_run_ids"] == [bad.name]
+    assert outcome["training_eligible"] is False
+    assert outcome["optimization_verified"] is False
+
+    after = batch.study_plan(root)
+    assert after["planned_gpu_runs"] == 0
+    assert after["blocked"] == []
+    assert len(after["excluded_noisy_candidates"]) == 1
+    assert after["excluded_noisy_candidates"][0]["run_id"] == bad.name
+
+    report = batch.report_studies(root)["studies"][0]["result"]
+    outcomes = {
+        tuple(sorted(c["config"].items())): c
+        for c in report["candidates"]
+    }
+    assert outcomes[tuple(sorted({"block_size": 512, "num_warps": 4}.items()))]["status"] == "noisy_inconclusive"
+    assert outcomes[tuple(sorted({"block_size": 1024, "num_warps": 4}.items()))]["sessions"] == 3
+    assert report["training_eligible"] is False
+
+
+def test_previous_noisy_candidate_does_not_block_other_candidates_on_resume(
+        tmp_path, capsys):
+    root, manifest, base, candidates = _make_two_candidate_study(tmp_path, capsys)
+    base_data = inspect(base["run_dir"])
+    bad_item, bad_path = candidates[0]
+    bad_data = inspect(bad_path)
+    started = datetime.fromisoformat(manifest["created_at"])
+
+    for i in range(2):
+        control = _paired_evidence(
+            manifest, base_data, base_data,
+            (started + timedelta(seconds=100 + i)).isoformat(),
+            speedup=1.0)
+        _append_record(base["run_dir"], control)
+
+    noisy = _make_noisy(_paired_evidence(
+        manifest, base_data, bad_data,
+        (started + timedelta(seconds=200)).isoformat(),
+        speedup=1.08))
+    _append_record(bad_path, noisy)
+
+    resumed = batch.study_plan(root)
+    assert not resumed["blocked"]
+    assert len(resumed["excluded_noisy_candidates"]) == 1
+    assert resumed["planned_gpu_runs"] == 3
+    assert all(x["child_run"] == str(candidates[1][1].resolve())
+               for x in resumed["operations"])
+    assert bad_item["source_sha256"] == resumed["excluded_noisy_candidates"][0]["source_sha256"]
+
+
+def test_one_noisy_negative_control_blocks_future_overnight_runs(
+        tmp_path, capsys):
+    root, manifest, base, candidates = _make_two_candidate_study(tmp_path, capsys)
+    base_data = inspect(base["run_dir"])
+    started = datetime.fromisoformat(manifest["created_at"])
+    control = _make_noisy(_paired_evidence(
+        manifest, base_data, base_data,
+        (started + timedelta(seconds=100)).isoformat(),
+        speedup=1.0))
+    _append_record(base["run_dir"], control)
+    plan = batch.study_plan(root)
+    assert any("Noisy prior negative control" in reason
+               for reason in plan["blocked"])
+    with pytest.raises(ValueError, match="Batch blocked"):
+        batch.run_studies(root, expected_hash=plan["plan_sha256"],
+                          execute=True, ack=True)
+
+
+def test_a_completed_three_session_candidate_with_one_bad_session_is_excluded(
+        tmp_path, capsys):
+    root, manifest, base, candidates = _make_two_candidate_study(tmp_path, capsys)
+    base_data = inspect(base["run_dir"])
+    bad_item, bad_path = candidates[0]
+    bad_data = inspect(bad_path)
+    started = datetime.fromisoformat(manifest["created_at"])
+    for i in range(2):
+        _append_record(base["run_dir"], _paired_evidence(
+            manifest, base_data, base_data,
+            (started + timedelta(seconds=100 + i)).isoformat(), speedup=1))
+    for i in range(3):
+        row = _paired_evidence(
+            manifest, base_data, bad_data,
+            (started + timedelta(seconds=200 + i)).isoformat(), speedup=1.08)
+        if i == 2:
+            _make_noisy(row)
+        _append_record(bad_path, row)
+    plan = batch.study_plan(root)
+    assert not plan["blocked"]
+    assert len(plan["excluded_noisy_candidates"]) == 1
+    assert plan["excluded_noisy_candidates"][0]["recorded_sessions"] == 3
+    assert plan["planned_gpu_runs"] == 3
