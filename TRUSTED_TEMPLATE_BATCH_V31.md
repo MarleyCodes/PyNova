@@ -29,6 +29,12 @@ mode. The explicit acknowledgement flag grants up-front authorization
 only to this narrow, fixed list of trusted templates and GPU workloads,
 not arbitrary AI-generated Python.
 
+Existing v0.31 baseline snapshots may already carry a genuine manual
+source-review record. These are also accepted by overnight mode, but only
+after fresh independent verification that their exact source bytes still
+match the fixed trusted renderer, task, parameters and allowed provenance.
+The original record is kept; the program does not invent a new human review.
+
 A failed test, mismatched source/provenance, unexpected task roster,
 failed same-source control, noisy measurement or GPU error halts the
 batch. It never retries such failures automatically. Successfully
