@@ -77,6 +77,7 @@ def prepare(pilot_dir: Path, v35_experiment: Path):
             "source_sha256": row["sha256"],
             "review_dir": row["review_request"],
             "expected_status": None,
+            "expected_failure_stage": None,
             "reason_if_unreviewable": (
                 None if row["review_request"] is not None
                 else "syntax/signature/JIT/completion not reviewable"),
@@ -98,6 +99,7 @@ def prepare(pilot_dir: Path, v35_experiment: Path):
             "source_sha256": _sha(fixture.source.encode("utf8")),
             "review_dir": run_dir,
             "expected_status": fixture.expected,
+            "expected_failure_stage": fixture.expected_failure_stage,
             "reason_if_unreviewable": None,
         })
     # Calibrate trusted reference and failure detection BEFORE trying model code.
@@ -209,7 +211,10 @@ def summarize(pilot_dir: Path):
             "correctness": (receipt.get("correctness") if receipt else None),
             "preview": preview_reward(receipt),
             "calibration_match": (
-                bool(receipt and receipt["status"] == entry["expected_status"])
+                bool(receipt and receipt["status"] == entry["expected_status"]
+                     and (entry["expected_failure_stage"] is None or
+                          any(c.get("failure_stage") == entry["expected_failure_stage"]
+                              for c in receipt["cases"])))
                 if entry["kind"] == "fixture" else None),
         })
 
