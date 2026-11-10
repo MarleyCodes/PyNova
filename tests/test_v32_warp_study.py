@@ -168,3 +168,16 @@ def test_v32_unacknowledged_overnight_invocations_fail_closed(command):
                             text=True, timeout=10)
     assert result.returncode == 2
     assert "Usage" in result.stderr
+
+
+def test_v32_launcher_checks_lock_and_data_before_detached_gpu_launch():
+    """Avoid test-time contention and avoid sending operator away on bad data."""
+    root = Path(__file__).resolve().parents[1]
+    source = (root / "scripts/v32_start_overnight.sh").read_text()
+    lock = source.index("flock -n 8")
+    tests = source.index(".venv/bin/python -m pytest -q")
+    evidence = source.index(".venv/bin/python -m autokernel.v32_warp_study prepare")
+    detached = source.index("nohup bash scripts/v32_warp_overnight.sh")
+    assert lock < tests < evidence < detached
+    assert "if scope[\"blocked\"]:" in source
+    assert "max_paired_gpu_sessions" in source
