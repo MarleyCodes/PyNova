@@ -141,7 +141,8 @@ while :; do
 done
 
 echo
-echo "All paired sessions complete; reporting observational results."
+echo "All eligible paired sessions processed; noisy candidates were excluded, not retried."
+echo "Reporting observational results (incomplete/noisy variants remain explicitly marked)."
 "$PY" -m autokernel.batch_workflow report-studies \
   --study-root "$STUDIES" | tee "$STUDIES/report-v31.json"
 echo "Report written to $STUDIES/report-v31.json"
