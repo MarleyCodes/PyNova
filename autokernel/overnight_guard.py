@@ -8,23 +8,51 @@ import argparse
 import json
 from pathlib import Path
 
-from .approval import verify
+from .approval import inspect, verify, _canonical_template_proof
 from .batch_workflow import DEFAULT_TASKS, BASE_PARAMS, _read_seed, _studies
 
 EXPECTED_CONFIGS = {(128, 4), (512, 4), (1024, 4)}
 EXPECTED_PAIRED_SESSIONS = len(DEFAULT_TASKS) * (2 + 3 * len(EXPECTED_CONFIGS))
 EXPECTED_BASELINE_SESSIONS = len(DEFAULT_TASKS)
 CANONICAL_RECORD = "candidate_trusted_template_verification"
+MANUAL_RECORD = "candidate_review_approval"
 
 
 def _canonical(run_dir, expected_hash):
+    """Require canonical fixed-template source, regardless of existing review type.
+
+    Workspaces created before overnight mode may already contain a genuine
+    manual review approval instead of the newer canonical verification record.
+    Neither route alone is proof of source identity: independently re-render
+    the current trusted template and verify the exact snapshot and provenance.
+    This NEVER turns a manual record into a fictitious automatic attestation.
+    """
     attestation = verify(run_dir)
-    if (attestation.get("record_type") != CANONICAL_RECORD
-            or attestation.get("source_sha256") != expected_hash
-            or attestation.get("human_source_reviewed") is not False
+    details = inspect(run_dir)
+    if (attestation.get("source_sha256") != expected_hash
+            or details["sha256"] != expected_hash
             or attestation.get("execution_authorized") is not False
+            or attestation.get("candidate_executed") is not False
             or attestation.get("training_eligible") is not False):
-        raise ValueError("Overnight mode requires exact canonical-template verification")
+        raise ValueError("Overnight mode requires an unchanged, non-executed exact source authorization")
+
+    # This check is mandatory even when verify() accepted an existing
+    # human-reviewed snapshot. The overnight allowlist is stricter than
+    # a general manual approval.
+    _canonical_template_proof(details)
+
+    kind = attestation.get("record_type")
+    if kind == CANONICAL_RECORD:
+        if (attestation.get("human_source_reviewed") is not False
+                or attestation.get("operator_attestation") is not None):
+            raise ValueError("Overnight canonical verification must not claim human review")
+    elif kind == MANUAL_RECORD:
+        if (attestation.get("review_status") != "reviewed_exact_snapshot"
+                or attestation.get("operator_attestation")
+                != "I have personally reviewed the exact source snapshot"):
+            raise ValueError("Invalid existing manual source review")
+    else:
+        raise ValueError("Overnight requires a canonical verification or valid existing manual review")
     return attestation
 
 
