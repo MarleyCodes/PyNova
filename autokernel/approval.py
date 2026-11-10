@@ -16,6 +16,7 @@ import re
 
 from .records import append_jsonl, now_utc
 from .static import validate
+from .general_validation import GENERAL_PROFILE, validate_general
 
 MAX_SNAPSHOT_BYTES = 1_048_576
 MAX_MANIFEST_BYTES = 65_536
@@ -79,9 +80,22 @@ def inspect(run_directory: str | Path) -> dict:
         source = source_bytes.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise ApprovalError("Snapshot is not UTF-8") from exc
-    issues = validate(source)
-    if issues:
-        raise ApprovalError("Snapshot no longer passes structural checks")
+    profile = request.get("validation_profile", "legacy_template_v1")
+    if profile == "legacy_template_v1":
+        issues = validate(source)
+        if issues:
+            raise ApprovalError("Snapshot no longer passes legacy structural checks")
+    elif profile == GENERAL_PROFILE:
+        # Only this separately opted-in manual-review mode uses a general
+        # signature preflight; legacy template evidence remains unchanged.
+        try:
+            report = validate_general(source, request.get("task_id"))
+        except (ValueError, TypeError) as exc:
+            raise ApprovalError("Invalid general validator task") from exc
+        if not report["review_eligible"]:
+            raise ApprovalError("General structural gate rejected snapshot")
+    else:
+        raise ApprovalError("Unknown validation profile")
 
     candidates_path = run_dir / "candidates.jsonl"
     if candidates_path.is_symlink() or not candidates_path.is_file():
@@ -99,7 +113,15 @@ def inspect(run_directory: str | Path) -> dict:
                     and entry.get("attempt") == request.get("attempt")
                     and entry.get("task_id") == request.get("task_id")
                     and entry.get("run_id") == run_dir.name
-                    and entry.get("static_validation", {}).get("status") == "passed"):
+                    and entry.get("static_validation", {}).get("status") == "passed"
+                    and ((profile == "legacy_template_v1"
+                          and entry.get("validation_profile") in
+                          (None, "legacy_template_v1"))
+                         or (profile == GENERAL_PROFILE
+                             and entry.get("validation_profile") == GENERAL_PROFILE
+                             and entry.get("source_kind") == "model_generated"
+                             and entry.get("static_validation", {}).get("profile")
+                             == GENERAL_PROFILE))):
                 matching.append(entry)
     except (UnicodeError, json.JSONDecodeError, AttributeError, TypeError) as exc:
         raise ApprovalError("Malformed candidate registry") from exc
@@ -112,6 +134,7 @@ def inspect(run_directory: str | Path) -> dict:
         "sha256": actual,
         "source": source,
         "record": matching[0],
+        "validation_profile": profile,
     }
 
 
@@ -132,6 +155,8 @@ def _canonical_template_proof(details: dict) -> dict:
     """
     from .correctness_templates import VERSION, check_parameters, render
 
+    if details["validation_profile"] != "legacy_template_v1":
+        raise ApprovalError("General model-authored code never qualifies as trusted template")
     if details["record"].get("source_kind") != "trusted_template_parameter_proposal":
         raise ApprovalError("Only fixed-template parameter candidates qualify")
     source_path = Path(__file__).with_name("correctness_templates.py")
@@ -234,6 +259,7 @@ def approve(run_directory: str | Path, *, expected_sha256: str, reviewed: bool) 
         "attempt": details["request"]["attempt"],
         "snapshot": details["snapshot"],
         "source_sha256": details["sha256"],
+        "validation_profile": details["validation_profile"],
         "operator_attestation": "I have personally reviewed the exact source snapshot",
         "review_status": "reviewed_exact_snapshot",
         "execution_status": "blocked_no_isolated_runner",
@@ -279,6 +305,12 @@ def verify(run_directory: str | Path) -> dict:
         ("candidate_executed", False),
     ]
     if manual_exists:
+        # Old review records predate the explicit profile field. Require its
+        # immutable binding for any new generalized-model execution.
+        if details["validation_profile"] == GENERAL_PROFILE:
+            checks.append(("validation_profile", GENERAL_PROFILE))
+        elif approval.get("validation_profile") not in (None, "legacy_template_v1"):
+            raise ApprovalError("Legacy manual review has mismatched validation profile")
         checks.extend([
             ("record_type", "candidate_review_approval"),
             ("review_status", "reviewed_exact_snapshot"),
