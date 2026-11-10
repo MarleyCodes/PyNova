@@ -379,6 +379,16 @@ def study_plan(root):
             "control_sessions": len(controls),
             "candidate_session_counts": {}, "excluded_noisy_candidates": [],
         })
+        # A single noisy/failed control must stop an unattended campaign
+        # immediately. _evaluate_control checks the final noise status only
+        # after MIN_CONTROL_SESSIONS, so check partial history explicitly.
+        if controls:
+            observed = [tuning._summarize_record(r, manifest) for r in controls]
+            if any(x["status"] != "evaluated" for x in observed):
+                blocked.append(f"Failed prior negative control for {manifest['task_id']}")
+            elif any(not all(z["noise_gate"] for z in x["shapes"])
+                     for x in observed):
+                blocked.append(f"Noisy prior negative control for {manifest['task_id']}")
         if control_status["status"] not in ("control_passed", "awaiting_control_sessions"):
             blocked.append(f"Invalid control for {manifest['task_id']}: {control_status['status']}")
         for i in range(max(0, tuning.MIN_CONTROL_SESSIONS - len(controls))):
