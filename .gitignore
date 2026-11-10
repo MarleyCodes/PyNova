@@ -34,6 +34,7 @@ training/comparison-*/
 training/extraction-replay-*/
 training/qlora-smoke-*/
 training/*.log
+training/datasets/
 training/validation_worker_smoke.json
 
 # Local multi-candidate search manifests and unapproved proposals
