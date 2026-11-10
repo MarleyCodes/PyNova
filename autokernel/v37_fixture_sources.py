@@ -14,6 +14,7 @@ class Fixture:
     task_id: str
     source: str
     expected: str  # expected observed status, checked by manual GPU calibration
+    expected_failure_stage: str | None = None
 
 
 _MATMUL_KERNEL = '''import torch
@@ -171,11 +172,11 @@ FIXTURES = (
     Fixture("good_softmax", "normalization_softmax_001", _SOFTMAX,
             "correctness_passed"),
     Fixture("bad_wrong_output", "matmul_basic_001", _BAD_WRONG_OUTPUT,
-            "correctness_failed"),
+            "correctness_failed", "output_validation"),
     Fixture("bad_invalid_triton_api", "matmul_basic_001", _BAD_INVALID_API,
-            "correctness_failed"),
+            "correctness_failed", "candidate_execution"),
     Fixture("bad_mutates_input", "matmul_basic_001", _BAD_INPUT_MUTATION,
-            "correctness_failed"),
+            "correctness_failed", "output_validation"),
 )
 
 
