@@ -82,6 +82,20 @@ def test_overnight_rejects_extra_studies(monkeypatch):
         guard.check_studies("seed", "studies")
 
 
+def test_overnight_accepts_canonical_template_verification(
+        tmp_path, capsys):
+    from autokernel.batch_workflow import seed, authorize_seeds
+
+    manifest = seed(tmp_path / "seed", tmp_path / "runs",
+                    ["elementwise_relu_006"])
+    capsys.readouterr()
+    item = manifest["baselines"][0]
+    authorize_seeds(tmp_path / "seed")
+    authorized = guard._canonical(item["run_dir"], item["source_sha256"])
+    assert authorized["record_type"] == "candidate_trusted_template_verification"
+    assert authorized["human_source_reviewed"] is False
+
+
 def test_overnight_accepts_existing_manual_review_only_for_exact_fixed_template(
         tmp_path, capsys):
     from autokernel.approval import approve
