@@ -29,7 +29,7 @@ git fetch origin
 git worktree add ../autokernel-v35 origin/feat/v35-base-vs-adapter-generation
 cd ../autokernel-v35
 
-~/projects/autokernel/.venv/bin/python -m pytest -q tests/test_v35_compare.py
+~/projects/autokernel/.venv/bin/python -m pytest -q tests/test_v35_compare.py tests/test_v35_score.py
 bash scripts/v35_run_comparison.sh --audit
 bash scripts/v35_run_comparison.sh --pilot
 ~~~
@@ -109,7 +109,35 @@ adversarial-code sandboxes. Code generation does **not** grant GPU
 execution authority.
 
 The existing trusted runner supports the four validation tasks and
-can be used after those exact-source approvals. It does **not**
+can be used after those exact-source approvals. Example for ONE
+candidate whose source you personally reviewed:
+
+~~~bash
+# RUN_DIR comes from one output result.json -> reviewable_run
+python -m autokernel.approval inspect RUN_DIR
+# If, and only if, you have PERSONALLY read the entire exact source:
+python -m autokernel.approval approve RUN_DIR --sha256 EXACT_64_HEX_HASH --reviewed-source
+# Separate bounded Docker GPU correctness evaluation requiring explicit authorization:
+python -m autokernel.container_runner RUN_DIR --sha256 EXACT_64_HEX_HASH --acknowledge-gpu-container-risk
+~~~
+
+Inspect and approve the model's exact generated source before any
+execution; do NOT paste the placeholder commands literally. The
+approval/runner will reject an invalid SHA or unsatisfied security
+gate.
+
+After completing any reviewed GPU evaluations, summarize all matched
+first-attempt correctness receipts with:
+
+~~~bash
+bash scripts/v35_run_comparison.sh --score
+~~~
+
+The scorer verifies original source hashes, selects the **first**
+recorded Docker evaluation (never cherry-picking favorable retries),
+counts correct solutions for each model and lists exploratory relative
+speeds only where both passed. A failed/missing execution is not a
+successful kernel. Output is stored in experiment/gpu_score.json. It does **not**
 currently support the four matmul test tasks. If too few candidates
 pass the structural gate, report that limitation honestly before
 claiming functional success. This workflow deliberately does not
