@@ -9,8 +9,9 @@ import math
 from pathlib import Path
 from tempfile import mkdtemp
 
-from .ollama import extract_source, generate, task_prompt
-from .static import feedback, validate
+from .ollama import extract_source, generate, task_prompt, general_task_prompt
+from .static import Issue, feedback, validate
+from .general_validation import GENERAL_PROFILE, validate_general
 from .records import TASK_ID, candidate_record, register_candidate, register_evaluation_request
 from .task_catalog import EVALUATIONS
 
@@ -21,6 +22,9 @@ def run(args, request=generate, *, initial_prompt: str | None = None,
         duplicate_retry_focus: tuple[str, ...] = (),
         on_run_created=None) -> int:
     task_id = getattr(args, "task", TASK_ID)
+    validation_profile = getattr(args, "validation_profile", "legacy_template_v1")
+    if validation_profile not in ("legacy_template_v1", GENERAL_PROFILE):
+        raise ValueError("Unknown validation profile")
     if task_id not in EVALUATIONS:
         raise ValueError(f"Unsupported GPU evaluation task: {task_id}")
     if getattr(args, "benchmark_trusted_fixture", False) and task_id != TASK_ID:
@@ -49,7 +53,10 @@ def run(args, request=generate, *, initial_prompt: str | None = None,
             )
             record("lineage_recorded", parent_run_id=lineage["parent_run_id"],
                    parent_sha256=lineage["parent_sha256"])
-        base_prompt = task_prompt(task_id) if initial_prompt is None else initial_prompt
+        base_prompt = (
+            (general_task_prompt(task_id) if validation_profile == GENERAL_PROFILE
+             else task_prompt(task_id))
+            if initial_prompt is None else initial_prompt)
         prompt = base_prompt
         try:
             for attempt in range(1, args.max_attempts + 1):
@@ -68,9 +75,23 @@ def run(args, request=generate, *, initial_prompt: str | None = None,
                     source = extract_source(raw, allow_surrounding_prose=getattr(args, "extract_single_code_block", False))
                 snapshot = f"{stem}.py"
                 (run_dir / snapshot).write_text(source, encoding="utf-8")
-                issues = validate(source)
+                if validation_profile == GENERAL_PROFILE:
+                    preflight = validate_general(source, task_id)
+                    issues = [Issue(**x) for x in preflight["blocking_issues"]]
+                    # Reviewable general modules must visibly contain a Triton
+                    # JIT kernel. A pure-torch fallback would game RL rewards.
+                    if preflight["review_eligible"] and not preflight["triton_evidence"]:
+                        issues.append(Issue(
+                            "no_triton_jit",
+                            "Generate an identifiable Triton JIT kernel, "
+                            "not a PyTorch-only implementation."))
+                else:
+                    preflight = None
+                    issues = validate(source)
                 record("validation", attempt=attempt, snapshot=snapshot,
-                       passed=not issues, issues=[asdict(issue) for issue in issues])
+                       profile=validation_profile,
+                       passed=not issues, issues=[asdict(issue) for issue in issues],
+                       advisories=(preflight["advisories"] if preflight else []))
                 # Structural validity and novelty are separate checks.
                 # The parent has already passed static checks and GPU review:
                 # returning the identical bytes is not an optimization.
@@ -91,6 +112,10 @@ def run(args, request=generate, *, initial_prompt: str | None = None,
                     prompt_file=None if attempt == 1 and args.seed else f"{stem}.prompt.txt",
                     response_file=None if attempt == 1 and args.seed else f"{stem}.response.txt",
                 )
+                if validation_profile == GENERAL_PROFILE:
+                    entry["validation_profile"] = GENERAL_PROFILE
+                    entry["static_validation"]["profile"] = GENERAL_PROFILE
+                    entry["general_preflight"] = preflight
                 if lineage is not None:
                     entry["parent_run_id"] = lineage["parent_run_id"]
                     entry["parent_sha256"] = lineage["parent_sha256"]
@@ -170,6 +195,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", choices=EVALUATIONS, default=TASK_ID,
                         help="trusted task specification for the candidate")
+    parser.add_argument(
+        "--validation-profile",
+        choices=("legacy_template_v1", GENERAL_PROFILE),
+        default="legacy_template_v1",
+        help="opt in to general code review; legacy structural gate remains default")
     parser.add_argument("--extract-single-code-block", action="store_true",
                         help="accept one complete Python code block surrounded by prose")
     parser.add_argument("--model", default="qwen2.5-coder:7b-instruct")

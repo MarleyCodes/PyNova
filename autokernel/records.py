@@ -69,6 +69,8 @@ def register_evaluation_request(run_dir: Path, entry: dict) -> dict:
         "snapshot": entry["snapshot"],
         "source_sha256": entry["source_sha256"],
         "status": "blocked_no_isolated_runner",
+        **({"validation_profile": entry["validation_profile"]}
+           if "validation_profile" in entry else {}),
         "approval": "not_granted",
         "candidate_executed": False,
         "note": "Not an executable queue. A future isolated runner and explicit approval of this exact hash are required.",
