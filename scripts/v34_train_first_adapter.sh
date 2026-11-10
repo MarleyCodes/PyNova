@@ -19,12 +19,31 @@ from pathlib import Path
 runs = sorted(Path("training/sft-runs").glob("v34-*/report.json"),
               key=lambda p: p.stat().st_mtime, reverse=True)
 if not runs:
-    print("No v0.34 training runs yet.")
+    print("No v0.34 report yet.")
 else:
     p = runs[0]
     r = json.loads(p.read_text())
     print("Run:", p.parent)
-    print("Status:", r.get("status"))
+    import os
+    status = r.get("status")
+    pid_file = Path("training/sft-runs/latest.pid")
+    active = False
+    if pid_file.exists():
+        try:
+            os.kill(int(pid_file.read_text()), 0)
+            active = True
+        except (ProcessLookupError, ValueError, PermissionError):
+            pass
+    if status == "running" and not active:
+        status = "STOPPED before completion; inspect last log"
+    print("Status:", status)
+    if status == "STOPPED before completion; inspect last log":
+        logs = sorted(Path("training/sft-logs").glob("v34-*.log"),
+                      key=lambda x: x.stat().st_mtime, reverse=True)
+        if logs:
+            lines = logs[0].read_text(errors="replace").splitlines()
+            print("Last error:", " | ".join(lines[-2:])[-320:])
+            print("Log:", logs[0])
     print("Examples:", r.get("train_samples"), "train /",
           r.get("validation_samples"), "validation")
     if "base_val_nll" in r:
@@ -59,6 +78,10 @@ if [[ "$MODE" == "--audit" ]]; then
 fi
 
 if [[ "$MODE" == "--start" ]]; then
+  if [[ -f training/sft-runs/latest.pid ]] && kill -0 "$(cat training/sft-runs/latest.pid)" 2>/dev/null; then
+    echo "An earlier QLoRA run is still active; refusing to start another." >&2
+    exit 3
+  fi
   echo "Checking downloaded dataset hashes and eligible Triton examples."
   "$PY" -m training.v34_sft_train --dataset "$DATASET" --audit-only
   "$PY" -c 'import torch, transformers, peft, bitsandbytes; assert torch.cuda.is_available(), "CUDA unavailable"'
@@ -71,6 +94,7 @@ if [[ "$MODE" == "--start" ]]; then
   fi
   nohup bash scripts/v34_train_first_adapter.sh --worker "$DATASET" "$OUT" \
     >"$LOG" 2>&1 </dev/null &
+  printf '%s\n' "$!" > training/sft-runs/latest.pid
   echo "QLoRA started. PID: $!"
   echo "Full log: $LOG"
   echo "Results: $OUT/report.json"
