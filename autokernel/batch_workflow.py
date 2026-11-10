@@ -20,7 +20,10 @@ from pathlib import Path
 import shlex
 import sys
 
-from .approval import ApprovalError, approve, inspect, verify
+from .approval import (
+    ApprovalError, approve, inspect, verify, verify_trusted_template,
+    _canonical_template_proof,
+)
 from .container_runner import execute_reviewed
 from .correctness_first import build_candidate
 from .correctness_templates import SUPPORTED, check_parameters, render, VERSION as TEMPLATE_VERSION
@@ -188,6 +191,45 @@ def _review_item(path, sha, *, interactive=False):
             print(f"Reviewed exact snapshot recorded: {sha}")
 
 
+def _canonical_verify_queue(items):
+    """Preflight EVERY candidate before creating ANY trusted verification records.
+
+    No human code-review attestation is written. Only the canonical fixed
+    renderer and restricted v29/v31 origins are permitted.
+    """
+    pending = []
+    for path, digest in items:
+        details = inspect(path)
+        if details["sha256"] != digest:
+            raise ValueError("Pinned candidate digest differs")
+        if _approve_status(path, digest):
+            continue
+        if (details["run_dir"] / "review_approval.json").exists() or (
+                details["run_dir"] / "trusted_template_verification.json").exists() or (
+                details["run_dir"] / "review_revoked.json").exists():
+            raise ValueError("Existing bad/revoked authorization requires operator attention")
+        _canonical_template_proof(details)
+        pending.append((path, digest))
+    for path, digest in pending:
+        verify_trusted_template(path, expected_sha256=digest)
+    return len(pending)
+
+
+def authorize_seeds(workspace):
+    """User-delegated deterministic template verification; never GPU."""
+    manifest = _read_seed(workspace)
+    count = _canonical_verify_queue([
+        (item["run_dir"], item["source_sha256"])
+        for item in manifest["baselines"]
+    ])
+    return {
+        "canonical_templates_verified": count,
+        "human_source_review_claimed": False,
+        "gpu_executed": False,
+        "training_eligible": False,
+    }
+
+
 def review_seeds(workspace, *, interactive=False):
     manifest = _read_seed(workspace)
     count = 0
@@ -239,6 +281,22 @@ def prepare_studies(workspace, output_root, runs_dir, configs=()):
     return studies
 
 
+def authorize_studies(root):
+    """Verify all study snapshots against the exact canonical renderer."""
+    queue = [
+        (path, candidate["source_sha256"])
+        for _, _, _, candidates in _studies(root)
+        for candidate, path in candidates
+    ]
+    count = _canonical_verify_queue(queue)
+    return {
+        "canonical_templates_verified": count,
+        "human_source_review_claimed": False,
+        "gpu_executed": False,
+        "training_eligible": False,
+    }
+
+
 def review_studies(root, *, interactive=False):
     count = 0
     for _, manifest, _, candidates in _studies(root):
@@ -274,6 +332,16 @@ def _manifest_digest(path):
     return hashlib.sha256((Path(path) / "manifest.json").read_bytes()).hexdigest()
 
 
+def bootstrap(output, runs_dir, tasks=()):
+    """One CPU-only command: generate and verify fixed trusted baselines."""
+    generated = seed(output, runs_dir, tasks)
+    status = authorize_seeds(output)
+    return {
+        "created_baselines": len(generated["baselines"]),
+        **status, "baseline_plan": baseline_plan(output),
+    }
+
+
 def baseline_plan(workspace):
     manifest = _read_seed(workspace)
     ops, blocked, completed = [], [], []
@@ -298,7 +366,7 @@ def baseline_plan(workspace):
 
 def study_plan(root):
     studies = _studies(root)
-    operations, blocked, overviews = [], [], []
+    operations, blocked, overviews, excluded = [], [], [], []
     for path, manifest, baseline, candidates in studies:
         base = baseline["run_dir"]
         ph = baseline["sha256"]
@@ -309,8 +377,18 @@ def study_plan(root):
         overviews.append({
             "task_id": manifest["task_id"], "control": control_status["status"],
             "control_sessions": len(controls),
-            "candidate_session_counts": {},
+            "candidate_session_counts": {}, "excluded_noisy_candidates": [],
         })
+        # A single noisy/failed control must stop an unattended campaign
+        # immediately. _evaluate_control checks the final noise status only
+        # after MIN_CONTROL_SESSIONS, so check partial history explicitly.
+        if controls:
+            observed = [tuning._summarize_record(r, manifest) for r in controls]
+            if any(x["status"] != "evaluated" for x in observed):
+                blocked.append(f"Failed prior negative control for {manifest['task_id']}")
+            elif any(not all(z["noise_gate"] for z in x["shapes"])
+                     for x in observed):
+                blocked.append(f"Noisy prior negative control for {manifest['task_id']}")
         if control_status["status"] not in ("control_passed", "awaiting_control_sessions"):
             blocked.append(f"Invalid control for {manifest['task_id']}: {control_status['status']}")
         for i in range(max(0, tuning.MIN_CONTROL_SESSIONS - len(controls))):
@@ -320,15 +398,29 @@ def study_plan(root):
                 candidate, manifest=manifest, parent_hash=ph,
                 child_hash=item["source_sha256"], child_run_id=candidate.name)
             overviews[-1]["candidate_session_counts"][candidate.name] = len(rows)
+            if rows:
+                # Inspect the full history even after three sessions: a
+                # correctness/runner failure must NEVER be masked by a
+                # completed candidate, and any noisy shape excludes this
+                # candidate from future unattended measurements.
+                assessed = [tuning._summarize_record(r, manifest) for r in rows]
+                if any(s["status"] != "evaluated" for s in assessed):
+                    blocked.append(f"Failed prior candidate session: {candidate.name}")
+                    continue
+                if any(not all(x["noise_gate"] for x in s["shapes"])
+                       for s in assessed):
+                    entry = {
+                        "task_id": manifest["task_id"],
+                        "run_id": candidate.name,
+                        "source_sha256": item["source_sha256"],
+                        "recorded_sessions": len(rows),
+                        "reason": "noise_gate_failed_no_automatic_retry",
+                    }
+                    excluded.append(entry)
+                    overviews[-1]["excluded_noisy_candidates"].append(entry)
+                    continue
             if len(rows) >= tuning.MIN_CANDIDATE_SESSIONS:
                 continue
-            if rows:
-                assessed = [tuning._summarize_record(r, manifest) for r in rows]
-                if any(s["status"] != "evaluated"
-                       or not all(x["noise_gate"] for x in s["shapes"])
-                       for s in assessed):
-                    blocked.append(f"Failed/noisy prior candidate session: {candidate.name}")
-                    continue
             if not _approve_status(candidate, item["source_sha256"]):
                 blocked.append(f"Unapproved candidate: {candidate.name}")
             for _ in range(tuning.MIN_CANDIDATE_SESSIONS - len(rows)):
@@ -341,8 +433,20 @@ def study_plan(root):
         "version": VERSION, "mode": "paired", "operations": ops,
         "plan_sha256": _plan_hash(ops, manifests=[
             _manifest_digest(path) for path, _, _, _ in studies
-        ]), "blocked": blocked, "studies": overviews, "planned_gpu_runs": len(ops),
+        ]), "blocked": blocked, "studies": overviews,
+        "excluded_noisy_candidates": excluded, "planned_gpu_runs": len(ops),
+        "noise_exclusions_are_not_completed_valid_measurements": True,
         "gpu_executed_by_plan": False, "training_eligible": False,
+    }
+
+
+def expand(workspace, output_root, runs_dir, configs=()):
+    """One CPU-only command: preregister and verify canonical variants."""
+    studies = prepare_studies(workspace, output_root, runs_dir, configs)
+    status = authorize_studies(output_root)
+    return {
+        "prepared_studies": studies, **status,
+        "study_plan": study_plan(output_root),
     }
 
 
@@ -382,8 +486,19 @@ def run_studies(root, *, expected_hash, execute=False, ack=False, max_runs=12):
     plan = study_plan(root)
     _ensure_authorization(plan, expected_hash=expected_hash, execute=execute, ack=ack,
                           max_runs=max_runs)
-    results = []
+    results, skipped_noisy, excluded_in_batch = [], [], set()
     for op in plan["operations"][:max_runs]:
+        # Operations were preregistered at batch start. If a candidate
+        # fails the noise gate mid-batch, skip its remaining scheduled
+        # repetitions while allowing unrelated candidates to continue.
+        if (op["kind"] == "candidate"
+                and op["child_run"] in excluded_in_batch):
+            skipped_noisy.append({
+                "task_id": op["task_id"],
+                "child_run_id": Path(op["child_run"]).name,
+                "reason": "same_candidate_failed_noise_gate_in_this_batch",
+            })
+            continue
         study = Path(op["study"])
         manifest, baseline, candidates = tuning._checked_manifest(study)
         controls = tuning._sessions(
@@ -406,22 +521,76 @@ def run_studies(root, *, expected_hash, execute=False, ack=False, max_runs=12):
             op["parent_run"], op["child_run"],
             parent_sha256=op["parent_sha256"], child_sha256=op["child_sha256"],
             acknowledged=True, timeout=600, benchmark_profile="default")
-        results.append({
+        result = {
             "task_id": op["task_id"], "kind": op["kind"],
             "child_run_id": Path(op["child_run"]).name, "status": row["status"],
-        })
+        }
+        results.append(result)
         if row["status"] != "evaluated":
             raise RuntimeError("Stopping batch after non-evaluated paired run: "
-                               + json.dumps(results[-1]))
+                               + json.dumps(result))
         summary = tuning._summarize_record(row, manifest)
         if not all(s["noise_gate"] for s in summary["shapes"]):
-            raise RuntimeError("Stopping batch after noisy paired session. "
-                               "Retain evidence; do not silently retry.")
+            result["noise_gate_passed"] = False
+            if op["kind"] == "control":
+                raise RuntimeError("Stopping campaign after a noisy SAME-SOURCE "
+                                   "negative control. GPU timing reliability is not established.")
+            # Candidate-only timing noise is not a correctness failure.
+            # Keep its measured record, exclude it from scoring/training
+            # and ALL subsequent unattended repetitions. Never retry.
+            excluded_in_batch.add(op["child_run"])
+            print(f"NOISE EXCLUSION: {op['task_id']} / "
+                  f"{Path(op['child_run']).name}; keeping recorded evidence "
+                  "but skipping this candidate's remaining sessions.", flush=True)
+        else:
+            result["noise_gate_passed"] = True
     return {
-        "executed": results,
-        "remaining_at_plan_time": max(0, len(plan["operations"]) - len(results)),
+        "executed": results, "skipped_noisy_repetitions": skipped_noisy,
+        "excluded_noisy_run_ids": sorted(Path(p).name for p in excluded_in_batch),
+        "remaining_at_plan_time": max(
+            0, len(plan["operations"]) - len(results) - len(skipped_noisy)),
         "training_eligible": False, "optimization_verified": False,
     }
+
+
+def _interactive_batch_confirmation(plan, max_runs):
+    """One explicit bounded user acknowledgement, with no copied SHA needed."""
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise ValueError("GPU batch confirmation requires an interactive terminal")
+    if plan["blocked"]:
+        raise ValueError("Batch blocked: " + "; ".join(plan["blocked"]))
+    planned = min(max_runs, plan["planned_gpu_runs"])
+    print(json.dumps({
+        "mode": plan["mode"],
+        "plan_sha256": plan["plan_sha256"],
+        "planned_gpu_runs_in_this_batch": planned,
+        "remaining": plan["planned_gpu_runs"],
+        "operations": plan["operations"][:planned],
+        "warning": "Reviewed canonical fixed templates execute in restricted GPU Docker, "
+                   "which is NOT a security VM. No result is a verified optimization.",
+    }, indent=2), flush=True)
+    if planned == 0:
+        return False
+    typed = input(f"To authorize these {planned} GPU runs, type RUN {planned}: ").strip()
+    if typed != f"RUN {planned}":
+        raise ValueError("GPU batch acknowledgement not supplied; no execution")
+    return True
+
+
+def guided_baselines(workspace, *, max_runs=6):
+    plan = baseline_plan(workspace)
+    if not _interactive_batch_confirmation(plan, max_runs):
+        return {"executed": [], "message": "No pending baseline GPU runs"}
+    return run_baselines(workspace, expected_hash=plan["plan_sha256"],
+                         execute=True, ack=True, max_runs=max_runs)
+
+
+def guided_studies(root, *, max_runs=12):
+    plan = study_plan(root)
+    if not _interactive_batch_confirmation(plan, max_runs):
+        return {"executed": [], "message": "No pending paired GPU runs"}
+    return run_studies(root, expected_hash=plan["plan_sha256"],
+                       execute=True, ack=True, max_runs=max_runs)
 
 
 def report_studies(root):
@@ -439,49 +608,68 @@ def report_studies(root):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    seed_parser = sub.add_parser("seed", help="Create inert 256/4 baseline snapshots")
-    seed_parser.add_argument("--output", required=True, type=Path)
-    seed_parser.add_argument("--runs-dir", default=Path("autokernel_runs"), type=Path)
-    seed_parser.add_argument("--task", action="append", choices=sorted(SUPPORTED))
-    for action in ("review-seeds", "baseline-plan", "run-baselines", "prepare-studies"):
+    for mode in ("seed", "bootstrap"):
+        seed_parser = sub.add_parser(
+            mode, help="Generate inert baselines" + (
+                " and verify exact trusted templates" if mode == "bootstrap" else ""))
+        seed_parser.add_argument("--output", required=True, type=Path)
+        seed_parser.add_argument("--runs-dir", default=Path("autokernel_runs"), type=Path)
+        seed_parser.add_argument("--task", action="append", choices=sorted(SUPPORTED))
+    for action in ("review-seeds", "authorize-seeds", "baseline-plan", "run-baselines", "run-baselines-guided", "prepare-studies", "expand"):
         p = sub.add_parser(action)
         p.add_argument("--workspace", required=True, type=Path)
         if action == "review-seeds":
             p.add_argument("--interactive", action="store_true")
-        if action == "prepare-studies":
+        if action in ("prepare-studies", "expand"):
             p.add_argument("--output-root", required=True, type=Path)
             p.add_argument("--runs-dir", default=Path("autokernel_runs"), type=Path)
             p.add_argument("--config", action="append", default=[])
         if action == "run-baselines":
             _add_execute_args(p, default_runs=6)
-    for action in ("review-studies", "study-plan", "run-studies", "report-studies"):
+        if action == "run-baselines-guided":
+            p.add_argument("--max-runs", type=int, default=6)
+    for action in ("review-studies", "authorize-studies", "study-plan", "run-studies", "run-studies-guided", "report-studies"):
         p = sub.add_parser(action)
         p.add_argument("--study-root", required=True, type=Path)
         if action == "review-studies":
             p.add_argument("--interactive", action="store_true")
         if action == "run-studies":
             _add_execute_args(p, default_runs=12)
+        if action == "run-studies-guided":
+            p.add_argument("--max-runs", type=int, default=12)
     a = parser.parse_args(argv)
     if a.command == "seed":
         out = seed(a.output, a.runs_dir, a.task)
+    elif a.command == "bootstrap":
+        out = bootstrap(a.output, a.runs_dir, a.task)
     elif a.command == "review-seeds":
         out = {"unreviewed": review_seeds(a.workspace, interactive=a.interactive)}
+    elif a.command == "authorize-seeds":
+        out = authorize_seeds(a.workspace)
     elif a.command == "baseline-plan":
         out = baseline_plan(a.workspace)
     elif a.command == "run-baselines":
         out = run_baselines(a.workspace, expected_hash=a.plan_sha256,
                             execute=a.execute_reviewed_batch, ack=a.acknowledge_gpu_container_risk,
                             max_runs=a.max_runs)
+    elif a.command == "run-baselines-guided":
+        out = guided_baselines(a.workspace, max_runs=a.max_runs)
     elif a.command == "prepare-studies":
         out = prepare_studies(a.workspace, a.output_root, a.runs_dir, a.config)
+    elif a.command == "expand":
+        out = expand(a.workspace, a.output_root, a.runs_dir, a.config)
     elif a.command == "review-studies":
         out = {"unreviewed": review_studies(a.study_root, interactive=a.interactive)}
+    elif a.command == "authorize-studies":
+        out = authorize_studies(a.study_root)
     elif a.command == "study-plan":
         out = study_plan(a.study_root)
     elif a.command == "run-studies":
         out = run_studies(a.study_root, expected_hash=a.plan_sha256,
                           execute=a.execute_reviewed_batch, ack=a.acknowledge_gpu_container_risk,
                           max_runs=a.max_runs)
+    elif a.command == "run-studies-guided":
+        out = guided_studies(a.study_root, max_runs=a.max_runs)
     else:
         out = report_studies(a.study_root)
     print(json.dumps(out, indent=2, allow_nan=False))

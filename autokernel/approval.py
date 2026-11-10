@@ -1,7 +1,11 @@
-"""Candidate-specific source review and tamper checks. NEVER executes candidate code.
+"""Exact-hash source checks and two distinct authorization provenance modes.
 
-An approval is an operator's attestation to manual code review, not sandbox
-isolation, and never authorizes running generated code on the host.
+Manual review means an operator personally inspected the complete source.
+Trusted-template verification instead proves exact equality to a narrow,
+versioned, fully deterministic allowlisted renderer; it NEVER claims a human
+review. Both modes still require separate explicit bounded GPU authorization.
+
+Neither mode imports or executes a candidate, and GPU Docker is NOT a VM.
 """
 
 import argparse
@@ -115,6 +119,100 @@ def _approval_path(run_dir: Path) -> Path:
     return run_dir / "review_approval.json"
 
 
+def _trusted_approval_path(run_dir: Path) -> Path:
+    return run_dir / "trusted_template_verification.json"
+
+
+def _canonical_template_proof(details: dict) -> dict:
+    """Prove exact source derives solely from a pinned trusted training template.
+
+    This path intentionally excludes arbitrary model-authored Python, holdout
+    tasks, non-v31/v29 origins, free-form proposals, and changes in the
+    canonical renderer since source creation.
+    """
+    from .correctness_templates import VERSION, check_parameters, render
+
+    if details["record"].get("source_kind") != "trusted_template_parameter_proposal":
+        raise ApprovalError("Only fixed-template parameter candidates qualify")
+    source_path = Path(__file__).with_name("correctness_templates.py")
+    if source_path.is_symlink() or not source_path.is_file():
+        raise ApprovalError("Trusted renderer missing or symlinked")
+    renderer_digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
+    meta = _load_json_file(details["run_dir"] / "constrained_provenance.json")
+    if (meta.get("version") != "correctness_first_generation_v1"
+            or meta.get("template_version") != VERSION
+            or meta.get("renderer_sha256") != renderer_digest
+            or meta.get("source_origin") != "trusted_constant_template_not_model_python"
+            or meta.get("source_sha256") != details["sha256"]
+            or meta.get("task_id") != details["request"]["task_id"]
+            or meta.get("origin") not in (
+                "v31_batch_baseline_seed", "v29_preregistered_parameter_grid")):
+        raise ApprovalError("Template provenance/origin/renderer hash is not allowlisted")
+    params = meta.get("proposal")
+    if not isinstance(params, dict) or set(params) != {"block_size", "num_warps"}:
+        raise ApprovalError("Invalid trusted parameter proposal")
+    try:
+        checked = check_parameters(details["request"]["task_id"],
+                                   params["block_size"], params["num_warps"])
+        expected = render(details["request"]["task_id"], **checked)
+    except (ValueError, TypeError) as exc:
+        raise ApprovalError("Cannot re-render the pinned trusted source") from exc
+    if details["source"].encode("utf-8") != expected.encode("utf-8"):
+        raise ApprovalError("Snapshot differs from canonical trusted template bytes")
+    return {
+        "template_version": VERSION, "renderer_sha256": renderer_digest,
+        "template_parameters": checked, "trusted_origin": meta["origin"],
+    }
+
+
+def verify_trusted_template(run_directory: str | Path, *,
+                            expected_sha256: str) -> dict:
+    """Create a canonical-template verification record, NOT a human review.
+
+    The caller must choose this operation explicitly and the snapshot must
+    satisfy the restrictive proof above. Still DOES NOT allow GPU execution.
+    """
+    details = inspect(run_directory)
+    if details["sha256"] != expected_sha256:
+        raise ApprovalError("Expected full source SHA-256 differs")
+    if (details["run_dir"] / "review_revoked.json").exists():
+        raise ApprovalError("Review or canonical verification was revoked")
+    if (details["run_dir"] / "review_approval.json").exists():
+        raise ApprovalError("Already manually reviewed; cannot mix authorization types")
+    proof = _canonical_template_proof(details)
+    record = {
+        "schema_version": 2,
+        "record_type": "candidate_trusted_template_verification",
+        "verified_at": now_utc(),
+        "run_id": details["run_dir"].name,
+        "task_id": details["request"]["task_id"],
+        "attempt": details["request"]["attempt"],
+        "snapshot": details["snapshot"],
+        "source_sha256": details["sha256"],
+        **proof,
+        "verification_status": "canonical_template_verified",
+        "human_source_reviewed": False,
+        "operator_attestation": None,
+        "execution_status": "blocked_no_isolated_runner",
+        "execution_authorized": False,
+        "candidate_executed": False,
+        "training_eligible": False,
+    }
+    path = _trusted_approval_path(details["run_dir"])
+    try:
+        with path.open("x", encoding="utf-8") as handle:
+            json.dump(record, handle, indent=2)
+            handle.write("\n")
+    except FileExistsError as exc:
+        raise ApprovalError("Trusted template already verified; will not overwrite") from exc
+    append_jsonl(details["run_dir"] / "approval_events.jsonl", {
+        "event": "canonical_template_verified_not_human_reviewed",
+        "time": now_utc(), "source_sha256": details["sha256"],
+        "human_source_reviewed": False, "execution_authorized": False,
+    })
+    return record
+
+
 def approve(run_directory: str | Path, *, expected_sha256: str, reviewed: bool) -> dict:
     """Record affirmative manual review of exact bytes; still NOT permission to run."""
     if reviewed is not True:
@@ -125,6 +223,8 @@ def approve(run_directory: str | Path, *, expected_sha256: str, reviewed: bool) 
     run_dir = details["run_dir"]
     if (run_dir / "review_revoked.json").exists():
         raise ApprovalError("Review was revoked; create a new run for new approval")
+    if _trusted_approval_path(run_dir).exists():
+        raise ApprovalError("Trusted verification already exists; cannot mix authorization types")
     approval = {
         "schema_version": 1,
         "record_type": "candidate_review_approval",
@@ -157,26 +257,47 @@ def approve(run_directory: str | Path, *, expected_sha256: str, reviewed: bool) 
 
 
 def verify(run_directory: str | Path) -> dict:
-    """Reject changed/revoked approvals. Does not execute or authorize code."""
+    """Verify manual review OR canonical fixed-template proof, never both."""
     details = inspect(run_directory)
-    path = _approval_path(details["run_dir"])
-    approval = _load_json_file(path)
+    manual_path = _approval_path(details["run_dir"])
+    trusted_path = _trusted_approval_path(details["run_dir"])
     if (details["run_dir"] / "review_revoked.json").exists():
-        raise ApprovalError("Approval was revoked")
-    for key, value in (
-        ("record_type", "candidate_review_approval"),
+        raise ApprovalError("Approval or template verification was revoked")
+    manual_exists = manual_path.exists() or manual_path.is_symlink()
+    trusted_exists = trusted_path.exists() or trusted_path.is_symlink()
+    if manual_exists == trusted_exists:
+        raise ApprovalError("Require exactly one authorization record: review_approval.json (manual review) or trusted_template_verification.json (canonical verification)")
+    approval = _load_json_file(manual_path if manual_exists else trusted_path)
+    checks = [
         ("run_id", details["run_dir"].name),
         ("task_id", details["request"]["task_id"]),
         ("attempt", details["request"]["attempt"]),
         ("snapshot", details["snapshot"]),
         ("source_sha256", details["sha256"]),
-        ("review_status", "reviewed_exact_snapshot"),
         ("execution_status", "blocked_no_isolated_runner"),
         ("execution_authorized", False),
         ("candidate_executed", False),
-    ):
+    ]
+    if manual_exists:
+        checks.extend([
+            ("record_type", "candidate_review_approval"),
+            ("review_status", "reviewed_exact_snapshot"),
+        ])
+    else:
+        # Recheck *every* byte and origin on each staging / prelaunch verify.
+        proof = _canonical_template_proof(details)
+        checks.extend([
+            ("schema_version", 2),
+            ("record_type", "candidate_trusted_template_verification"),
+            ("verification_status", "canonical_template_verified"),
+            ("human_source_reviewed", False),
+            ("operator_attestation", None),
+            ("training_eligible", False),
+            *list(proof.items()),
+        ])
+    for key, value in checks:
         if approval.get(key) != value:
-            raise ApprovalError(f"Review approval inconsistent: {key}")
+            raise ApprovalError(f"Approval/verification inconsistent: {key}")
     return approval
 
 
@@ -204,12 +325,15 @@ def revoke(run_directory: str | Path) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for action in ("inspect", "approve", "verify", "revoke"):
+    for action in ("inspect", "approve", "verify", "revoke", "verify-template"):
         sub = commands.add_parser(action)
         sub.add_argument("run_dir", type=Path, help="exact autokernel_runs/run-* directory")
         if action == "approve":
             sub.add_argument("--sha256", required=True, help="copy the full hash after inspecting source")
             sub.add_argument("--reviewed-source", action="store_true", help="affirm you read this exact source")
+        if action == "verify-template":
+            sub.add_argument("--sha256", required=True,
+                             help="full hash of a pinned canonical trusted template")
     args = parser.parse_args(argv)
     try:
         if args.command == "inspect":
@@ -228,8 +352,12 @@ def main(argv=None) -> int:
             print("Execution requires a separate, explicit GPU container launch.")
         elif args.command == "verify":
             result = verify(args.run_dir)
-            print(f"Review valid for exact hash: {result['source_sha256']}")
+            print(f"Verified exact source hash: {result['source_sha256']}")
             print("Execution remains BLOCKED.")
+        elif args.command == "verify-template":
+            result = verify_trusted_template(args.run_dir, expected_sha256=args.sha256)
+            print(f"Canonical template verified: {result['source_sha256']}")
+            print("Human source review NOT claimed; GPU execution remains BLOCKED.")
         else:
             result = revoke(args.run_dir)
             print(f"Review revoked for: {result['source_sha256']}")
