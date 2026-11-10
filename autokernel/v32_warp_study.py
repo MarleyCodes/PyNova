@@ -18,10 +18,12 @@ import argparse
 import json
 from pathlib import Path
 import tempfile
+from uuid import uuid4
 
 from . import batch_workflow as batch
 from . import template_tuning as tuning
 from .overnight_guard import _canonical
+from .paired_stats import MAX_RELATIVE_RANGE
 from .records import now_utc
 
 VERSION = "v32_preregistered_warp_tile_exploration_v1"
@@ -70,9 +72,17 @@ def validate(workspace, study_root):
         raise ValueError("v0.32 study task identity differs")
     summary = []
     recorded = 0
+    study_ids = set()
     for path, manifest, baseline, candidates in studies:
         task = manifest["task_id"]
         expected_base = source[task]
+        if "paired_study_id" in manifest:
+            study_id = manifest["paired_study_id"]
+            if (not isinstance(study_id, str) or len(study_id) != 32
+                    or any(c not in "0123456789abcdef" for c in study_id)
+                    or study_id in study_ids):
+                raise ValueError(f"Invalid or duplicate paired study ID for {task}")
+            study_ids.add(study_id)
         if (Path(baseline["run_dir"]).resolve() != Path(expected_base["run_dir"]).resolve()
                 or baseline["sha256"] != expected_base["source_sha256"]
                 or manifest.get("baseline_parameters") != BASELINE_PARAMS
@@ -82,6 +92,7 @@ def validate(workspace, study_root):
         if len(candidates) != len(CONFIGS):
             raise ValueError(f"v0.32 requires exactly six configs for {task}")
         found = set()
+        recorded_candidates = {}
         for item, candidate in candidates:
             params = item["config"]
             cfg = (params["block_size"], params["num_warps"])
@@ -93,6 +104,7 @@ def validate(workspace, study_root):
                 child_hash=item["source_sha256"], child_run_id=candidate.name)
             if len(history) > N_CANDIDATE:
                 raise ValueError("v0.32 candidate has unexpected extra sessions")
+            recorded_candidates[candidate.name] = len(history)
             recorded += len(history)
         if found != set(CONFIGS):
             raise ValueError(f"v0.32 parameter grid changed for {task}")
@@ -106,17 +118,22 @@ def validate(workspace, study_root):
         recorded += len(control_history)
         summary.append({
             "task_id": task, "study": str(path),
+            "manifest_sha256": batch._manifest_digest(path),
+            "paired_study_id": manifest.get("paired_study_id"),
             "recorded_controls": len(control_history),
-            "recorded_candidates": {
-                candidate.name: len(tuning._sessions(
-                    candidate, manifest=manifest,
-                    parent_hash=baseline["sha256"],
-                    child_hash=item["source_sha256"], child_run_id=candidate.name))
-                for item, candidate in candidates
-            },
+            "control_evidence": [
+                {
+                    "timestamp": row["timestamp"],
+                    "log_file": row.get("log_file"),
+                    "failure": row.get("failure"),
+                    **tuning._summarize_record(row, manifest),
+                }
+                for row in control_history
+            ],
+            "recorded_candidates": recorded_candidates,
         })
     plan = batch.study_plan(study_root)
-    if recorded > MAX_PAIRED_SESSIONS or plan["planned_gpu_runs"] > MAX_PAIRED_SESSIONS:
+    if recorded + plan["planned_gpu_runs"] > MAX_PAIRED_SESSIONS:
         raise ValueError("v0.32 exceeded preregistered total evaluation budget")
     return {
         "version": VERSION,
@@ -168,7 +185,7 @@ def prepare(workspace, study_root, runs_dir):
         else:
             tuning.prepare(
                 item["run_dir"], dest, runs_dir=runs_dir,
-                config_values=CONFIG_ARGS,
+                config_values=CONFIG_ARGS, paired_study_id=uuid4().hex,
             )
     batch.authorize_studies(root)  # No source-by-source review or GPU.
     return validate(workspace, root)
@@ -200,7 +217,7 @@ def execute(workspace, study_root, *, acknowledged=False, max_batch=24):
               "sessions recorded", flush=True)
         record = batch.run_studies(
             study_root, expected_hash=plan["plan_sha256"],
-            execute=True, ack=True, max_runs=max_batch,
+            execute=True, ack=True, max_runs=max_batch, strict_controls=True,
         )
         if not record["executed"]:
             raise RuntimeError("No GPU session completed in a nonempty plan; refusing loop")
@@ -213,11 +230,10 @@ def execute(workspace, study_root, *, acknowledged=False, max_batch=24):
     raise RuntimeError("Exceeded bounded v0.32 run iterations")
 
 
-def _safe_json(path, data):
+def _write_report(path, content):
     path = Path(path)
     if path.is_symlink() or not path.parent.is_dir():
         raise ValueError("Unsafe or missing report directory")
-    content = json.dumps(data, indent=2, allow_nan=False) + "\n"
     # Preserve an existing prior report until the next complete write.
     with tempfile.NamedTemporaryFile(
             mode="w", dir=path.parent, prefix=".v32-report-",
@@ -235,10 +251,34 @@ def _render_markdown(data):
         f"Generated: {data['generated_at']}",
         f"Status: **{data['status']}**",
         "",
-        "This report is descriptive, not an independent demonstration of a",
-        "new best kernel. Baseline: fixed 256/4 trusted-template code.",
-        "All values are median geometric-mean speedup ratios relative to",
-        "the corresponding same-task 256/4 baseline (higher is faster).",
+        "Candidate ratios are the median of session geometric means against",
+        "the same-task 256-block, 4-warp baseline. Higher is faster.",
+        "",
+        "## Same-source controls",
+        "",
+        "| Task | Sessions | Outcome | Session ratios |",
+        "| --- | ---: | --- | --- |",
+    ]
+    for study, scope in zip(data["results"], data["scope"]["studies"]):
+        control = study["result"]["negative_control"]
+        status = control["status"]
+        evidence = scope["control_evidence"]
+        if any(not shape["noise_gate"] for row in evidence for shape in row["shapes"]):
+            status = "control_noisy"
+        elif any(row["status"] != "evaluated" for row in evidence):
+            status = "control_execution_failure"
+        ratios = ", ".join(f"{ratio:.6f}×" for ratio in control.get("geomean_speedups", []))
+        lines.append(f"| {study['task_id']} | {control['sessions']} | {status} | {ratios or '—'} |")
+    for scope in data["scope"]["studies"]:
+        for row in scope["control_evidence"]:
+            for shape in row["shapes"]:
+                if not shape["noise_gate"]:
+                    lines.append(
+                        f"\n- {scope['task_id']} at {row['timestamp']}, shape {shape['shape']}. "
+                        f"Timing ranges were {shape['parent_relative_range']:.2%} and "
+                        f"{shape['child_relative_range']:.2%} against the "
+                        f"{data['max_relative_timing_range']:.0%} limit.")
+    lines += [
         "",
         "## Candidate outcomes",
         "",
@@ -259,9 +299,9 @@ def _render_markdown(data):
         "## Study integrity",
         "",
         f"- Recorded paired sessions: {data['scope']['recorded_paired_sessions']}",
-        f"- Eligible sessions still planned: {data['scope']['planned_paired_gpu_sessions']}",
+        f"- Pending sessions in plan: {data['scope']['planned_paired_gpu_sessions']}",
         f"- Excluded noisy candidates: {len(data['scope']['excluded_noisy_candidates'])}",
-        f"- Blocked conditions: {data['scope']['blocked']}",
+        "- Blocking conditions: " + ("; ".join(data["scope"]["blocked"]) or "none"),
         "- Control protocol: two same-source independent sessions per task",
         "- Candidate protocol: three independent paired sessions per candidate",
         "- Timing protocol: nine counterbalanced ABBA/BAAB rounds per session",
@@ -271,8 +311,7 @@ def _render_markdown(data):
         "- Holdout validation: **not performed**",
         "- Multiple-comparisons adjustment: **not performed**",
         "",
-        "No noisy or incomplete candidate is assumed to have speedup 1.0; "
-        "its speedup is simply unresolved.",
+        "Noisy and incomplete candidates have unresolved speedups.",
         "",
         "See the accompanying JSON and original "
         "autokernel_runs/run-*/experiment_records.jsonl for detailed "
@@ -285,6 +324,12 @@ def _render_markdown(data):
 
 
 def report(workspace, study_root, output):
+    output = Path(output)
+    if output.suffix != ".json":
+        raise ValueError("Report output must have a .json suffix")
+    markdown_path = output.with_suffix(".md")
+    if markdown_path.is_symlink():
+        raise ValueError("Unsafe Markdown report path")
     summary = validate(workspace, study_root)
     studies = batch.report_studies(study_root)
     output_data = {
@@ -298,6 +343,7 @@ def report(workspace, study_root, output):
         "results": studies["studies"],
         "paired_method": "9 within-session counterbalanced ABBA/BAAB rounds",
         "practical_gain_threshold": tuning.MIN_PRACTICAL_GAIN,
+        "max_relative_timing_range": MAX_RELATIVE_RANGE,
         "negative_control_shape_tolerance": tuning.CONTROL_SHAPE_TOLERANCE,
         "negative_control_geomean_tolerance": tuning.CONTROL_GEOMEAN_TOLERANCE,
         "selection_on_tested_workloads": True,
@@ -308,11 +354,8 @@ def report(workspace, study_root, output):
         "note": "Descriptive exploratory results. No benchmarked configuration "
                 "is a verified optimization; Qwen has not been evaluated.",
     }
-    _safe_json(output, output_data)
-    markdown_path = Path(output).with_suffix(".md")
-    if markdown_path.is_symlink() or not markdown_path.parent.is_dir():
-        raise ValueError("Unsafe Markdown report path")
-    markdown_path.write_text(_render_markdown(output_data), encoding="utf-8")
+    _write_report(output, json.dumps(output_data, indent=2, allow_nan=False) + "\n")
+    _write_report(markdown_path, _render_markdown(output_data))
     return {
         "report": str(output),
         "markdown_report": str(markdown_path),

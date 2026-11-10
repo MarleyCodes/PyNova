@@ -482,7 +482,8 @@ def run_baselines(workspace, *, expected_hash, execute=False, ack=False, max_run
             "training_eligible": False}
 
 
-def run_studies(root, *, expected_hash, execute=False, ack=False, max_runs=12):
+def run_studies(root, *, expected_hash, execute=False, ack=False, max_runs=12,
+                strict_controls=False):
     plan = study_plan(root)
     _ensure_authorization(plan, expected_hash=expected_hash, execute=execute, ack=ack,
                           max_runs=max_runs)
@@ -517,10 +518,12 @@ def run_studies(root, *, expected_hash, execute=False, ack=False, max_runs=12):
         print(f"GPU paired {len(results)+1}/{min(max_runs,len(plan['operations']))}: "
               f"{op['task_id']} / {op['kind']} / {Path(op['child_run']).name}",
               flush=True)
+        study_id = manifest.get("paired_study_id")
+        study_identity = {"paired_study_id": study_id} if study_id is not None else {}
         row = execute_pair(
             op["parent_run"], op["child_run"],
             parent_sha256=op["parent_sha256"], child_sha256=op["child_sha256"],
-            acknowledged=True, timeout=600, benchmark_profile="default")
+            acknowledged=True, timeout=600, benchmark_profile="default", **study_identity)
         result = {
             "task_id": op["task_id"], "kind": op["kind"],
             "child_run_id": Path(op["child_run"]).name, "status": row["status"],
@@ -544,6 +547,11 @@ def run_studies(root, *, expected_hash, execute=False, ack=False, max_runs=12):
                   "but skipping this candidate's remaining sessions.", flush=True)
         else:
             result["noise_gate_passed"] = True
+        if strict_controls and op["kind"] == "control":
+            control, _ = tuning._evaluate_control([*controls, row], manifest)
+            if control["status"] not in ("control_passed", "awaiting_control_sessions"):
+                raise RuntimeError(f"Stopping after negative control for {op['task_id']}: "
+                                   f"{control['status']}")
     return {
         "executed": results, "skipped_noisy_repetitions": skipped_noisy,
         "excluded_noisy_run_ids": sorted(Path(p).name for p in excluded_in_batch),

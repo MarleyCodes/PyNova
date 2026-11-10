@@ -1,8 +1,11 @@
 """CPU-only v0.32 experiment integrity, boundedness and resume tests."""
+from datetime import datetime, timedelta
 import json
 import math
 from pathlib import Path
+import shutil
 import subprocess
+import time
 
 import pytest
 
@@ -10,6 +13,7 @@ from autokernel import batch_workflow as batch
 from autokernel import v32_warp_study as v32
 from autokernel.approval import verify
 from autokernel.task_catalog import BY_ID, EVALUATIONS, EVALUATION_VERSION
+from test_v31_batch_workflow import _append_record, _make_noisy, _paired_evidence
 
 
 def _evaluated_five_task_workspace(tmp_path, capsys):
@@ -170,14 +174,120 @@ def test_v32_unacknowledged_overnight_invocations_fail_closed(command):
     assert "Usage" in result.stderr
 
 
-def test_v32_launcher_checks_lock_and_data_before_detached_gpu_launch():
-    """Avoid test-time contention and avoid sending operator away on bad data."""
-    root = Path(__file__).resolve().parents[1]
-    source = (root / "scripts/v32_start_overnight.sh").read_text()
-    lock = source.index("flock -n 8")
-    tests = source.index(".venv/bin/python -m pytest -q")
-    evidence = source.index(".venv/bin/python -m autokernel.v32_warp_study prepare")
-    detached = source.index("nohup bash scripts/v32_warp_overnight.sh")
-    assert lock < tests < evidence < detached
-    assert "if scope[\"blocked\"]:" in source
-    assert "max_paired_gpu_sessions" in source
+def test_v32_preserves_noisy_control_and_isolates_explicit_new_attempt(
+        created, tmp_path, monkeypatch):
+    workspace, root, _ = created
+    _, manifest, baseline, _ = batch._studies(root)[0]
+    calls = []
+
+    def noisy_pair(parent, child, *, paired_study_id, **kwargs):
+        calls.append(child)
+        assert parent == child
+        assert paired_study_id == manifest["paired_study_id"]
+        timestamp = (datetime.fromisoformat(manifest["created_at"])
+                     + timedelta(seconds=10)).isoformat()
+        row = _make_noisy(_paired_evidence(manifest, baseline, baseline, timestamp, 1.0))
+        row["paired_study_id"] = paired_study_id
+        _append_record(Path(child), row)
+        return row
+
+    monkeypatch.setattr(batch, "execute_pair", noisy_pair)
+    with pytest.raises(RuntimeError, match="noisy SAME-SOURCE"):
+        v32.execute(workspace, root, acknowledged=True)
+    with pytest.raises(ValueError, match="Noisy prior negative control"):
+        v32.execute(workspace, root, acknowledged=True)
+    assert len(calls) == 1
+
+    # Preregister while the previous attempt's recorded timestamp is still
+    # in-window. Timestamp filtering alone would inherit the failed control.
+    fresh = v32.prepare(workspace, tmp_path / "another-attempt", tmp_path / "runs")
+    assert fresh["recorded_paired_sessions"] == 0
+    assert fresh["planned_paired_gpu_sessions"] == 100
+    assert not fresh["blocked"]
+
+    output = root / "report-v32-partial.json"
+    v32.report(workspace, root, output)
+    report = json.loads(output.read_text())
+    assert report["scope"]["recorded_paired_sessions"] == 1
+    assert report["scope"]["studies"][0]["control_evidence"][0]["shapes"]
+    assert "control_noisy" in output.with_suffix(".md").read_text()
+
+
+def test_v32_stops_on_biased_second_control_before_other_tasks(created, monkeypatch):
+    workspace, root, _ = created
+    _, manifest, baseline, _ = batch._studies(root)[0]
+    calls = []
+
+    def biased_pair(parent, child, *, paired_study_id, **kwargs):
+        calls.append(child)
+        assert parent == child == str(baseline["run_dir"])
+        timestamp = (datetime.fromisoformat(manifest["created_at"])
+                     + timedelta(seconds=len(calls))).isoformat()
+        row = _paired_evidence(manifest, baseline, baseline, timestamp, 1.06)
+        row["paired_study_id"] = paired_study_id
+        _append_record(Path(child), row)
+        return row
+
+    monkeypatch.setattr(batch, "execute_pair", biased_pair)
+    with pytest.raises(RuntimeError, match="control_bias_or_drift"):
+        v32.execute(workspace, root, acknowledged=True)
+    assert len(calls) == 2
+
+
+def test_v32_detached_launcher_keeps_lock_through_worker(tmp_path, monkeypatch):
+    repo = Path(__file__).resolve().parents[1]
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    for name in ("v32_start_overnight.sh", "v32_warp_overnight.sh"):
+        shutil.copy(repo / "scripts" / name, scripts)
+    (tmp_path / "training/v31-baseline-seeds").mkdir(parents=True)
+    (tmp_path / ".venv/bin").mkdir(parents=True)
+    (tmp_path / "bin").mkdir()
+    docker = tmp_path / "bin/docker"
+    docker.write_text(
+        "#!/usr/bin/env bash\n"
+        "[[ $1 == image && $2 == inspect ]] || exit 2\n"
+        "echo sha256:" + "a" * 64 + "\n")
+    docker.chmod(0o755)
+    monkeypatch.setenv("PATH", str(docker.parent), prepend=":")
+    monkeypatch.setenv("PYTHONPATH", str(repo), prepend=":")
+    python = tmp_path / ".venv/bin/python"
+    python.write_text('''#!/usr/bin/env bash
+set -eu
+case "$1" in
+  -c) exec python3 "$@" ;;
+  -m)
+    case "$2 $3" in
+      "pytest -q") [[ "$4" == tests ]]; echo tests >> order ;;
+      "autokernel.v32_warp_study prepare")
+        [[ "$7" == training/v32-warp-studies-lock-test ]]
+        echo prepare >> order
+        echo '{"blocked":[],"max_paired_gpu_sessions":100,"task_ids":[1,2,3,4,5],"configs":[1,2,3,4,5,6],"planned_paired_gpu_sessions":100}'
+        ;;
+      "autokernel.v32_warp_study run")
+        if flock -n training/.v31_runner.lock true; then exit 1; fi
+        echo locked-worker >> order ;;
+      "autokernel.v32_warp_study report") echo report >> order ;;
+      *) exit 2 ;;
+    esac ;;
+  *) exit 2 ;;
+esac
+''')
+    python.chmod(0o755)
+
+    command = ["bash", "scripts/v32_start_overnight.sh",
+               "--acknowledge-gpu-container-risk", "--attempt", "lock-test"]
+    result = subprocess.run(["flock", "training/.v31_runner.lock", *command],
+                            cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 3
+    order = tmp_path / "order"
+    assert not order.exists()
+
+    result = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    log = next((tmp_path / "training").glob("v32-overnight-*.log"))
+    deadline = time.monotonic() + 5
+    while "V32 STATUS:" not in log.read_text() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert "V32 STATUS: COMPLETED" in log.read_text()
+    assert order.read_text().splitlines() == ["tests", "prepare", "prepare", "locked-worker", "report"]

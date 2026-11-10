@@ -1,123 +1,37 @@
-# AutoKernel v0.32 — Overnight warp/tile experiment
+# AutoKernel v0.32 overnight warp and tile study
 
-## What this actually does
+The [v0.32 control report](docs/V32_CONTROL_REPORT_2026-11-10.md) records the first local attempt. It stopped after a noisy same-source control, before the first candidate. The [v0.31 research report](docs/RESEARCH_REPORT_2026-11-10.md) describes the prior measurements and the study rationale.
 
-**One-button next research experiment:** run a bounded *new* series of GPU
-experiments on the RTX 5080 while you are away, using only canonical trusted
-Triton templates and a newly preregistered six-config launch grid.
+## Launch from WSL Ubuntu
 
-The full scientific findings through v0.31 are summarized at:
-
-[Research report (2026-11-10)](docs/RESEARCH_REPORT_2026-11-10.md)
-
-This is **not yet** the Qwen-versus-random competition, model fine-tuning
-or RL. The purpose is to explore warp counts as well as blocks and determine
-whether the tiny/noisy speedups of v0.31 are driven by a too-narrow parameter
-space. The model-comparison harness follows after this controlled study.
-
-## Start it in WSL Ubuntu
-
-From the existing repository, with a clean working tree:
+With the updated feat/v32-overnight-warp-search branch checked out in the existing AutoKernel repository, start an explicitly named fresh attempt:
 
 ~~~bash
-cd ~/projects/autokernel
-git fetch origin
-git switch --track origin/feat/v32-overnight-warp-search
-bash scripts/v32_start_overnight.sh --acknowledge-gpu-container-risk
+cd ~/projects/autokernel && bash scripts/v32_start_overnight.sh --acknowledge-gpu-container-risk --attempt control-recheck-01
 ~~~
 
-If this branch is already created locally, substitute:
+The launcher acquires the shared v0.31/v0.32 lock, runs the CPU tests in tests/, validates the existing baseline evidence and exact study plan, and checks that Docker can inspect the evaluator image. It passes the held lock to the detached worker and prints the PID, exact log path, and report paths. Keep Windows and WSL running, leave the machine awake on AC power, and close other GPU workloads during measurement. The existing evaluated v0.31 baselines, Python environment, and GPU-enabled Docker image are required.
 
-~~~bash
-git switch feat/v32-overnight-warp-search
-~~~
+Reusing the same attempt name resumes its recorded clean sessions. The original unnamed attempt remains in training/v32-warp-studies and is blocked by its recorded square control. A different name explicitly creates a separate study with ten fresh controls and a new set of candidate runs. New manifests bind paired records to their own study IDs so shared baseline sources cannot mix controls across attempts. Keep all attempts when reporting outcomes.
 
-The launcher first acquires the shared experiment lock, then runs the FULL pytest suite and checks the existing v0.31 baseline evidence and the exact v0.32 preregistered study data *before* detaching.
-If any test or source/evidence preflight fails, it refuses to start GPU work. When tests pass, it
-prints the detached PID and its exact log path and returns control to
-your shell. You can then close the terminal.
+## Fixed workload and decision rules
 
-Before leaving: ensure Windows does **not** sleep on AC power, the
-machine is plugged in, GPU cooling is clear, and games and other
-GPU-heavy tasks are closed. nohup does not stop Windows sleep or
-survive a reboot. WSL and Docker must already be configured as in
-v0.31. Restricted Docker GPU access is NOT a complete security
-isolation boundary.
+The baseline for each of the five existing training tasks is its exact v0.31 256-block, 4-warp trusted template.
 
-## Pre-registered workload
+| Task | Candidate (block size, warps) |
+| --- | --- |
+| elementwise_cube_017 | (128, 1), (256, 1), (512, 1), (256, 2), (512, 2), (1024, 2) |
+| elementwise_relu_006 | Same grid |
+| elementwise_square_016 | Same grid |
+| reduction_max_abs_010 | Same grid |
+| tensor_flip_columns_003 | Same grid |
 
-Reuses the five already independently evaluated v0.31 baselines:
+The per-attempt cap is 100 paired sessions. Two independent same-source controls per task run before up to three sessions for each of the 30 candidates. Sessions use nine counterbalanced ABBA/BAAB timing rounds across four predeclared shapes per task. The original correctness tests, exact-source verification, and noise and practical-gain thresholds apply.
 
-- elementwise_cube_017
-- elementwise_relu_006
-- elementwise_square_016
-- reduction_max_abs_010
-- tensor_flip_columns_003
+A noisy or failed control, correctness failure, invalid evidence, source mismatch, or container failure stops the campaign. A correctly executed but noisy candidate is recorded and excluded from the rest of that attempt. The worker performs no automatic retries.
 
-Each 256-block / 4-warp baseline is compared with exactly SIX new
-parameter configurations (BLOCK_SIZE, num_warps):
+## Read the result
 
-- (128, 1)
-- (256, 1)
-- (512, 1)
-- (256, 2)
-- (512, 2)
-- (1024, 2)
+For the command above, final outputs are report-v32.json and report-v32.md in training/v32-warp-studies-control-recheck-01/. If execution stops early, the worker attempts to write report-v32-partial.json and report-v32-partial.md to the same directory. The log prints the stop reason if report validation also fails.
 
-Five task studies, each with 2 independent same-source controls and
-3 sessions per candidate = **100 maximum NEW paired sessions**.
-Each session uses the existing 9-round counterbalanced ABBA/BAAB
-timing procedure and the four predeclared task benchmark shapes.
-The study writes new manifests to training/v32-warp-studies/, leaving
-training/v31-studies/ and the v0.31 report untouched.
-
-The v0.31 time/noise/correctness criteria are not changed. A
-correct-but-noisy *candidate* is excluded and preserved; a failed
-or noisy same-source control, source/provenance mismatch, incorrect
-candidate, execution failure or bad record stops the campaign.
-No automatic retries, no fabricated rewards or validated optimizations.
-
-## Check when you wake up
-
-The launcher prints the exact logfile path. Alternatively:
-
-~~~bash
-cd ~/projects/autokernel
-tail -n 100 "$(ls -t training/v32-overnight-*.log | head -1)"
-~~~
-
-The report on success is:
-
-    training/v32-warp-studies/report-v32.json
-
-If stopped early, an attempted partial report is at:
-
-    training/v32-warp-studies/report-v32-partial.json
-
-Read the report's scope.blocked,
-scope.excluded_noisy_candidates, recorded_paired_sessions,
-planned_paired_gpu_sessions, individual task negative controls
-and candidate statuses. Only configurations with three clean
-independent sessions and a passed same-source control are candidates
-for descriptive comparison. Even those are NOT verified improvements.
-
-## Existing study / interruption / resumption
-
-The launcher can safely be run again with the same explicit
-fixed-scope GPU authorization. It checks every source, the fixed roster,
-candidate parameters, number of sessions, negative controls, exact
-prior evidence and recorded approval provenance. The existing
-manifest data and completed sessions are reused.
-
-The experiment uses the same advisory GPU lock as v0.31 to prevent
-concurrent v0.31/v0.32 scripts. A host reboot or corrupted/unsupported
-snapshot requires manual investigation; don't delete raw run folders.
-
-## Not included yet
-
-This experiment does not use Qwen and does not test if AI optimizes
-better than grid/random selection. Running a local Ollama model
-concurrently with paired timings could introduce GPU memory load
-and confounding. We'll implement a Qwen versus grid/random experiment
-with strictly preregistered budgets after evaluating the new v0.32
-observational data and adding more diverse trusted kernels.
+The report lists the controls, failing shapes and timing ranges, candidate coverage, and descriptive speedup ratios for candidates with complete clean evidence. The ratios summarize each candidate against its own task baseline. The fixed grid supports within-task comparisons on the measured shapes. Every result remains training-ineligible and optimization-unverified. An independent holdout or correction for multiple comparisons would require separate work.
