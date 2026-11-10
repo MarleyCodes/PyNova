@@ -52,7 +52,7 @@ if scope["blocked"]:
 assert scope["max_paired_gpu_sessions"] == 100
 assert len(scope["task_ids"]) == 5 and len(scope["configs"]) == 6
 print("Source and evidence preflight passed; "
-      f"{scope[\"planned_paired_gpu_sessions\"]} paired GPU sessions remain.")
+      str(scope["planned_paired_gpu_sessions"]) + " paired GPU sessions remain.")
 '
 
 LOG="training/v32-overnight-$(date -u +%Y%m%dT%H%M%SZ).log"
