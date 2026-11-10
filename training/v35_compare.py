@@ -269,8 +269,11 @@ def generate(args):
     if out.exists() or out.is_symlink() or not out.parent.is_dir():
         raise ValueError("Experiment output must be new")
     out.mkdir()
-    write_json(out / "manifest.json",
-               manifest_for(tasks, checkpoint, report, adapter, args.max_new_tokens))
+    manifest = manifest_for(tasks, checkpoint, report, adapter, args.max_new_tokens)
+    manifest["training_report_sha256"] = sha_bytes(
+        args.training_report.read_bytes())
+    manifest["seed"] = args.seed
+    write_json(out / "manifest.json", manifest)
     tokenizer = AutoTokenizer.from_pretrained(
         checkpoint["snapshot"], local_files_only=True)
     quant = BitsAndBytesConfig(
