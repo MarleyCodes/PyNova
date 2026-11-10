@@ -59,8 +59,17 @@ else:
 PY
   exit
 fi
+if [[ "$MODE" == "--score" ]]; then
+  LATEST="$(find training/v35-runs -path '*/experiment/manifest.json' -type f -printf '%T@ %p\n' | sort -nr | head -1 | cut -d' ' -f2-)"
+  if [[ -z "$LATEST" ]]; then
+    echo "No v0.35 experiment to score" >&2
+    exit 2
+  fi
+  "$PY" -m training.v35_score "$(dirname "$LATEST")"
+  exit 0
+fi
 if [[ "$MODE" != "--pilot" && "$MODE" != "--expanded" && "$MODE" != "--audit" ]]; then
-  echo "Usage: bash scripts/v35_run_comparison.sh [--audit|--pilot|--expanded|--status]" >&2
+  echo "Usage: bash scripts/v35_run_comparison.sh [--audit|--pilot|--expanded|--status|--score]" >&2
   exit 2
 fi
 
