@@ -12,6 +12,17 @@ fi
 
 HERE="$(cd -- "$(dirname -- "$0")" && pwd)"
 cd "$HERE/.."
+
+if [[ ! -x .venv/bin/python ]]; then
+  echo "Missing AutoKernel Python virtual environment" >&2
+  exit 2
+fi
+
+# Do not send the user to bed if we can detect test failures up front.
+echo "Preflight: running the entire CPU test suite BEFORE detaching the GPU job..."
+.venv/bin/python -m pytest -q
+echo "Preflight passed; starting the unattended runner."
+
 mkdir -p training
 
 PIDFILE="training/v31-overnight.pid"
