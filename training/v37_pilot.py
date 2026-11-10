@@ -100,6 +100,9 @@ def prepare(pilot_dir: Path, v35_experiment: Path):
             "expected_status": fixture.expected,
             "reason_if_unreviewable": None,
         })
+    # Calibrate trusted reference and failure detection BEFORE trying model code.
+    # Manual operator approvals are never created here.
+    entries.sort(key=lambda item: 0 if item["kind"] == "fixture" else 1)
     manifest = {
         "version": VERSION, "created_utc": datetime.now(timezone.utc).isoformat(),
         "source_v35": str(v35_experiment.resolve()),
