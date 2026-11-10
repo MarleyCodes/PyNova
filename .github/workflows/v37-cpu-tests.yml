@@ -1,0 +1,36 @@
+name: v37 CPU correctness infrastructure checks
+
+on:
+  push:
+    branches:
+      - feat/v37-general-gpu-correctness
+  pull_request:
+    paths:
+      - 'autokernel/**'
+      - 'training/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - '.github/workflows/v37-cpu-tests.yml'
+
+jobs:
+  cpu-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install lightweight test dependencies
+        run: python -m pip install --disable-pip-version-check pytest
+      - name: Check new unit tests without GPU, candidate execution or model downloads
+        run: |
+          python -m pytest -q \
+            tests/test_v37_general_correctness.py \
+            tests/test_v36_general_validation.py \
+            tests/test_v35_compare.py \
+            tests/test_v35_score.py
+      - name: Validate script syntax
+        run: bash -n scripts/v37_pilot.sh scripts/v36_revalidate_v35.sh

@@ -16,7 +16,8 @@ from autokernel.general_validation import (
     GENERAL_PROFILE, MAX_SOURCE_BYTES, validate_general)
 from autokernel.records import (
     candidate_record, register_candidate, register_evaluation_request)
-from autokernel.task_catalog import BY_ID, EVALUATIONS
+from autokernel.task_catalog import BY_ID
+from autokernel.general_workloads import SUPPORTED as GENERAL_GPU_SUPPORTED
 
 VERSION = "v36_general_revalidation_v1"
 
@@ -98,7 +99,7 @@ def audit(experiment: Path, dest: Path, *, prepare_review=False):
             except UnicodeDecodeError as exc:
                 raise ValueError("Original code not UTF-8") from exc
             preflight = validate_general(source, task_id)
-            supports_gpu = task_id in EVALUATIONS
+            supports_gpu = task_id in GENERAL_GPU_SUPPORTED
             finished = record.get("finished_before_token_budget") is True
             # A canonical @jit declaration prevents accidentally scoring
             # pure PyTorch calls as Triton optimizations; manual review still

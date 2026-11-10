@@ -165,8 +165,8 @@ def test_frozen_v35_audit_and_distinct_manual_review_request(tmp_path):
     assert report["generated_code_executed"] is False
     assert report["model_counts"]["base"]["general_review_eligible"] == 2
     assert report["model_counts"]["adapted"]["general_review_eligible"] == 2
-    assert report["model_counts"]["base"]["gpu_reviewable"] == 1
-    assert report["model_counts"]["adapted"]["gpu_reviewable"] == 1
+    assert report["model_counts"]["base"]["gpu_reviewable"] == 2
+    assert report["model_counts"]["adapted"]["gpu_reviewable"] == 2
     review = [x for x in report["outputs"]
               if x["model"] == "base" and x["task"] == "normalization_softmax_001"][0]
     run_dir = Path(review["review_request"])
@@ -184,8 +184,9 @@ def test_frozen_v35_audit_and_distinct_manual_review_request(tmp_path):
     # Retrospective replay did not modify v35.
     assert (source / "outputs" / "normalization_softmax_001" /
             "base" / "candidate.py").read_text() == NONCANONICAL
-    # No runnable review for GPU unsupported matmul tasks.
-    assert all(x["review_request"] is None for x in report["outputs"]
+    # v0.37 adds reviewed multi-input matmul support in its separate GPU worker.
+    # Creating a review request still does NOT approve or execute the source.
+    assert all(x["review_request"] is not None for x in report["outputs"]
                if x["task"] == "matmul_basic_001")
 
 
