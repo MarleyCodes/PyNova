@@ -366,7 +366,7 @@ def baseline_plan(workspace):
 
 def study_plan(root):
     studies = _studies(root)
-    operations, blocked, overviews = [], [], []
+    operations, blocked, overviews, excluded = [], [], [], []
     for path, manifest, baseline, candidates in studies:
         base = baseline["run_dir"]
         ph = baseline["sha256"]
@@ -377,7 +377,7 @@ def study_plan(root):
         overviews.append({
             "task_id": manifest["task_id"], "control": control_status["status"],
             "control_sessions": len(controls),
-            "candidate_session_counts": {},
+            "candidate_session_counts": {}, "excluded_noisy_candidates": [],
         })
         if control_status["status"] not in ("control_passed", "awaiting_control_sessions"):
             blocked.append(f"Invalid control for {manifest['task_id']}: {control_status['status']}")
@@ -388,15 +388,29 @@ def study_plan(root):
                 candidate, manifest=manifest, parent_hash=ph,
                 child_hash=item["source_sha256"], child_run_id=candidate.name)
             overviews[-1]["candidate_session_counts"][candidate.name] = len(rows)
+            if rows:
+                # Inspect the full history even after three sessions: a
+                # correctness/runner failure must NEVER be masked by a
+                # completed candidate, and any noisy shape excludes this
+                # candidate from future unattended measurements.
+                assessed = [tuning._summarize_record(r, manifest) for r in rows]
+                if any(s["status"] != "evaluated" for s in assessed):
+                    blocked.append(f"Failed prior candidate session: {candidate.name}")
+                    continue
+                if any(not all(x["noise_gate"] for x in s["shapes"])
+                       for s in assessed):
+                    entry = {
+                        "task_id": manifest["task_id"],
+                        "run_id": candidate.name,
+                        "source_sha256": item["source_sha256"],
+                        "recorded_sessions": len(rows),
+                        "reason": "noise_gate_failed_no_automatic_retry",
+                    }
+                    excluded.append(entry)
+                    overviews[-1]["excluded_noisy_candidates"].append(entry)
+                    continue
             if len(rows) >= tuning.MIN_CANDIDATE_SESSIONS:
                 continue
-            if rows:
-                assessed = [tuning._summarize_record(r, manifest) for r in rows]
-                if any(s["status"] != "evaluated"
-                       or not all(x["noise_gate"] for x in s["shapes"])
-                       for s in assessed):
-                    blocked.append(f"Failed/noisy prior candidate session: {candidate.name}")
-                    continue
             if not _approve_status(candidate, item["source_sha256"]):
                 blocked.append(f"Unapproved candidate: {candidate.name}")
             for _ in range(tuning.MIN_CANDIDATE_SESSIONS - len(rows)):
@@ -409,7 +423,9 @@ def study_plan(root):
         "version": VERSION, "mode": "paired", "operations": ops,
         "plan_sha256": _plan_hash(ops, manifests=[
             _manifest_digest(path) for path, _, _, _ in studies
-        ]), "blocked": blocked, "studies": overviews, "planned_gpu_runs": len(ops),
+        ]), "blocked": blocked, "studies": overviews,
+        "excluded_noisy_candidates": excluded, "planned_gpu_runs": len(ops),
+        "noise_exclusions_are_not_completed_valid_measurements": True,
         "gpu_executed_by_plan": False, "training_eligible": False,
     }
 
@@ -460,8 +476,19 @@ def run_studies(root, *, expected_hash, execute=False, ack=False, max_runs=12):
     plan = study_plan(root)
     _ensure_authorization(plan, expected_hash=expected_hash, execute=execute, ack=ack,
                           max_runs=max_runs)
-    results = []
+    results, skipped_noisy, excluded_in_batch = [], [], set()
     for op in plan["operations"][:max_runs]:
+        # Operations were preregistered at batch start. If a candidate
+        # fails the noise gate mid-batch, skip its remaining scheduled
+        # repetitions while allowing unrelated candidates to continue.
+        if (op["kind"] == "candidate"
+                and op["child_run"] in excluded_in_batch):
+            skipped_noisy.append({
+                "task_id": op["task_id"],
+                "child_run_id": Path(op["child_run"]).name,
+                "reason": "same_candidate_failed_noise_gate_in_this_batch",
+            })
+            continue
         study = Path(op["study"])
         manifest, baseline, candidates = tuning._checked_manifest(study)
         controls = tuning._sessions(
@@ -484,20 +511,34 @@ def run_studies(root, *, expected_hash, execute=False, ack=False, max_runs=12):
             op["parent_run"], op["child_run"],
             parent_sha256=op["parent_sha256"], child_sha256=op["child_sha256"],
             acknowledged=True, timeout=600, benchmark_profile="default")
-        results.append({
+        result = {
             "task_id": op["task_id"], "kind": op["kind"],
             "child_run_id": Path(op["child_run"]).name, "status": row["status"],
-        })
+        }
+        results.append(result)
         if row["status"] != "evaluated":
             raise RuntimeError("Stopping batch after non-evaluated paired run: "
-                               + json.dumps(results[-1]))
+                               + json.dumps(result))
         summary = tuning._summarize_record(row, manifest)
         if not all(s["noise_gate"] for s in summary["shapes"]):
-            raise RuntimeError("Stopping batch after noisy paired session. "
-                               "Retain evidence; do not silently retry.")
+            result["noise_gate_passed"] = False
+            if op["kind"] == "control":
+                raise RuntimeError("Stopping campaign after a noisy SAME-SOURCE "
+                                   "negative control. GPU timing reliability is not established.")
+            # Candidate-only timing noise is not a correctness failure.
+            # Keep its measured record, exclude it from scoring/training
+            # and ALL subsequent unattended repetitions. Never retry.
+            excluded_in_batch.add(op["child_run"])
+            print(f"NOISE EXCLUSION: {op['task_id']} / "
+                  f"{Path(op['child_run']).name}; keeping recorded evidence "
+                  "but skipping this candidate's remaining sessions.", flush=True)
+        else:
+            result["noise_gate_passed"] = True
     return {
-        "executed": results,
-        "remaining_at_plan_time": max(0, len(plan["operations"]) - len(results)),
+        "executed": results, "skipped_noisy_repetitions": skipped_noisy,
+        "excluded_noisy_run_ids": sorted(Path(p).name for p in excluded_in_batch),
+        "remaining_at_plan_time": max(
+            0, len(plan["operations"]) - len(results) - len(skipped_noisy)),
         "training_eligible": False, "optimization_verified": False,
     }
 
