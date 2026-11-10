@@ -133,6 +133,10 @@ def test_v32_report_is_observational_and_does_not_run_gpu(created, tmp_path):
     summary = v32.report(workspace, root, output)
     assert summary["status"] == "partial_or_blocked_observation"
     body = json.loads(output.read_text())
+    markdown = output.with_suffix(".md")
+    assert markdown.is_file()
+    assert "not reliable" in markdown.read_text()
+    assert "Training reward eligibility: **false**" in markdown.read_text()
     assert body["training_eligible"] is False
     assert body["optimization_verified"] is False
     assert body["independent_holdout_validation"] is False
