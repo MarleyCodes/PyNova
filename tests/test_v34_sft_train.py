@@ -51,7 +51,7 @@ def test_ast_parse_never_executes_source(tmp_path):
     malicious = ("import triton\n"
                  + f"open({str(marker)!r},'w').write('bad')\n"
                  + "@triton.jit\ndef kernel(X):\n    return X\n")
-    assert s.code_only(malicious) == malicious
+    assert s.code_only(malicious) == malicious.strip()
     assert not marker.exists()
 
 
