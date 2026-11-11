@@ -134,7 +134,7 @@ def test_v40_rejects_modified_log_even_when_host_receipt_claims_success(tmp_path
     ("source_sha256","f"*64),
     ("suite_sha256","f"*64),
     ("task_id","normalization_softmax_001"),
-    ("task_split","test"),
+    ("task_split","not_a_real_split"),
     ("case_total",1),
     ("performance",{"speedup":12}),
     ("gpu_launch_acknowledged",False),
