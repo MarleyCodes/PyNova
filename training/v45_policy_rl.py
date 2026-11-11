@@ -14,8 +14,8 @@ from pathlib import Path
 
 from training.rl_pilot import load_model, nll
 from training.v43_git_review import (
-    PROMPT, ROOT as BATCH_ROOT, choose, git, parse_candidate,
-    prepare, publish, records, regular,
+    PROMPT, ROOT as BATCH_ROOT, category, choose, forward, git,
+    parse_candidate, prepare, publish, records, regular,
 )
 from training.v44_scoring_contract import validate_record, verify_policy
 
@@ -45,6 +45,59 @@ def read_json(path: Path) -> dict:
     return data
 
 
+def balanced_selection(rows, count):
+    """Mix difficult and mid-complexity training references for reward contrast."""
+    import ast
+
+    hard = choose(rows, count)
+    result = hard[::2][:count // 2]
+    group_ids = {row["task_group_id"] for row, _ in result}
+    moderate = {cat: [] for cat in (
+        "matrix_attention", "convolution", "normalization",
+        "reduction", "transform", "fused_stateful")}
+    for row, meta in rows:
+        if row["task_group_id"] in group_ids:
+            continue
+        source = row["python_reference_text"]
+        try:
+            node = forward(source)
+            if node is None:
+                continue
+            complexity = sum(
+                isinstance(n, (ast.Call, ast.BinOp, ast.UnaryOp, ast.If, ast.IfExp))
+                for n in ast.walk(node))
+        except (SyntaxError, RecursionError, ValueError):
+            continue
+        if not 3 <= complexity <= 18 or len(source) > 4000:
+            continue
+        family = category(source, node)
+        moderate[family].append((abs(complexity - 8), row["upstream_id"],
+                                 row, meta))
+    for values in moderate.values():
+        values.sort(key=lambda x: (x[0], int(x[1].split(":")[1])))
+    while len(result) < count:
+        progressed = False
+        for family in moderate:
+            while moderate[family]:
+                _, _, row, meta = moderate[family].pop(0)
+                if row["task_group_id"] not in group_ids:
+                    result.append((row, meta))
+                    group_ids.add(row["task_group_id"])
+                    progressed = True
+                    break
+            if len(result) == count:
+                break
+        if not progressed:
+            for row, meta in hard:
+                if row["task_group_id"] not in group_ids:
+                    result.append((row, meta))
+                    group_ids.add(row["task_group_id"])
+                    break
+            else:
+                raise ValueError("Not enough distinct eligible pilot tasks")
+    return result
+
+
 def rollout(*, batch_name: str, count: int = 20, max_new_tokens: int = 1536,
             seed: int = 20261111, checkpoint: Path = Path("training/base_checkpoint.json"),
             prior_adapter: Path | None = None,
@@ -65,7 +118,7 @@ def rollout(*, batch_name: str, count: int = 20, max_new_tokens: int = 1536,
         raise ValueError("Pilot batch/state already exists: choose a new name")
     # Preflight all sources, policy, and task selection BEFORE loading the GPU model.
     verify_policy()
-    selected = choose(records(recovery, inventory), count)
+    selected = balanced_selection(records(recovery, inventory), count)
     if prior_adapter is not None:
         if sha_file(Path(prior_adapter) / "adapter_model.safetensors") is None:
             raise ValueError("Missing initial LoRA weights")
@@ -127,7 +180,8 @@ def rollout(*, batch_name: str, count: int = 20, max_new_tokens: int = 1536,
     # for generating next-token distributions, never for running output code.
     manifest = prepare(batch, recovery, inventory, count=count,
                        model="Qwen/Qwen2.5-Coder-7B-Instruct+QLoRA",
-                       generator=sample, do_publish=False)
+                       generator=sample, do_publish=False,
+                       selected_tasks=selected)
     if len(rollouts) != count:
         raise ValueError(f"Only {len(rollouts)}/{count} complete policy samples; "
                          "do not publish the incomplete batch")
@@ -141,6 +195,7 @@ def rollout(*, batch_name: str, count: int = 20, max_new_tokens: int = 1536,
         for item in rollouts:
             stream.write(json.dumps(item, ensure_ascii=False) + "\n")
     manifest.update({
+        "selection": "v45_train_only_balanced_moderate_hard_ast_heuristic",
         "policy_training_pilot": VERSION,
         "policy_adapter_sha256": adapter_sha,
         "checkpoint_revision": checkpoint_revision,
