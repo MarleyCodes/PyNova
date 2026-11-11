@@ -104,6 +104,8 @@ def synthetic_batch(tmp_path, count=2, reward_on_first=True):
         "policy_rollouts_sha256": sha(text),
         "checkpoint_revision": "c" * 40,
         "policy_sample_count": count,
+        "sampling": {"seed": 20261111, "temperature": 1.0,
+                     "top_p": 1.0, "top_k": 0, "max_new_tokens": 1536},
     })
     (batch / "manifest.json").write_text(json.dumps(manifest))
     (state / "policy_state.json").write_text(json.dumps({
@@ -196,3 +198,12 @@ def test_full_twenty_example_cpu_mock_review_audit(tmp_path):
     assert result["nonzero_rewards"] == 1
     assert result["status"] == "ready"
     assert result["source_executed"] is False
+
+def test_offpolicy_sampling_is_rejected(tmp_path):
+    batch, state = synthetic_batch(tmp_path)
+    p = batch / "manifest.json"
+    manifest = json.loads(p.read_text())
+    manifest["sampling"]["temperature"] = 0.8
+    p.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="untruncated"):
+        load_scored(batch, state)
