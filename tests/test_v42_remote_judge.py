@@ -110,6 +110,6 @@ def test_reference_reads_v40_manifest_and_hash(tmp_path):
     text, split = load_reference(recovery, "drkernel:0")
     assert text == reference
     assert split == "train"
-    records.write_text(records.read_text() + "\n")
+    records.write_text(records.read_text().replace("drkernel:0", "drkernel:1"))
     with pytest.raises(ValueError, match="manifest SHA"):
         load_reference(recovery, "drkernel:0")
