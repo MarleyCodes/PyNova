@@ -175,7 +175,7 @@ def git(*args):
 
 
 def publish(batch: Path, *, branch="feat/v43-git-review-loop"):
-    if branch not in ("feat/v43-git-review-loop", "feat/v45-20-sample-git-rl-pilot"):
+    if branch not in ("feat/v43-git-review-loop", "feat/v45-20-sample-git-rl-pilot", "feat/v46-grouped-20-rl-pilot"):
         raise ValueError("Publishing to an unapproved branch is not supported")
     root = Path(git("rev-parse", "--show-toplevel")).resolve()
     if Path.cwd().resolve() != root or git("branch", "--show-current") != branch:
@@ -192,14 +192,14 @@ def publish(batch: Path, *, branch="feat/v43-git-review-loop"):
 
 def prepare(batch: Path, recovery: Path, inventory: Path, *, count=20,
             model="qwen2.5-coder:14b-instruct", timeout=300, generator=None,
-            do_publish=False, selected_tasks=None):
+            do_publish=False, selected_tasks=None, allow_repeated_groups=False):
     if batch.exists() or batch.is_symlink() or not batch.parent.is_dir():
         raise ValueError("Batch must be new under an existing directory")
     if not NAME.fullmatch(batch.name) or not 10 <= timeout <= 1800:
         raise ValueError("Bad batch name/timeout")
     available = records(recovery, inventory)
     selected = choose(available, count) if selected_tasks is None else selected_tasks
-    if len(selected) != count or len({x[0]["task_group_id"] for x in selected}) != count:
+    if len(selected) != count or (not allow_repeated_groups and len({x[0]["task_group_id"] for x in selected}) != count):
         raise ValueError("Custom task selection must contain distinct training groups")
     eligible = {row["upstream_id"]: row["source_reference_sha256"] for row, _ in available}
     if any(row["split"] != "train" or eligible.get(row["upstream_id"]) != row["source_reference_sha256"]
