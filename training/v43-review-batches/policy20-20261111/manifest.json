@@ -1,0 +1,1042 @@
+{
+  "batch_id": "policy20-20261111",
+  "checkpoint_revision": "c03e6d358207e414f1eca0bb1891e29f1db0e242",
+  "gpu_benchmarked": false,
+  "judgments": "pending_static_review",
+  "model": "Qwen/Qwen2.5-Coder-7B-Instruct+QLoRA",
+  "policy_adapter_sha256": "fcb81e744032225f132f024afc052a69c2ad40c563e1529d1cf120042861f731",
+  "policy_rollouts_sha256": "8f278b4946de70bbe50071b034ddd3a14246d5d405deaf155df1572d393cc2b7",
+  "policy_sample_count": 20,
+  "policy_training_pilot": "v45_onpolicy_static_feedback_reinforce_v1",
+  "sampling": {
+    "max_new_tokens": 1536,
+    "seed": 20261111,
+    "temperature": 1.0,
+    "top_k": 0,
+    "top_p": 1.0
+  },
+  "score_file_for_review": "scores-v1.jsonl",
+  "scoring_policy": "autokernel_static_review_v1",
+  "selection": "v45_train_only_balanced_moderate_hard_ast_heuristic",
+  "source": "inert_recovered_DRKernel_train",
+  "source_executed": false,
+  "tasks": [
+    {
+      "candidate_path": "01-drkernel-3579/candidate.py",
+      "candidate_sha256": "580585817d92bc2285e3e30511d09ba0e6139b949abac00aa95cf1a7e92c3224",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "01-drkernel-3579",
+      "family": "matrix_attention",
+      "prompt_sha256": "ecb7df2d6afad6101fe1c944f6ca9f929c39fc81f7c319b3435fa623ad8c03aa",
+      "reference_sha256": "18633b523827f0fa5a1b2d26ea482b306d9e373220f342e6cc04cd970303548f",
+      "review_path": "01-drkernel-3579/review.md",
+      "split": "train",
+      "task_group_id": "6871ab9ad33b355ae8be0f414aa7f5a12037d7e575a54e533e1e8240b0cd3390",
+      "task_id": "drkernel:3579"
+    },
+    {
+      "candidate_path": "02-drkernel-6848/candidate.py",
+      "candidate_sha256": "71a5430a5a37a594870fdc3b025467c67388ed83e609b3479d8e24e55bf1cace",
+      "candidate_status": "syntax_valid_not_executed",
+      "challenge_id": "02-drkernel-6848",
+      "family": "matrix_attention",
+      "prompt_sha256": "50bab489bfcd072ed9b4af77d6e9019b95e62a4e3f24263205faf6c1910d1900",
+      "reference_sha256": "d0c65e0786af9cb41613a164007219d1adfabb59362ce11cce368f727ca61c2e",
+      "review_path": "02-drkernel-6848/review.md",
+      "split": "train",
+      "task_group_id": "bb9c032de7e0d09e9506fd7e34e1cf5102fbf413cf7e1e17ec3a38c89465e5ae",
+      "task_id": "drkernel:6848"
+    },
+    {
+      "candidate_path": "03-drkernel-7745/candidate.py",
+      "candidate_sha256": "1f011f4391bf484cd0f8ae72d75fd4021b3cb8a46a3e4ae3ac5477c8a9fdc850",
+      "candidate_status": "syntax_valid_not_executed",
+      "challenge_id": "03-drkernel-7745",
+      "family": "convolution",
+      "prompt_sha256": "1b3c5543686ce9e8f0b8440deec3c7f13aefd1b9922fbe741e54b8f9231ed01f",
+      "reference_sha256": "07ad26395581f32f9997902bd55474262789d3dd13f78e4190d23f4fc1e66254",
+      "review_path": "03-drkernel-7745/review.md",
+      "split": "train",
+      "task_group_id": "e2db6aeb8a644a3586b3d7b59fe6e7c7caf4c44fd4a61da86bdc8035adfb637a",
+      "task_id": "drkernel:7745"
+    },
+    {
+      "candidate_path": "04-drkernel-7678/candidate.py",
+      "candidate_sha256": "fc3cdb2d7482c00c0de599a81c713058dd9d80dfa30ca455be01fe976813f5c3",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "04-drkernel-7678",
+      "family": "convolution",
+      "prompt_sha256": "78afd99160bc637078ca7492a70503f27044a2fabb0d67bb731f590139dde454",
+      "reference_sha256": "de742a47404a0d827da51bc437c9a216516b568b77d86b24101664e7f822d79d",
+      "review_path": "04-drkernel-7678/review.md",
+      "split": "train",
+      "task_group_id": "0aabef84409e2012998057f046160a905014fb252112bd643406c29bbea3c632",
+      "task_id": "drkernel:7678"
+    },
+    {
+      "candidate_path": "05-drkernel-2713/candidate.py",
+      "candidate_sha256": "4be890345caf94c793b5bc2ce6461a53e797542a823e34425d26abc642be582d",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "05-drkernel-2713",
+      "family": "normalization",
+      "prompt_sha256": "47af174fdb37f401cd867bb8c960013b4fb360446c6c1e78e226f1b818cf0826",
+      "reference_sha256": "9b4fc2b776039c7ef0d7fba7b760b97c2f49228ebfa52f3a9b82eb434a9091fd",
+      "review_path": "05-drkernel-2713/review.md",
+      "split": "train",
+      "task_group_id": "974e8739bcbfb30a0fb0df355bf1441514d6264d83de70999aa20b59b6c78261",
+      "task_id": "drkernel:2713"
+    },
+    {
+      "candidate_path": "06-drkernel-6531/candidate.py",
+      "candidate_sha256": "e809aa5693116c1d7af3f27763739b04f4091d9e96b9c5bd57f947b6cb3c0988",
+      "candidate_status": "syntax_valid_not_executed",
+      "challenge_id": "06-drkernel-6531",
+      "family": "normalization",
+      "prompt_sha256": "c61e15424469d63f205657d4f7188f9bf358c878a7486bc91c3af91d105c7e28",
+      "reference_sha256": "9a1e2edd6c005e3594cf89ead45fae1e5081a7230cf09b5d514768af7f05e143",
+      "review_path": "06-drkernel-6531/review.md",
+      "split": "train",
+      "task_group_id": "f5b6b17abafc57969f6e71008784b647ffdef13960161216c2b8cb9a9208ada9",
+      "task_id": "drkernel:6531"
+    },
+    {
+      "candidate_path": "07-drkernel-3669/candidate.py",
+      "candidate_sha256": "46c6ac4a1b1414e3cfb86595793a6d85f1b21cafedebbd574c025ca780dfcae9",
+      "candidate_status": "syntax_valid_not_executed",
+      "challenge_id": "07-drkernel-3669",
+      "family": "reduction",
+      "prompt_sha256": "314c1df65484b73d97d02d47c642c71847e3ebf718ebee76654b5e151d9762ba",
+      "reference_sha256": "2cc05c40d114d4a94b4f9bdf7bb39a5bd1fb9db7efa0f641c9e7853a6b176021",
+      "review_path": "07-drkernel-3669/review.md",
+      "split": "train",
+      "task_group_id": "7ea4af981e266c3569cadf12937ab721e4630b922f409a3a14d9f65659f94661",
+      "task_id": "drkernel:3669"
+    },
+    {
+      "candidate_path": "08-drkernel-5224/candidate.py",
+      "candidate_sha256": "f46b89d71bb653e86d86d704ee28bdd6ef03a819330dfcc1f0f1e885a4d642c5",
+      "candidate_status": "syntax_valid_not_executed",
+      "challenge_id": "08-drkernel-5224",
+      "family": "transform",
+      "prompt_sha256": "5b689828420eb2cdce4b6992583f999ff5c68432f75cc5c9a041e0b09eb72ce9",
+      "reference_sha256": "26437d32ffa381287775f790e58cf3be4ed533d4502b12c116271f7e0bd58ff1",
+      "review_path": "08-drkernel-5224/review.md",
+      "split": "train",
+      "task_group_id": "9c3655ebf668306a4d2be1a4623761e05a7ca04e83416ec0329121c066dab1a5",
+      "task_id": "drkernel:5224"
+    },
+    {
+      "candidate_path": "09-drkernel-5246/candidate.py",
+      "candidate_sha256": "40d14f542f218512bff824cd277c88c83b48e69883dc23d3e084ce51af4e073b",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "09-drkernel-5246",
+      "family": "transform",
+      "prompt_sha256": "aeea29c2964e9b4ab64fafa1011d90d77aa19eaa628db2ec6f350fc73d6a1a5d",
+      "reference_sha256": "0d6671121148ed91cecb1a09c1fe35d56469a88bd730ca587bbaa659a9b85962",
+      "review_path": "09-drkernel-5246/review.md",
+      "split": "train",
+      "task_group_id": "b024b48025684b5b9bd73c4a993e88773980903e5d987c3645d6603d747f7e4a",
+      "task_id": "drkernel:5246"
+    },
+    {
+      "candidate_path": "10-drkernel-5185/candidate.py",
+      "candidate_sha256": "bc548b1aa7113f9626ee55b9a215b68fe11d21a7d654280f60641db395f3e405",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "10-drkernel-5185",
+      "family": "fused_stateful",
+      "prompt_sha256": "6d3a20f5cdae5d10ab2adf8ee7c404977341f4695645e2515d23c41d682439b8",
+      "reference_sha256": "f2435a4b38b19ae8f01a42891610ca19e898b6d8197126e3ebade44b132f1231",
+      "review_path": "10-drkernel-5185/review.md",
+      "split": "train",
+      "task_group_id": "a9c6de9d3ef99a9dc03a16b421cc34d3dadd90d901c351aae7dd998685198f67",
+      "task_id": "drkernel:5185"
+    },
+    {
+      "candidate_path": "11-drkernel-3282/candidate.py",
+      "candidate_sha256": "11db761ffc26092de1563d3fad74b0f601e6ed3d3b3d88dbd4bdd7e7d2d91097",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "11-drkernel-3282",
+      "family": {
+        "callable_init_arguments_lexical": [],
+        "classification": "model_interface_present_unreviewed",
+        "constructor_count": 1,
+        "constructor_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self"
+          ],
+          "vararg": null
+        },
+        "execution_authorized": false,
+        "forward_count": 1,
+        "forward_return_forms_lexical": [
+          "other_expression_unknown_type"
+        ],
+        "forward_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "x"
+          ],
+          "vararg": null
+        },
+        "get_init_inputs_count": 1,
+        "get_inputs_count": 1,
+        "gpu_correctness_verified": false,
+        "has_nn_parameter_lexical": false,
+        "has_register_buffer_lexical": false,
+        "high_risk_calls_lexical": [],
+        "human_reviewed": false,
+        "imports_lexical": [
+          "torch"
+        ],
+        "model_bases_lexical": [
+          "torch.nn.Module"
+        ],
+        "model_count": 1,
+        "module_level_statements_lexical": [],
+        "nn_module_inheritance_lexical": true,
+        "random_calls_lexical": [
+          "torch.randn"
+        ],
+        "reference_executed": false,
+        "reference_sha256": "983c6265479a6ca8003bbbe8d9d6ad309c2a7c6788d1c0b80bf804a2cb733b39",
+        "split": "train",
+        "submodule_calls_lexical": [
+          "torch.nn.Linear"
+        ],
+        "syntax_error": null,
+        "syntax_valid": true,
+        "task_group_id": "bdd97d5362687e16ce204e81436bd9e9739b05a9445a2fb60d473be7646e4a36",
+        "top_level_class_count": 1,
+        "upstream_id": "drkernel:3282"
+      },
+      "prompt_sha256": "a74b9acc85521a26bdb16134f9bfc8e21410b94278880cde00e0a9812dcaf649",
+      "reference_sha256": "983c6265479a6ca8003bbbe8d9d6ad309c2a7c6788d1c0b80bf804a2cb733b39",
+      "review_path": "11-drkernel-3282/review.md",
+      "split": "train",
+      "task_group_id": "bdd97d5362687e16ce204e81436bd9e9739b05a9445a2fb60d473be7646e4a36",
+      "task_id": "drkernel:3282"
+    },
+    {
+      "candidate_path": "12-drkernel-2396/candidate.py",
+      "candidate_sha256": "eff25bcf3fec8a2a1769f1a74c350c964a45e79e0374b182be13e36ae7b82f1d",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "12-drkernel-2396",
+      "family": {
+        "callable_init_arguments_lexical": [],
+        "classification": "model_interface_present_unreviewed",
+        "constructor_count": 1,
+        "constructor_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "in_channels",
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "dilation",
+            "bias"
+          ],
+          "vararg": null
+        },
+        "execution_authorized": false,
+        "forward_count": 1,
+        "forward_return_forms_lexical": [
+          "other_expression_unknown_type"
+        ],
+        "forward_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "x"
+          ],
+          "vararg": null
+        },
+        "get_init_inputs_count": 1,
+        "get_inputs_count": 1,
+        "gpu_correctness_verified": false,
+        "has_nn_parameter_lexical": false,
+        "has_register_buffer_lexical": false,
+        "high_risk_calls_lexical": [],
+        "human_reviewed": false,
+        "imports_lexical": [
+          "torch",
+          "torch.nn"
+        ],
+        "model_bases_lexical": [
+          "nn.Module"
+        ],
+        "model_count": 1,
+        "module_level_statements_lexical": [
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign"
+        ],
+        "nn_module_inheritance_lexical": true,
+        "random_calls_lexical": [
+          "torch.randn"
+        ],
+        "reference_executed": false,
+        "reference_sha256": "db42d426daf7605f4eaa4ba9efd26e141c84e9dd3464059107f6b281206e4ccb",
+        "split": "train",
+        "submodule_calls_lexical": [
+          "torch.nn.Conv1d"
+        ],
+        "syntax_error": null,
+        "syntax_valid": true,
+        "task_group_id": "2b64d269cd51ef84f28b0aa5ea4386d37f94d1e3e2e043ba1285a7c82550de79",
+        "top_level_class_count": 1,
+        "upstream_id": "drkernel:2396"
+      },
+      "prompt_sha256": "5706d4ae4e4104336547d8d0bf20b79e1e3dd7ec11fa1cf69e1edb299cf3552b",
+      "reference_sha256": "db42d426daf7605f4eaa4ba9efd26e141c84e9dd3464059107f6b281206e4ccb",
+      "review_path": "12-drkernel-2396/review.md",
+      "split": "train",
+      "task_group_id": "2b64d269cd51ef84f28b0aa5ea4386d37f94d1e3e2e043ba1285a7c82550de79",
+      "task_id": "drkernel:2396"
+    },
+    {
+      "candidate_path": "13-drkernel-3262/candidate.py",
+      "candidate_sha256": "102c59a4eb5fac3eec5cd033985957885d1fee516aa438a83d1cf2b56d47940d",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "13-drkernel-3262",
+      "family": {
+        "callable_init_arguments_lexical": [],
+        "classification": "model_interface_present_unreviewed",
+        "constructor_count": 1,
+        "constructor_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "input_height",
+            "input_width",
+            "num_groups",
+            "num_channels"
+          ],
+          "vararg": null
+        },
+        "execution_authorized": false,
+        "forward_count": 1,
+        "forward_return_forms_lexical": [
+          "other_expression_unknown_type"
+        ],
+        "forward_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "x"
+          ],
+          "vararg": null
+        },
+        "get_init_inputs_count": 1,
+        "get_inputs_count": 1,
+        "gpu_correctness_verified": false,
+        "has_nn_parameter_lexical": false,
+        "has_register_buffer_lexical": false,
+        "high_risk_calls_lexical": [],
+        "human_reviewed": false,
+        "imports_lexical": [
+          "torch",
+          "torch.nn",
+          "torch.nn.functional"
+        ],
+        "model_bases_lexical": [
+          "nn.Module"
+        ],
+        "model_count": 1,
+        "module_level_statements_lexical": [
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign"
+        ],
+        "nn_module_inheritance_lexical": true,
+        "random_calls_lexical": [
+          "torch.randn"
+        ],
+        "reference_executed": false,
+        "reference_sha256": "c4b8e5447b9280c67e842a3c3a83ee18b8a7ff9ad77481cefc3cb5214c4dc078",
+        "split": "train",
+        "submodule_calls_lexical": [],
+        "syntax_error": null,
+        "syntax_valid": true,
+        "task_group_id": "ec31ca4539287160c841edfb2356f1e9509e688c3106f53f2c604d21174caf3c",
+        "top_level_class_count": 1,
+        "upstream_id": "drkernel:3262"
+      },
+      "prompt_sha256": "89ee171992b69d4b3723cd7df57a22d599a61f4f2f0d73ec36e687442a957e71",
+      "reference_sha256": "c4b8e5447b9280c67e842a3c3a83ee18b8a7ff9ad77481cefc3cb5214c4dc078",
+      "review_path": "13-drkernel-3262/review.md",
+      "split": "train",
+      "task_group_id": "ec31ca4539287160c841edfb2356f1e9509e688c3106f53f2c604d21174caf3c",
+      "task_id": "drkernel:3262"
+    },
+    {
+      "candidate_path": "14-drkernel-1081/candidate.py",
+      "candidate_sha256": "295a45ea47671361e11ea4438979d4899a1901007a70f2bd095308076176e94a",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "14-drkernel-1081",
+      "family": {
+        "callable_init_arguments_lexical": [],
+        "classification": "model_interface_present_unreviewed",
+        "constructor_count": 1,
+        "constructor_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "in_features",
+            "out_features"
+          ],
+          "vararg": null
+        },
+        "execution_authorized": false,
+        "forward_count": 1,
+        "forward_return_forms_lexical": [
+          "other_expression_unknown_type"
+        ],
+        "forward_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "x"
+          ],
+          "vararg": null
+        },
+        "get_init_inputs_count": 1,
+        "get_inputs_count": 1,
+        "gpu_correctness_verified": false,
+        "has_nn_parameter_lexical": false,
+        "has_register_buffer_lexical": false,
+        "high_risk_calls_lexical": [],
+        "human_reviewed": false,
+        "imports_lexical": [
+          "torch",
+          "torch.nn",
+          "torch.nn.functional"
+        ],
+        "model_bases_lexical": [
+          "nn.Module"
+        ],
+        "model_count": 1,
+        "module_level_statements_lexical": [
+          "Assign",
+          "Assign"
+        ],
+        "nn_module_inheritance_lexical": true,
+        "random_calls_lexical": [
+          "torch.randn"
+        ],
+        "reference_executed": false,
+        "reference_sha256": "e4b0755c0525fff89ddd71e19dd3dd131ee47b2a1cbc148ac85a6a9bfd00256b",
+        "split": "train",
+        "submodule_calls_lexical": [
+          "torch.nn.Linear"
+        ],
+        "syntax_error": null,
+        "syntax_valid": true,
+        "task_group_id": "e655ccd77cf395e920761d08422f2d790a7426bbbf6e82719fb2edba6368adc6",
+        "top_level_class_count": 1,
+        "upstream_id": "drkernel:1081"
+      },
+      "prompt_sha256": "d94cba8dd602d3d579f5dc7cda8542ca01958e7339db430d985bd0eafdc10ab6",
+      "reference_sha256": "e4b0755c0525fff89ddd71e19dd3dd131ee47b2a1cbc148ac85a6a9bfd00256b",
+      "review_path": "14-drkernel-1081/review.md",
+      "split": "train",
+      "task_group_id": "e655ccd77cf395e920761d08422f2d790a7426bbbf6e82719fb2edba6368adc6",
+      "task_id": "drkernel:1081"
+    },
+    {
+      "candidate_path": "15-drkernel-2753/candidate.py",
+      "candidate_sha256": "6f15b806b2e42c8b4982c5f532bb4dbd85e50568b96b4cf614c228db4bdab4e6",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "15-drkernel-2753",
+      "family": {
+        "callable_init_arguments_lexical": [],
+        "classification": "model_interface_present_unreviewed",
+        "constructor_count": 1,
+        "constructor_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "shape1",
+            "shape2"
+          ],
+          "vararg": null
+        },
+        "execution_authorized": false,
+        "forward_count": 1,
+        "forward_return_forms_lexical": [
+          "other_expression_unknown_type"
+        ],
+        "forward_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "real1",
+            "imag1",
+            "real2",
+            "imag2"
+          ],
+          "vararg": null
+        },
+        "get_init_inputs_count": 1,
+        "get_inputs_count": 1,
+        "gpu_correctness_verified": false,
+        "has_nn_parameter_lexical": false,
+        "has_register_buffer_lexical": false,
+        "high_risk_calls_lexical": [],
+        "human_reviewed": false,
+        "imports_lexical": [
+          "torch",
+          "torch.nn",
+          "torch.nn.functional"
+        ],
+        "model_bases_lexical": [
+          "nn.Module"
+        ],
+        "model_count": 1,
+        "module_level_statements_lexical": [
+          "Assign",
+          "Assign"
+        ],
+        "nn_module_inheritance_lexical": true,
+        "random_calls_lexical": [
+          "torch.randn"
+        ],
+        "reference_executed": false,
+        "reference_sha256": "d060a3ffd354f5af80d83e680587b94920aa894e5fd1e9d45c27dd3108fe7cd2",
+        "split": "train",
+        "submodule_calls_lexical": [],
+        "syntax_error": null,
+        "syntax_valid": true,
+        "task_group_id": "6763743d938cfe8b3793206c49bcf80720c2db7ada23837b2843a92a80a2e8ed",
+        "top_level_class_count": 1,
+        "upstream_id": "drkernel:2753"
+      },
+      "prompt_sha256": "6e75bb7e9016ad312d7c097569a1c0f8353feb82f902bf3ecbfce89d9ab2e703",
+      "reference_sha256": "d060a3ffd354f5af80d83e680587b94920aa894e5fd1e9d45c27dd3108fe7cd2",
+      "review_path": "15-drkernel-2753/review.md",
+      "split": "train",
+      "task_group_id": "6763743d938cfe8b3793206c49bcf80720c2db7ada23837b2843a92a80a2e8ed",
+      "task_id": "drkernel:2753"
+    },
+    {
+      "candidate_path": "16-drkernel-2778/candidate.py",
+      "candidate_sha256": "6b4a9f3ff68bc106812146c85e93d3138b72713245f90a6c73948d3870e81458",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "16-drkernel-2778",
+      "family": {
+        "callable_init_arguments_lexical": [],
+        "classification": "model_interface_present_unreviewed",
+        "constructor_count": 1,
+        "constructor_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "emb_size",
+            "vocab_size",
+            "hardswish_scale"
+          ],
+          "vararg": null
+        },
+        "execution_authorized": false,
+        "forward_count": 1,
+        "forward_return_forms_lexical": [
+          "other_expression_unknown_type"
+        ],
+        "forward_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "input_mat",
+            "element_values"
+          ],
+          "vararg": null
+        },
+        "get_init_inputs_count": 1,
+        "get_inputs_count": 1,
+        "gpu_correctness_verified": false,
+        "has_nn_parameter_lexical": false,
+        "has_register_buffer_lexical": false,
+        "high_risk_calls_lexical": [],
+        "human_reviewed": false,
+        "imports_lexical": [
+          "torch",
+          "torch.nn"
+        ],
+        "model_bases_lexical": [
+          "nn.Module"
+        ],
+        "model_count": 1,
+        "module_level_statements_lexical": [
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign"
+        ],
+        "nn_module_inheritance_lexical": true,
+        "random_calls_lexical": [
+          "torch.randint"
+        ],
+        "reference_executed": false,
+        "reference_sha256": "166230c093c670231f94822fba1b237963fa33e83bbcc43b632291d008ea6fe7",
+        "split": "train",
+        "submodule_calls_lexical": [
+          "torch.nn.Embedding",
+          "torch.nn.Hardswish"
+        ],
+        "syntax_error": null,
+        "syntax_valid": true,
+        "task_group_id": "bdd5a6a8e214783d722731690c15e19c30fffe0b487313ff75934f89c3ec96af",
+        "top_level_class_count": 1,
+        "upstream_id": "drkernel:2778"
+      },
+      "prompt_sha256": "1d2c1959c28029e1b233da2620342bbea70d8fb040074fb54e329cc1101d6741",
+      "reference_sha256": "166230c093c670231f94822fba1b237963fa33e83bbcc43b632291d008ea6fe7",
+      "review_path": "16-drkernel-2778/review.md",
+      "split": "train",
+      "task_group_id": "bdd5a6a8e214783d722731690c15e19c30fffe0b487313ff75934f89c3ec96af",
+      "task_id": "drkernel:2778"
+    },
+    {
+      "candidate_path": "17-drkernel-7548/candidate.py",
+      "candidate_sha256": "8b5a5b630c1fb95d02cc1a481f996026da5ec5ed7508d668ef53f01dbcfd1718",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "17-drkernel-7548",
+      "family": {
+        "callable_init_arguments_lexical": [],
+        "classification": "model_interface_present_unreviewed",
+        "constructor_count": 1,
+        "constructor_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "in_features",
+            "out_features",
+            "padding"
+          ],
+          "vararg": null
+        },
+        "execution_authorized": false,
+        "forward_count": 1,
+        "forward_return_forms_lexical": [
+          "other_expression_unknown_type"
+        ],
+        "forward_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "x"
+          ],
+          "vararg": null
+        },
+        "get_init_inputs_count": 1,
+        "get_inputs_count": 1,
+        "gpu_correctness_verified": false,
+        "has_nn_parameter_lexical": false,
+        "has_register_buffer_lexical": false,
+        "high_risk_calls_lexical": [],
+        "human_reviewed": false,
+        "imports_lexical": [
+          "torch",
+          "torch.nn",
+          "torch.nn.functional"
+        ],
+        "model_bases_lexical": [
+          "nn.Module"
+        ],
+        "model_count": 1,
+        "module_level_statements_lexical": [
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign"
+        ],
+        "nn_module_inheritance_lexical": true,
+        "random_calls_lexical": [
+          "torch.randn"
+        ],
+        "reference_executed": false,
+        "reference_sha256": "8f0699a741da37db61ef5b8bd309dffd3e7a40ff358b302f0b50745f76bdbc0b",
+        "split": "train",
+        "submodule_calls_lexical": [
+          "torch.nn.Linear",
+          "torch.nn.ZeroPad2d"
+        ],
+        "syntax_error": null,
+        "syntax_valid": true,
+        "task_group_id": "1e8f23f03397a6f4822feeb10c581e8963c3328c185509e1f890d1b76baeb156",
+        "top_level_class_count": 1,
+        "upstream_id": "drkernel:7548"
+      },
+      "prompt_sha256": "050441e9ad096067dbc7adb69138891797089b2f64f118e174ed8c9f8c4c2f23",
+      "reference_sha256": "8f0699a741da37db61ef5b8bd309dffd3e7a40ff358b302f0b50745f76bdbc0b",
+      "review_path": "17-drkernel-7548/review.md",
+      "split": "train",
+      "task_group_id": "1e8f23f03397a6f4822feeb10c581e8963c3328c185509e1f890d1b76baeb156",
+      "task_id": "drkernel:7548"
+    },
+    {
+      "candidate_path": "18-drkernel-871/candidate.py",
+      "candidate_sha256": "53bcf3ae0eb223118efd59092b93a2c41f31cdd3a501d3a8b32c7c825dc5db27",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "18-drkernel-871",
+      "family": {
+        "callable_init_arguments_lexical": [],
+        "classification": "model_interface_present_unreviewed",
+        "constructor_count": 1,
+        "constructor_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "in_channels",
+            "out_channels",
+            "kernel_size",
+            "stride",
+            "padding",
+            "output_padding",
+            "bias_shape",
+            "scaling_factor"
+          ],
+          "vararg": null
+        },
+        "execution_authorized": false,
+        "forward_count": 1,
+        "forward_return_forms_lexical": [
+          "other_expression_unknown_type"
+        ],
+        "forward_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "x"
+          ],
+          "vararg": null
+        },
+        "get_init_inputs_count": 1,
+        "get_inputs_count": 1,
+        "gpu_correctness_verified": false,
+        "has_nn_parameter_lexical": true,
+        "has_register_buffer_lexical": false,
+        "high_risk_calls_lexical": [],
+        "human_reviewed": false,
+        "imports_lexical": [
+          "torch",
+          "torch.nn"
+        ],
+        "model_bases_lexical": [
+          "nn.Module"
+        ],
+        "model_count": 1,
+        "module_level_statements_lexical": [
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign",
+          "Assign"
+        ],
+        "nn_module_inheritance_lexical": true,
+        "random_calls_lexical": [
+          "torch.randn"
+        ],
+        "reference_executed": false,
+        "reference_sha256": "936d340cac366e3c4358231cf5805a0e2ddabcf98c5a341fee1001b77484cf6b",
+        "split": "train",
+        "submodule_calls_lexical": [
+          "torch.nn.ConvTranspose2d"
+        ],
+        "syntax_error": null,
+        "syntax_valid": true,
+        "task_group_id": "cb15a173dd37eace5bd03450d3fab528f0010519e6bfdf25363058693dacbff1",
+        "top_level_class_count": 1,
+        "upstream_id": "drkernel:871"
+      },
+      "prompt_sha256": "ddbcd21d794a31fce2e2cbba44cf0f387fc3d1e0ae9f94343cbd53b6e1001999",
+      "reference_sha256": "936d340cac366e3c4358231cf5805a0e2ddabcf98c5a341fee1001b77484cf6b",
+      "review_path": "18-drkernel-871/review.md",
+      "split": "train",
+      "task_group_id": "cb15a173dd37eace5bd03450d3fab528f0010519e6bfdf25363058693dacbff1",
+      "task_id": "drkernel:871"
+    },
+    {
+      "candidate_path": "19-drkernel-1122/candidate.py",
+      "candidate_sha256": "2a8e9b8beb683bfa2a00a74938dc53f34ea8ee2bc3265c8cbe1c5d8867de31d5",
+      "candidate_status": "syntax_valid_not_executed",
+      "challenge_id": "19-drkernel-1122",
+      "family": {
+        "callable_init_arguments_lexical": [],
+        "classification": "model_interface_present_unreviewed",
+        "constructor_count": 1,
+        "constructor_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "in_features",
+            "out_features"
+          ],
+          "vararg": null
+        },
+        "execution_authorized": false,
+        "forward_count": 1,
+        "forward_return_forms_lexical": [
+          "other_expression_unknown_type"
+        ],
+        "forward_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "x"
+          ],
+          "vararg": null
+        },
+        "get_init_inputs_count": 1,
+        "get_inputs_count": 1,
+        "gpu_correctness_verified": false,
+        "has_nn_parameter_lexical": false,
+        "has_register_buffer_lexical": false,
+        "high_risk_calls_lexical": [],
+        "human_reviewed": false,
+        "imports_lexical": [
+          "torch",
+          "torch.nn"
+        ],
+        "model_bases_lexical": [
+          "nn.Module"
+        ],
+        "model_count": 1,
+        "module_level_statements_lexical": [
+          "Assign",
+          "Assign",
+          "Assign"
+        ],
+        "nn_module_inheritance_lexical": true,
+        "random_calls_lexical": [
+          "torch.randn"
+        ],
+        "reference_executed": false,
+        "reference_sha256": "5b3aa62d7d3c466f98a950fa95a743cb8d7241e08eea3902e10a040ee2ea0455",
+        "split": "train",
+        "submodule_calls_lexical": [
+          "torch.nn.Linear"
+        ],
+        "syntax_error": null,
+        "syntax_valid": true,
+        "task_group_id": "9f514b87983ced691aac708dd6a9b307c6876647c1998ef44f46443b9a684e46",
+        "top_level_class_count": 1,
+        "upstream_id": "drkernel:1122"
+      },
+      "prompt_sha256": "ff49c9dba7f4a62daca7b46a58b66e29bdfd36c55f9efd5bd2f70777ad0f887b",
+      "reference_sha256": "5b3aa62d7d3c466f98a950fa95a743cb8d7241e08eea3902e10a040ee2ea0455",
+      "review_path": "19-drkernel-1122/review.md",
+      "split": "train",
+      "task_group_id": "9f514b87983ced691aac708dd6a9b307c6876647c1998ef44f46443b9a684e46",
+      "task_id": "drkernel:1122"
+    },
+    {
+      "candidate_path": "20-drkernel-1968/candidate.py",
+      "candidate_sha256": "177d7c1cd0d9dccd72792e2010609f70777f9b6db43002b539ee2cbfcf5ec5fa",
+      "candidate_status": "syntax_invalid_not_executed",
+      "challenge_id": "20-drkernel-1968",
+      "family": {
+        "callable_init_arguments_lexical": [],
+        "classification": "model_interface_present_unreviewed",
+        "constructor_count": 1,
+        "constructor_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "embedding_dim"
+          ],
+          "vararg": null
+        },
+        "execution_authorized": false,
+        "forward_count": 1,
+        "forward_return_forms_lexical": [
+          "other_expression_unknown_type"
+        ],
+        "forward_signature": {
+          "async": false,
+          "decorators": [],
+          "keyword_only": [],
+          "keyword_only_required": [],
+          "kwarg": null,
+          "positional_defaults": 0,
+          "positional_only": [],
+          "positional_or_keyword": [
+            "self",
+            "x",
+            "y"
+          ],
+          "vararg": null
+        },
+        "get_init_inputs_count": 1,
+        "get_inputs_count": 1,
+        "gpu_correctness_verified": false,
+        "has_nn_parameter_lexical": false,
+        "has_register_buffer_lexical": false,
+        "high_risk_calls_lexical": [],
+        "human_reviewed": false,
+        "imports_lexical": [
+          "torch",
+          "torch.nn",
+          "torch.nn.functional"
+        ],
+        "model_bases_lexical": [
+          "nn.Module"
+        ],
+        "model_count": 1,
+        "module_level_statements_lexical": [],
+        "nn_module_inheritance_lexical": true,
+        "random_calls_lexical": [
+          "torch.randn"
+        ],
+        "reference_executed": false,
+        "reference_sha256": "ff9466e0dd07b2778e50cde7de8d2f7f6950cf5398266b03050f60e187c8dd07",
+        "split": "train",
+        "submodule_calls_lexical": [],
+        "syntax_error": null,
+        "syntax_valid": true,
+        "task_group_id": "1454579b8e7d4061ba7fcbf8b68f28c4a703db2ab0938b7930c79ff003dab567",
+        "top_level_class_count": 1,
+        "upstream_id": "drkernel:1968"
+      },
+      "prompt_sha256": "1a39b595b5bf990e2d3a027181446e1140de70ab34f6a9b2e0cdf480d40b1edd",
+      "reference_sha256": "ff9466e0dd07b2778e50cde7de8d2f7f6950cf5398266b03050f60e187c8dd07",
+      "review_path": "20-drkernel-1968/review.md",
+      "split": "train",
+      "task_group_id": "1454579b8e7d4061ba7fcbf8b68f28c4a703db2ab0938b7930c79ff003dab567",
+      "task_id": "drkernel:1968"
+    }
+  ],
+  "tokenizer_checkpoint_model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "version": "v43_git_static_review_batch_v1"
+}
