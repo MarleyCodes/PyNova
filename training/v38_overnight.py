@@ -68,8 +68,11 @@ def experiment_plan(*, checkpoint_path, seed=20261111, passes=2,
         raise ValueError("Wall-time budget must be 0.5-24 hours")
     checkpoint = resolve_checkpoint(checkpoint_path)
     tasks = tuple(eligible_ids())
-    if len(tasks) != 50:
-        raise ValueError("Training catalog unexpectedly changed; require 50 tasks")
+    if len(tasks) != 50 or len(set(tasks)) != 50:
+        raise ValueError("Training catalog must contain exactly 50 distinct tasks")
+    from autokernel.task_catalog import BY_ID
+    if any(t not in BY_ID or BY_ID[t].split != "train" for t in tasks):
+        raise ValueError("Only known TRAIN tasks may be used for overnight RL")
     if any(task in RESERVED_RL_HOLDOUT for task in tasks):
         raise ValueError("Reserved holdout contamination")
     shuffled = list(tasks)
