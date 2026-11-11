@@ -194,6 +194,11 @@ def rollout(output, *, tasks, samples=3, seed=42, max_new_tokens=1024, adapter=N
         "checkpoint": checkpoint, "prompts": prompts, "samples": trajectory,
         "initial_adapter_sha256": sha256(
             output / "initial_adapter/adapter_model.safetensors"),
+        "input_adapter_path": (
+            str(Path(adapter).resolve()) if adapter is not None else None),
+        "input_adapter_sha256": (
+            sha256(Path(adapter) / "adapter_model.safetensors")
+            if adapter is not None else None),
         "gpu_training_of_model": True, "generated_kernel_executed": False,
         "rewards_are_structural_not_gpu": True,
     })
