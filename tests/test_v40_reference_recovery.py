@@ -67,7 +67,7 @@ def test_v40_ref_recovery_all_splits_by_pinned_hash(tmp_path):
 
 def test_v40_ref_recovery_rejects_unexpected_changed_source(tmp_path):
     source,rows=_source(tmp_path)
-    rows[0]["original_python_code"] += "\n# changed"
+    rows[0]["original_python_code"] = rows[0]["original_python_code"].replace("torch.relu(x + 0.0)", "torch.sigmoid(x)")
     with pytest.raises(ValueError,match="identity hash"):
         recover(source,tmp_path/"nope",dataset_rows=rows)
     assert not (tmp_path/"nope").exists()
