@@ -192,7 +192,8 @@ def publish(batch: Path, *, branch="feat/v43-git-review-loop"):
 
 def prepare(batch: Path, recovery: Path, inventory: Path, *, count=20,
             model="qwen2.5-coder:14b-instruct", timeout=300, generator=None,
-            do_publish=False, selected_tasks=None, allow_repeated_groups=False):
+            do_publish=False, selected_tasks=None, allow_repeated_groups=False,
+            prompt_template=PROMPT):
     if batch.exists() or batch.is_symlink() or not batch.parent.is_dir():
         raise ValueError("Batch must be new under an existing directory")
     if not NAME.fullmatch(batch.name) or not 10 <= timeout <= 1800:
@@ -227,7 +228,7 @@ def prepare(batch: Path, recovery: Path, inventory: Path, *, count=20,
         task_name = f"{i:02d}-{uid.replace(':', '-')}"
         directory = batch / task_name
         directory.mkdir()
-        prompt = PROMPT + original
+        prompt = prompt_template + original
         try:
             answer = gen(prompt, model, timeout)
             candidate, status = parse_candidate(answer)
