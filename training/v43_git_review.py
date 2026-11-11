@@ -174,8 +174,9 @@ def git(*args):
     return subprocess.check_output(["git", *args], text=True, stderr=subprocess.STDOUT).strip()
 
 
-def publish(batch: Path):
-    branch = "feat/v43-git-review-loop"
+def publish(batch: Path, *, branch="feat/v43-git-review-loop"):
+    if branch not in ("feat/v43-git-review-loop", "feat/v45-20-sample-git-rl-pilot"):
+        raise ValueError("Publishing to an unapproved branch is not supported")
     root = Path(git("rev-parse", "--show-toplevel")).resolve()
     if Path.cwd().resolve() != root or git("branch", "--show-current") != branch:
         raise ValueError("Publish only from repo root on " + branch)
