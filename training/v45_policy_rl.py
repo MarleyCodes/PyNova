@@ -155,7 +155,7 @@ def rollout(*, batch_name: str, count: int = 20, max_new_tokens: int = 1536,
         with torch.no_grad():
             output = model.generate(
                 input_ids=ids, attention_mask=torch.ones_like(ids),
-                do_sample=True, temperature=0.8, top_p=0.95,
+                do_sample=True, temperature=1.0, top_p=1.0, top_k=0,
                 max_new_tokens=max_new_tokens,
                 pad_token_id=tokenizer.eos_token_id,
             )
@@ -201,7 +201,7 @@ def rollout(*, batch_name: str, count: int = 20, max_new_tokens: int = 1536,
         "checkpoint_revision": checkpoint_revision,
         "tokenizer_checkpoint_model": pinned["model"],
         "policy_rollouts_sha256": sha_file(rollouts_path),
-        "sampling": {"seed": seed, "temperature": 0.8, "top_p": 0.95,
+        "sampling": {"seed": seed, "temperature": 1.0, "top_p": 1.0, "top_k": 0,
                      "max_new_tokens": max_new_tokens},
         "score_file_for_review": "scores-v1.jsonl",
         "scoring_policy": "autokernel_static_review_v1",
