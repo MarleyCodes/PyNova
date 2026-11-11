@@ -137,6 +137,9 @@ def rollout(*, batch_name: str, count: int = 20, max_new_tokens: int = 1536,
     state.mkdir(parents=True)
     adapter_dir = state / "initial_adapter"
     model.save_pretrained(adapter_dir, safe_serialization=True)
+    # load_model pins its own initialization seed; reset to the requested
+    # rollout seed AFTER model construction for reproducible sampling.
+    torch.manual_seed(seed)
     adapter_sha = sha_file(adapter_dir / "adapter_model.safetensors")
     checkpoint_revision = pinned["revision"]
     rollouts = []
