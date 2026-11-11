@@ -53,7 +53,7 @@ def hashtext(s):
 
 
 def make_data(root,*,tasks=150,duplicate=True):
-    root.mkdir()
+    root.mkdir(exist_ok=True)
     src=root/"source"
     src.mkdir()
     partition={s:[] for s in ("train","validation","test")}
