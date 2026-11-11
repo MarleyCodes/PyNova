@@ -325,6 +325,51 @@ def run(run_dir, *, checkpoint_path, hours=10, resume=False,
         _save(run_dir / "latest_report.json", report(run_dir))
     summary = report(run_dir)
     _save(run_dir / "latest_report.json", summary)
+    # The completed 50-task TRAIN experiment can be compared to the same
+    # unchanged base model on frozen VALIDATION and TEST tasks. This is
+    # GENERATION ONLY. Actual correctness still needs manual v0.37 approval.
+    # Never launch an evaluation if a full training pass did not complete.
+    remaining = deadline - time.monotonic()
+    heldout = run_dir / "heldout-comparison"
+    if summary["status"] == "completed" and not heldout.exists() and remaining > 20*60:
+        cmd = [
+            sys.executable, "-u", "-m", "training.v38_compare",
+            "generate", "--run-dir", str(run_dir),
+            "--output", str(heldout), "--checkpoint",
+            str(checkpoint_path), "--max-new-tokens", "1024",
+        ]
+        print("Running matched held-out base/adapter GENERATION ONLY "
+              f"(remaining {remaining/60:.1f} min)", flush=True)
+        with (run_dir / "overnight.log").open("a",encoding="utf8") as log:
+            proc = subprocess.Popen(
+                cmd, stdout=log, stderr=subprocess.STDOUT,
+                env={**os.environ, "PYTHONUNBUFFERED":"1"},
+                start_new_session=(os.name == "posix"))
+            try:
+                code = proc.wait(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                if os.name == "posix":
+                    os.killpg(proc.pid, signal.SIGTERM)
+                else:
+                    proc.terminate()
+                try:
+                    proc.wait(timeout=12)
+                except subprocess.TimeoutExpired:
+                    if os.name == "posix":
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    else:
+                        proc.kill()
+                    proc.wait()
+                code = -1
+            if code:
+                print("Held-out comparison incomplete; inspect overnight.log. "
+                      "No automatic GPU correctness execution.", flush=True)
+            else:
+                print("Matched before/after held-out generation completed: "
+                      +str(heldout/"summary.json"),flush=True)
+    elif summary["status"] == "completed":
+        print("Training completed; run held-out comparison separately "
+              "when sufficient GPU time remains.",flush=True)
     print(json.dumps(summary, indent=2), flush=True)
     print("Run logs:", run_dir / "overnight.log")
     print("No candidate code was ever executed; no GPU correctness rewards.")
