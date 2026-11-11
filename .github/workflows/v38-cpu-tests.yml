@@ -1,0 +1,36 @@
+name: v38 overnight structural REINFORCE CPU tests
+
+on:
+  push:
+    branches: [feat/v38-overnight-general-reinforce]
+  pull_request:
+    paths:
+      - 'training/**'
+      - 'tests/**'
+      - 'autokernel/**'
+      - 'scripts/**'
+      - '.github/workflows/v38-cpu-tests.yml'
+
+jobs:
+  safe-offline-reinforce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU-only test dependency
+        run: python -m pip install --disable-pip-version-check pytest
+      - name: Test structural reward, holdout separation, source safety, and baseline regression
+        run: |
+          python -m pytest -q \
+            tests/test_v38_overnight.py \
+            tests/test_v37_general_correctness.py \
+            tests/test_v36_general_validation.py \
+            tests/test_v35_compare.py \
+            tests/test_v35_score.py
+      - name: Verify overnight shell syntax
+        run: bash -n scripts/v38_overnight.sh
