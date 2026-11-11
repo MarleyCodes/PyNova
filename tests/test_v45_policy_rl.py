@@ -186,3 +186,13 @@ def test_rejects_v43_scores_without_v1_policy(tmp_path):
     path.write_text("\n".join(lines) + "\n")
     with pytest.raises(ValueError, match="mandatory"):
         load_scored(batch, state)
+
+def test_full_twenty_example_cpu_mock_review_audit(tmp_path):
+    """Simulates twenty generation/review handoffs without model calls."""
+    batch, state = synthetic_batch(tmp_path, count=20)
+    result = audit(batch, state)
+    assert result["total_candidates"] == 20
+    assert result["scored"] == 20
+    assert result["nonzero_rewards"] == 1
+    assert result["status"] == "ready"
+    assert result["source_executed"] is False
