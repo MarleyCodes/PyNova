@@ -1,0 +1,28 @@
+name: v45 on-policy GitHub review CPU tests
+
+on:
+  push:
+    branches: [feat/v45-20-sample-git-rl-pilot]
+  pull_request:
+    paths:
+      - 'training/v45_policy_rl.py'
+      - 'training/v43_git_review.py'
+      - 'tests/test_v45_policy_rl.py'
+      - 'docs/V45_20_SAMPLE_REINFORCE_PILOT.md'
+      - '.github/workflows/v45-git-rl-cpu.yml'
+
+jobs:
+  pilot-static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pytest only
+        run: python -m pip install pytest
+      - name: Validate 20-example selection, review binding and frozen policy
+        run: python -m pytest -q tests/test_v43_git_review.py tests/test_v44_scoring_contract.py tests/test_v45_policy_rl.py
