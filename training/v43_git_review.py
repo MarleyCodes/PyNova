@@ -287,7 +287,8 @@ def export_rewards(batch: Path, output: Path):
                 or judgment.get("confidence") not in ("low", "medium", "high")
                 or not isinstance(judgment.get("rationale"), str)):
             raise ValueError("Bad score")
-        value = round((c / 10) ** 2 * (0.8 + 0.2 * o / 10), 6)
+        # If optimization=0, copying the reference earns no optimization reward.
+        value = round((c / 10) ** 2 * (o / 10), 6)
         results.append({
             "version": "v43_offline_static_proxy_reward_v1",
             "challenge_id": task["challenge_id"],
