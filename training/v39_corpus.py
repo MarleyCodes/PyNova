@@ -365,12 +365,30 @@ def verify(output):
 
 
 def discover():
+    """Locate the ignored downloaded corpus across Git worktrees.
+
+    Git worktrees share tracked source but NOT ignored training/datasets/.
+    The original v0.34 download can therefore live in an older sibling
+    worktree rather than the new v0.39 worktree. Never silently fall back
+    to a smoke-test dataset.
+    """
     candidates=list(Path("training/datasets").glob("v34---full-*/manifest.json"))
+    sibling_projects=Path.home()/"projects"
+    if sibling_projects.is_dir():
+        candidates.extend(
+            sibling_projects.glob(
+                "autokernel*/training/datasets/v34---full-*/manifest.json"))
+    candidates=[x for x in candidates if x.is_file() and
+                not x.is_symlink() and not x.parent.is_symlink()]
     if not candidates:
-        raise ValueError("Full v0.34 dataset missing. "
-                         "Run bash scripts/v34_curate_data.sh --full first.")
+        raise ValueError("Full v0.34 curated dataset missing in current "
+                         "worktree and ~/projects/autokernel*/training/datasets/. "
+                         "Use --source /absolute/path/to/v34---full-* "
+                         "or run bash scripts/v34_curate_data.sh --full.")
     newest=max(candidates,key=lambda p:p.stat().st_mtime)
-    return newest.parent
+    print("Selected original local full corpus:",newest.parent.resolve(),
+          flush=True)
+    return newest.parent.resolve()
 
 
 def main(argv=None):
