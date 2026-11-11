@@ -110,3 +110,31 @@ further controlled experimentation. It does NOT directly start RL.
   source license before pushing.
 - The pilot is a plumbing and label-quality test, NOT evidence of model
   improvement. Use unseen held-out tasks for eventual model comparisons.
+
+## Approved scoring and safety policy (new reviews)
+
+**All new static reviews must follow `docs/SCORING_POLICY_V1.md`**, and bind
+their labels to `autokernel_static_review_v1` and the exact SHA-256 in
+`docs/SCORING_POLICY_V1.sha256`. The original 20-task pilot files
+`scores.jsonl` and `rewards.jsonl` are pre-rubric historical results.
+
+For new batches, the ChatGPT reviewer saves `scores-v1.jsonl` with the
+mandatory fields and three separate assessments: correctness plausibility,
+optimization plausibility, and execution-risk triage. The reviewer never
+authorizes code execution. The reviewed source is inert.
+
+Export version-bound offline proxy rewards:
+
+    python -m training.v44_scoring_contract \
+      --batch training/v43-review-batches/<batch-name> \
+      --output training/v43-rewards/<batch-name>-v1.jsonl
+
+The export validates the approved policy checksum, IDs, candidate SHA,
+score ceilings, explicit risk classification, and null execution/benchmark
+claims. An `unscorable` result has a null reward and cannot be trained as
+a zero-scored failed candidate. This schema check is NOT a substitute
+for code review and is NOT a safety certification.
+
+Actual GPU correctness and speed measurements are a **separate future step**
+after independent source review and explicit per-candidate local operator
+approval; the v43 Git review loop does not automatically execute candidates.
