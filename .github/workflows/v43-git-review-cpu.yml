@@ -1,0 +1,30 @@
+name: v43 Git review batch CPU tests
+
+on:
+  push:
+    branches: [feat/v43-git-review-loop, feat/v44-scoring-rubric-proposal]
+  pull_request:
+    paths:
+      - 'training/v43_git_review.py'
+      - 'tests/test_v43_git_review.py'
+      - 'training/v44_scoring_contract.py'
+      - 'tests/test_v44_scoring_contract.py'
+      - 'docs/SCORING_POLICY_V1.md'
+      - 'docs/SCORING_POLICY_V1.sha256'
+      - '.github/workflows/v43-git-review-cpu.yml'
+
+jobs:
+  static-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pytest
+        run: python -m pip install pytest
+      - name: CPU-only tests; no Ollama/network/recovered-code execution
+        run: python -m pytest -q tests/test_v43_git_review.py tests/test_v44_scoring_contract.py
