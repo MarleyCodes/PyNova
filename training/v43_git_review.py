@@ -163,6 +163,8 @@ def parse_candidate(raw: str):
     try:
         code = extract_source(raw, allow_surrounding_prose=True)
         ast.parse(code)
+        if not code.strip():
+            raise ValueError("Empty generated candidate")
         return code, "syntax_valid_not_executed"
     except (SyntaxError, ValueError):
         return raw, "syntax_invalid_not_executed"
@@ -196,6 +198,16 @@ def prepare(batch: Path, recovery: Path, inventory: Path, *, count=20,
         raise ValueError("Bad batch name/timeout")
     selected = choose(records(recovery, inventory), count)
     gen = generate if generator is None else generator
+    if generator is None:
+        # Refuse to publish twenty failed attempts when Ollama is unavailable.
+        from urllib.request import urlopen
+        with urlopen("http://localhost:11434/api/tags", timeout=5) as response:
+            tags = json.load(response)
+        available = {item.get("name", item.get("model"))
+                     for item in tags.get("models", []) if isinstance(item, dict)}
+        if model not in available:
+            raise ValueError(f"Ollama model {model!r} is not installed; "
+                             "check 'ollama list' and 'ollama serve'")
     batch.mkdir()
     manifest = {"version": VERSION, "batch_id": batch.name,
                 "model": model, "source": "inert_recovered_DRKernel_train",
