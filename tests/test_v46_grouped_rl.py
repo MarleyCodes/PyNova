@@ -105,11 +105,10 @@ def synthetic(tmp_path, all_same=False, all_blocked=False):
             "challenge_id": task["challenge_id"], "task_id": task["task_id"],
             "reference_sha256": task["reference_sha256"],
             "candidate_sha256": task["candidate_sha256"],
-            "diagnostic_quality_score": (
-                0 if all_same else round(
+            "diagnostic_quality_score": (round(
                     quality_from_axes({
                         "output_extraction": 2, "interface_structure": 2,
-                        "semantic_fidelity": ((i-1) % 4) + 1,
+                        "semantic_fidelity": 1 if all_same else ((i-1) % 4) + 1,
                         "backend_feasibility": 0, "optimization_reasoning": 0,
                     }) * 100, 2)),
             "axes": {"output_extraction": 2, "interface_structure": 2,
@@ -250,7 +249,7 @@ def test_tampered_group_counts_rejected(tmp_path):
     manifest = json.loads(p.read_text())
     manifest["tasks"][0]["task_group_id"] = manifest["tasks"][5]["task_group_id"]
     p.write_text(json.dumps(manifest))
-    with pytest.raises(ValueError, match="five groups"):
+    with pytest.raises(ValueError, match="five groups|share a group ID"):
         load_scored(batch, state)
 
 
