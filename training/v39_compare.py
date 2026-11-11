@@ -19,6 +19,7 @@ from training.v39_rl import _prompt
 
 VERSION="v39_frozen_three_arm_corpus_preflight_v1"
 ARMS=("base","sft","rl")
+DEFAULT_MAX_NEW_TOKENS = 1024
 
 
 def _sha(p):
@@ -95,7 +96,7 @@ def _summary(output, trials):
 
 
 def generate(dataset, output, *, sft_adapter, rl_adapter, checkpoint_path,
-             seed=20261111,per_split=12,max_new_tokens=1024):
+             seed=20261111,per_split=12,max_new_tokens=DEFAULT_MAX_NEW_TOKENS):
     if not 128<=max_new_tokens<=2048:
         raise ValueError("Generation token cap must be 128-2048")
     if output.exists() or output.is_symlink() or not output.parent.is_dir():
@@ -185,7 +186,7 @@ def main(argv=None):
     p.add_argument("--checkpoint",type=Path,default=Path("training/base_checkpoint.json"))
     p.add_argument("--seed",type=int,default=20261111)
     p.add_argument("--per-split",type=int,default=12)
-    p.add_argument("--max-new-tokens",type=int,default=1024)
+    p.add_argument("--max-new-tokens",type=int,default=DEFAULT_MAX_NEW_TOKENS)
     a=p.parse_args(argv)
     if a.command=="report":
         if not a.output:p.error("--output required")

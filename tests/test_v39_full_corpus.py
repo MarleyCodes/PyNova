@@ -316,7 +316,7 @@ def test_overnight_one_hour_budget_reserves_all_phases(tmp_path, monkeypatch):
         assert deadline == 3600
         if label == "SFT":
             minutes = float(command[command.index("--minutes") + 1])
-            assert 5 <= minutes <= 28
+            assert 5 <= minutes <= 27
             adapter = folder / "sft/adapter"
             adapter.mkdir(parents=True)
             weights = adapter / "adapter_model.safetensors"
@@ -327,11 +327,13 @@ def test_overnight_one_hour_budget_reserves_all_phases(tmp_path, monkeypatch):
         elif label == "ON_POLICY_RL_STATIC_PROXY":
             adapter = folder / "rl/final"
             adapter.mkdir(parents=True)
-            (adapter / "adapter_model.safetensors").write_bytes(b"test")
+            weights = adapter / "adapter_model.safetensors"
+            weights.write_bytes(b"test")
             night._save(folder / "rl/final_report.json", {
                 "status": "partial_walltime_budget", "training_groups_visited": 1,
                 "model_generated_trajectories": 2, "optimizer_updates": 1,
                 "gpu_correctness_reward": None, "final_adapter": str(adapter),
+                "final_adapter_sha256": night._sha(weights),
             })
         else:
             assert Path(command[command.index("--rl-adapter") + 1]) == folder / "rl/final"

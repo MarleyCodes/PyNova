@@ -131,7 +131,9 @@ The orchestrator:
   candidate work, and reports progress every 1,000 records and at stage end.
 - Trains the supervised adapter with an approximate 65% wall-budget ceiling.
 - Starts fresh on-policy REINFORCE using the rest of the budget less a
-  held-out-generation reserve of up to 40 minutes and finalization time.
+  held-out generation reserve sized for the selected prompts and three arms,
+  plus finalization time. The 10-hour default reserves about 107 minutes
+  for comparison.
 - Saves `sft/report.json`, intermediate SFT checkpoints, every RL
   exact generated completion/reward and LoRA adapter, plus held-out
   three-arm `heldout/summary.json` after successful generation.

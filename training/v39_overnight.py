@@ -16,13 +16,13 @@ import sys
 import time
 
 from training.rl_pilot import resolve_checkpoint
-from training.v39_compare import _heldouts
+from training.v39_compare import ARMS, DEFAULT_MAX_NEW_TOKENS, _heldouts
 from training.v39_corpus import _cli_progress, discover, prepare, verify
 from training.v39_rl import candidates
 
 VERSION="v39_full_corpus_overnight_v1"
 ROOT=Path("training/v39-runs")
-HOLDOUT_RESERVE_MINUTES=40
+HOLDOUT_TOKENS_PER_SECOND = 12
 
 
 def _read(path):
@@ -202,7 +202,11 @@ def run(*,hours=10,seed=20261111,checkpoint="training/base_checkpoint.json",
     },indent=2),flush=True)
     # Budget splits are deliberate. If SFT finishes early, RL consumes
     # remaining time; reserve a small matched held-out evaluation window.
-    holdout_reserve = min(HOLDOUT_RESERVE_MINUTES, hours * 60 * .2)
+    # Allow for all three model loads and full-length generations. Short
+    # runs still reserve enough of the budget to attempt the training stages.
+    holdout_tokens = 2 * heldout_per_split * len(ARMS) * DEFAULT_MAX_NEW_TOKENS
+    holdout_reserve = min(hours * 60 * .45,
+                          5 + holdout_tokens / (60 * HOLDOUT_TOKENS_PER_SECOND))
     # Leave room for SFT finalization and the last RL prompt/checkpoint.
     sft_minutes = min(hours * 60 * sft_fraction,
                       (deadline - time.monotonic()) / 60 - holdout_reserve - 20)
@@ -239,9 +243,11 @@ def run(*,hours=10,seed=20261111,checkpoint="training/base_checkpoint.json",
         "--seed",str(seed)]
     _phase(run_dir,"ON_POLICY_RL_STATIC_PROXY",rl_command,deadline)
     rl=_read(run_dir/"rl/final_report.json")
+    final_weights = Path(rl["final_adapter"]) / "adapter_model.safetensors"
     if (rl["gpu_correctness_reward"] is not None
-            or not (Path(rl["final_adapter"])/"adapter_model.safetensors").is_file()):
-        raise ValueError("RL report missing or unexpectedly declares GPU correctness")
+            or not final_weights.is_file()
+            or _sha(final_weights) != rl["final_adapter_sha256"]):
+        raise ValueError("RL adapter integrity check failed or report declares GPU correctness")
     eval_command=[
         sys.executable,"-u","-m","training.v39_compare","generate",
         "--dataset",str(run_dir/"corpus"),
