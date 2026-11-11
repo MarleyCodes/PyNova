@@ -16,6 +16,11 @@ This policy is for **STATIC code review only**. No test execution, CUDA
 compilation, GPU benchmark, runtime correctness verification, or speedup is
 claimed. A judgment is a fallible estimate, not a correctness oracle.
 
+**Three independent review outputs:** (1) correctness plausibility,
+(2) optimization plausibility, and (3) **execution-risk triage**. Risk is a
+separate gate, not an ingredient of the optimization reward. A model's
+assessment of risk NEVER authorizes code execution.
+
 Use the same anchors and caps for every task and model. Never grade on a
 curve, rank merely against other batch members, reward complexity for its
 own sake, or silently change the rules.
@@ -46,11 +51,15 @@ own sake, or silently change the rules.
    through the scored entrypoint. Consider launches, intermediate allocations,
    data movement, fusion, arithmetic, parallelism and likely overhead.
    Never invent latency, throughput, speedup, or hardware measurements.
-6. **Evidence and scores**: Record concrete findings first, then apply
+6. **Execution-risk triage**: Apply Section 5A to the complete candidate
+   source, its imports, helpers, initialization and reachable code. Record
+   specific hazards, resource uncertainties and the risk status independently
+   from mathematical correctness. Do not authorize execution.
+7. **Evidence and scores**: Record concrete findings first, then apply
    Section 3 score anchors and Section 4 caps. Include a short rationale,
    specific source locations or code fragments, confidence, and whether
    problems are demonstrated by source logic or only suspected.
-7. **Commit immutable labels**: Write exactly one result per manifest task
+8. **Commit immutable labels**: Write exactly one result per manifest task
    to a new policy-versioned score file. Hash-bind candidate and reference.
    Never replace old scores without a clearly named new review revision.
 
@@ -142,6 +151,77 @@ A candidate can have **C=0, confidence=high**: a clearly identified fatal
 issue. A candidate can have **C=8, confidence=low**: plausibility is not proof.
 Do not set confidence merely by how high the numeric score is.
 
+## 5A. Mandatory execution-risk triage — separate from numeric scores
+
+Every submitted candidate receives one of these **static triage statuses**:
+
+| Status | Meaning | May it automatically execute? |
+|---|---|---|
+| `blocked` | Identified dangerous or clearly uncontrolled behavior (e.g. exfiltration, destructive operations, external process execution, dynamic code loading, or obvious unbounded resource consumption). | **No** |
+| `needs_manual_review` | Suspicious/unknown behavior, GPU pointer arithmetic with unresolved bounds, uncertain imports/dependencies, or resource hazards requiring investigation. | **No** |
+| `no_obvious_risk_identified` | Full submitted source reviewed; no obvious prohibited behavior found. This is **not a safety certification**. | **No** |
+| `not_assessed` | Missing, incomplete or unreadable source; no risk assessment possible. | **No** |
+
+Inspect at least these categories and record concrete findings:
+
+- Host-side file modification/deletion, network access, subprocesses, shell
+  commands, process management, package installation, environment variables,
+  credential access, dynamic `eval`/`exec`/imports and native extensions.
+- Import-time and constructor side effects, transitive dependencies that
+  would run unreviewed code, and execution of data-derived expressions.
+- Unbounded loops, recursion, allocations, thread/process spawning,
+  deliberate device exhaustion, system configuration changes and runaway
+  kernel launches.
+- GPU pointers, unmasked loads/stores, buffer bounds, aliasing, race
+  conditions, launch dimensions, synchronization and other paths that could
+  cause device faults or hang the GPU. An ordinary-looking Triton kernel
+  can still be hazardous.
+- Unexpected operations unrelated to the requested numerical computation,
+  including code hidden in strings, comments or helpers.
+
+Use `blocked` for concrete dangerous behavior, `needs_manual_review` for
+unresolved significant risk, and `no_obvious_risk_identified` only after
+the complete file has been inspected. **An LLM cannot establish that a
+candidate is safe or harmless merely from source review.**
+
+For each candidate record `execution_risk_status`,
+`execution_risk_findings` (list of location + hazard + evidence),
+`static_review_execution_permission=false`, and
+`requires_separate_operator_approval=true`. Risk findings **do not
+silently change** the separate C or O scales; genuine correctness defects
+still follow Section 4.
+
+### Proposed local verification sequence (NOT implemented by this rubric)
+
+1. **Static AI scores + risk triage:** all untrusted code remains inert.
+   A `blocked` or `needs_manual_review` candidate stops here until risk
+   is independently resolved.
+2. **Human/operator approval:** review exact source SHA, trusted task
+   inputs/reference and launch configuration. Explicitly approve a single,
+   bounded evaluation. Neither an AI score nor a passing static gate grants
+   this approval.
+3. **Restricted local correctness testing:** use the existing reviewed
+   evaluation/authorization pathway on the owner's machine, with
+   network/secret restrictions and bounded CPU, RAM, GPU and runtime
+   resources. Evaluate against a trusted reference, on multiple representative
+   shapes, layouts and values. Treat compilation/runtime errors distinctly
+   from numerical mismatches. GPU-enabled Docker is NOT a strong security
+   boundary for hostile arbitrary code; stronger isolation or refusal is
+   appropriate for genuinely untrusted/risky submissions.
+4. **Only after correctness passes:** warm up and benchmark the same exact
+   approved candidate against the trusted baseline under controlled
+   conditions. Report actual latency distributions, speedup and workload
+   identity; never substitute the model's O score for measured performance.
+5. **Separate evidence record:** keep static opinion labels and
+   runtime-verified correctness/benchmark measurements in distinct files,
+   each bound to exact source/test-suite hashes. Do not overwrite proxy
+   rewards with measured facts or claim either is available before it is run.
+
+**Current AutoKernel v0.43 implements only source generation, Git transfer,
+static reviews and offline proxy-reward export. It does NOT automatically
+run scored scripts locally.** This sequence requires a separately reviewed
+implementation and operator decision before any local execution.
+
 ## 6. Required record fields for the approved schema
 
 The exact JSON schema will be implemented **only after approval**.
@@ -155,6 +235,10 @@ Proposed per-task fields:
 - `correctness_score`, `optimization_score`: integers 0–10 when
   scored; otherwise null.
 - `confidence`: high/medium/low.
+- `execution_risk_status`: one of the Section 5A static statuses.
+- `execution_risk_findings`: detailed location/hazard/evidence list.
+- `static_review_execution_permission`: always false.
+- `requires_separate_operator_approval`: always true.
 - `issues`: ordered concrete findings with `severity` (blocker,
   major, minor), `evidence` (source_confirmed / likely /
   unknown), `location` and `description`.
@@ -197,6 +281,7 @@ policy being trained with matching rollout information.
 ## 9. Limits of standardization
 
 A fixed rubric improves auditability and reduces arbitrary scoring drift.
-It cannot make an LLM deterministic or guarantee correctness. Future
-training efficacy still requires independent held-out evaluation and,
-eventually, some actual execution-based validation or benchmarks.
+It cannot make an LLM deterministic, prove correctness or certify safety.
+Execution-based correctness and measured GPU performance remain a separate
+future, explicitly authorized stage and will require independent held-out
+evaluation for training claims.
