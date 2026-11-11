@@ -46,7 +46,7 @@ def _example_kernel(X, Y, N: tl.constexpr, B: tl.constexpr):
     i = tl.program_id(0) * B + tl.arange(0, B)
     x = tl.load(X + i, mask=i < N, other=0)
     tl.store(Y + i, x + 1, mask=i < N)
-class Example(torch.nn.Module):
+class ModelNew(torch.nn.Module):
     def forward(self, x):
         y = torch.empty_like(x)
         n = x.numel()
