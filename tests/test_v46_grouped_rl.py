@@ -25,7 +25,8 @@ def make_inventory(tmp_path, n=8):
     for i in range(n):
         original = (
             "import torch\nimport torch.nn as nn\n"
-            "class Model(nn.Module):\n"
+            + "# documented data/test contract\n" * 12
+            + "class Model(nn.Module):\n"
             "    def __init__(self): super().__init__()\n"
             "    def forward(self, x):\n"
             f"        return torch.relu(x * {i+1}.0) + torch.sigmoid(x)\n"
