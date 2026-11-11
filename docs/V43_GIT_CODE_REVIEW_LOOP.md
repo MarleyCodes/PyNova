@@ -87,7 +87,9 @@ a clearly stated generation failure; this is not an execution-tested failure.
       --output training/v43-rewards/pilot-20-20261111.jsonl
 
 The exported reward combines plausibility scores:
-    (correctness/10)^2 * (0.8 + 0.2 * optimization/10)
+    (correctness/10)^2 * (optimization/10)
+
+A correct but unoptimized PyTorch copy earns no optimization reward.
 
 The export checks task IDs, the exact candidate SHA-256 and strict evidence
 type. This JSONL contains **offline proxy reward labels** suitable for
