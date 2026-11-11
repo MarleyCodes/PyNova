@@ -144,6 +144,16 @@ def _verified_batch(run_dir, batch, previous_adapter):
             or rollout["task_ids"] != batch["tasks"]
             or rollout["samples_per_task"] != batch["samples"]):
         raise ValueError("Batch tasks or policy changed during resume")
+    if previous_adapter is None:
+        if (rollout.get("input_adapter_path") is not None
+                or rollout.get("input_adapter_sha256") is not None):
+            raise ValueError("First batch unexpectedly used a prior adapter")
+    else:
+        if (rollout.get("input_adapter_path") !=
+                str(previous_adapter.resolve())
+                or rollout.get("input_adapter_sha256") !=
+                _sha(previous_adapter / "adapter_model.safetensors")):
+            raise ValueError("Batch adapter lineage differs from preceding batch")
     scores = _read(folder / "scores.json")
     if (scores.get("rollout_sha256") != _sha(folder / "rollout.json")
             or scores.get("rows") != _scored_rows(folder, rollout)
