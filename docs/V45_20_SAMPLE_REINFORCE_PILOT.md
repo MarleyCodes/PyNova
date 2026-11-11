@@ -45,6 +45,8 @@ The command publishes just these source/review/trajectory files to the
 
 The full sampled token sequences are retained because a later
 REINFORCE update must use the *exact actions* sampled from the policy.
+Sampling uses temperature=1, top_p=1 and top_k=0 so the rollout action
+distribution matches the model log-probabilities used for the single update.
 The original LoRA weights are saved **locally only** in:
 
     training/v45-local-state/policy20-20261111/initial_adapter/
