@@ -239,6 +239,12 @@ def load_scored(batch: Path, state: Path):
     if (manifest.get("policy_training_pilot") != VERSION
             or manifest.get("score_file_for_review") != "scores-v1.jsonl"):
         raise ValueError("Batch lacks approved v45 rollout provenance")
+    sampling = manifest.get("sampling", {})
+    if (not isinstance(sampling, dict)
+            or sampling.get("temperature") != 1.0
+            or sampling.get("top_p") != 1.0
+            or sampling.get("top_k") != 0):
+        raise ValueError("RL samples must use the untruncated frozen model distribution")
     local = read_json(state / "policy_state.json")
     if (local.get("version") != VERSION
             or local.get("batch_name") != manifest.get("batch_id")
