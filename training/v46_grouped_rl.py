@@ -268,7 +268,7 @@ def rollout(*, batch_name: str, count: int = 20, max_new_tokens: int = 1536,
     manifest = prepare(batch, recovery, inventory, count=count,
                        model="Qwen/Qwen2.5-Coder-7B-Instruct+QLoRA",
                        generator=sample, do_publish=False,
-                       selected_tasks=selected, allow_repeated_groups=True)
+                       selected_tasks=selected, allow_repeated_groups=True, prompt_template=PROMPT)
     if len(rollouts) != count:
         raise ValueError(f"Only {len(rollouts)}/{count} complete policy samples; "
                          "do not publish the incomplete batch")
