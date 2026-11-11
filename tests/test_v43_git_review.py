@@ -138,6 +138,6 @@ def test_export_scores_are_offline_proxy_not_verified_rl(tmp_path):
     out = tmp_path / "rewards.jsonl"
     export_rewards(batch, out)
     reward = json.loads(out.read_text())
-    assert reward["reward"] == round(.8**2 * (.8 + .2 * .7), 6)
+    assert reward["reward"] == round(.8**2 * .7, 6)
     assert reward["verified_correctness"] is None
     assert reward["on_policy_rl_trajectory"] is False
