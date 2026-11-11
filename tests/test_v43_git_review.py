@@ -24,7 +24,7 @@ def fixture(tmp_path, n=5):
         source = (
             "import torch\nimport torch.nn as nn\n"
             + ("# synthetic inert reference payload\n" * 10)
-            "class Model(nn.Module):\n"
+            + "class Model(nn.Module):\n"
             "    def __init__(self): super().__init__()\n"
             "    def forward(self, x):\n"
             f"        return torch.relu(x + {i}.0) * torch.sigmoid(x)\n"
