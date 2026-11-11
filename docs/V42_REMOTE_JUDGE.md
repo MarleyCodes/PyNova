@@ -7,7 +7,7 @@ local Qwen model. This is an intentionally narrow prototype.
 ## What it does
 
 - Sends an existing recovered DR.Kernel reference and a candidate's source
-  text to the OpenAI Responses API model \`gpt-5.6-sol\` (high reasoning).
+  text to the OpenAI Responses API model `gpt-5.6-sol` (high reasoning).
 - Gets structured JSON with a likely-correct/likely-incorrect/uncertain
   verdict, correctness plausibility score (0–10), estimated optimization
   score (0–10), confidence and short issue explanations.
@@ -16,12 +16,12 @@ local Qwen model. This is an intentionally narrow prototype.
   speed, or approve an RL reward. The numeric scores are model opinions.
 - Makes **one paid request per CLI invocation**; no background loops/batches.
 
-GPT-5.6's requested API model is \`gpt-5.6-sol\`; \`gpt-5.6\` is an alias.
+GPT-5.6's requested API model is `gpt-5.6-sol`; `gpt-5.6` is an alias.
 Requires API access and billing **separate from ChatGPT subscriptions**.
 
 ## One-candidate test (WSL)
 
-\`\`\`bash
+```bash
 cd ~/projects/autokernel-v40
 git fetch origin
 git merge --ff-only origin/feat/v42-openai-remote-judge
@@ -44,16 +44,16 @@ python -m training.v42_remote_judge \
   --output training/v42-judgments/drkernel-0-first.json
 
 unset OPENAI_API_KEY
-\`\`\`
+```
 
 For simple self-authored code instead of a recovered record:
 
-\`\`\`bash
+```bash
 python -m training.v42_remote_judge \
   --reference-file /path/to/reference.py \
   --candidate /path/to/candidate.py \
   --output training/v42-judgments/local-001.json
-\`\`\`
+```
 
 The output path must not exist already. Failed/incomplete/refused API
 responses yield **no score file**. The script has no CUDA dependency.
