@@ -15,7 +15,10 @@ import subprocess
 import sys
 import time
 
-from training.v39_corpus import discover, prepare, verify
+from training.rl_pilot import resolve_checkpoint
+from training.v39_compare import _heldouts
+from training.v39_corpus import _cli_progress, discover, prepare, verify
+from training.v39_rl import candidates
 
 VERSION="v39_full_corpus_overnight_v1"
 ROOT=Path("training/v39-runs")
@@ -55,6 +58,7 @@ def status(run_dir):
         "verified_GPU_correctness":False,
         "verified_GPU_performance":False,
         "all_generated_code_executed":False,
+        "generated_code_executed":False,
     }
     if (run_dir/"corpus/manifest.json").is_file():
         data=verify(run_dir/"corpus")
@@ -75,6 +79,8 @@ def status(run_dir):
         report=_read(run_dir/"rl/final_report.json")
         result["rl_status"]=report["status"]
         result["rl_training_groups"]=report["training_groups_visited"]
+        result["rl_training_prompts_visited"]=report.get("training_prompts_visited")
+        result["rl_training_prompts_available"]=report.get("training_prompts_available")
         result["rl_trajectories"]=report["model_generated_trajectories"]
         result["rl_updates"]=report["optimizer_updates"]
     if (run_dir/"heldout/summary.json").is_file():
@@ -100,7 +106,7 @@ def _phase(run_dir, label, command, deadline):
             start_new_session=(os.name=="posix"))
         try:
             code=process.wait(timeout=remaining)
-        except subprocess.TimeoutExpired:
+        except (subprocess.TimeoutExpired, KeyboardInterrupt) as exc:
             if os.name=="posix":
                 os.killpg(process.pid,signal.SIGTERM)
             else:
@@ -113,12 +119,25 @@ def _phase(run_dir, label, command, deadline):
                 else:
                     process.kill()
                 process.wait()
+            if isinstance(exc, KeyboardInterrupt):
+                raise
             raise TimeoutError(f"{label} hit global time budget; "
-                               "inspect night.log and completed checkpoint")
+                               "inspect night.log and completed checkpoint") from exc
         if code:
             raise RuntimeError(f"{label} failed with exit={code}. "
                                f"Inspect {log} for the actual error.")
     print(f"[{label}] finished | elapsed log: {log}",flush=True)
+
+
+def _check_runtime(checkpoint):
+    resolve_checkpoint(checkpoint)
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from peft import PeftModel
+    import bitsandbytes
+
+    if not torch.cuda.is_available():
+        raise RuntimeError("CUDA required for QLoRA warm-up and REINFORCE")
 
 
 def run(*,hours=10,seed=20261111,checkpoint="training/base_checkpoint.json",
@@ -132,7 +151,7 @@ def run(*,hours=10,seed=20261111,checkpoint="training/base_checkpoint.json",
     if (not 1<=hours<=24 or not .3<=sft_fraction<=.85
             or not 10<=sft_max_steps<=10000
             or not 512<=sft_max_tokens<=4096
-            or not 1<=rl_max_tasks<=20000):
+            or not 1<=rl_max_tasks<=20000 or not 1<=heldout_per_split<=64):
         raise ValueError("Invalid GPU training resource budget")
     source=Path(source) if source else discover()
     original=_read(source/"manifest.json")
@@ -140,6 +159,7 @@ def run(*,hours=10,seed=20261111,checkpoint="training/base_checkpoint.json",
         raise ValueError("Only full, unlimited v0.34 downloads are accepted")
     if set(original.get("sources",[])) != {"drkernel","sakana_cuda"}:
         raise ValueError("Expected complete two-source downloaded corpus")
+    _check_runtime(checkpoint)
     run_dir=Path(output) if output else ROOT/(
         "full-"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
     if run_dir.exists() or run_dir.is_symlink():
@@ -155,7 +175,7 @@ def run(*,hours=10,seed=20261111,checkpoint="training/base_checkpoint.json",
         "hours":hours,"seed":seed,"SFT_budget_fraction":sft_fraction,
         "SFT_max_optimizer_steps":sft_max_steps,
         "SFT_max_tokens":sft_max_tokens,
-        "RL_max_task_groups":rl_max_tasks,
+        "RL_max_training_prompts":rl_max_tasks,
         "heldout_per_split":heldout_per_split,
         "GPU_generated_code_execution":"PROHIBITED",
         "data_gpu_correctness_verification":"NOT_AVAILABLE",
@@ -164,7 +184,9 @@ def run(*,hours=10,seed=20261111,checkpoint="training/base_checkpoint.json",
     }
     _save(run_dir/"manifest.json",manifest)
     # This audit is CPU only. A failed audit prevents GPU training.
-    prepared=prepare(source,run_dir/"corpus",seed=seed)
+    prepared=prepare(source,run_dir/"corpus",seed=seed,progress=_cli_progress)
+    available = candidates(run_dir / "corpus", seed=seed)
+    _heldouts(run_dir / "corpus", seed=seed, per_split=heldout_per_split)
     if (prepared["splits"]["train"]["drkernel_sft_eligible"]<30
             or prepared["splits"]["validation"]["drkernel_sft_eligible"]<4):
         raise ValueError("Not enough verified-manifest DR.Kernel SFT examples")
@@ -176,10 +198,16 @@ def run(*,hours=10,seed=20261111,checkpoint="training/base_checkpoint.json",
         "validation":prepared["splits"]["validation"],
         "test":prepared["splits"]["test"],
         "quality":prepared["quality_counts"],
+        "RL_training_prompts_available":len(available),
     },indent=2),flush=True)
     # Budget splits are deliberate. If SFT finishes early, RL consumes
     # remaining time; reserve a small matched held-out evaluation window.
-    sft_minutes=hours*60*sft_fraction
+    holdout_reserve = min(HOLDOUT_RESERVE_MINUTES, hours * 60 * .2)
+    # Leave room for SFT finalization and the last RL prompt/checkpoint.
+    sft_minutes = min(hours * 60 * sft_fraction,
+                      (deadline - time.monotonic()) / 60 - holdout_reserve - 20)
+    if sft_minutes < 5:
+        raise TimeoutError("Insufficient time after audit for all training phases")
     sft_command=[
         sys.executable,"-u","-m","training.v39_sft","train",
         "--dataset",str(run_dir/"corpus"),
@@ -196,12 +224,10 @@ def run(*,hours=10,seed=20261111,checkpoint="training/base_checkpoint.json",
             or _sha(run_dir/"sft/adapter/adapter_model.safetensors")!=sft["adapter_sha256"]):
         raise ValueError("SFT adapter missing or integrity invalid")
     remaining=(deadline-time.monotonic())/60
-    rl_minutes=remaining-HOLDOUT_RESERVE_MINUTES
-    if rl_minutes<10:
-        print("Not enough reserved time for RL; preserved SFT model. "
-              "Launch RL separately from its adapter later.",flush=True)
-        print(json.dumps(status(run_dir),indent=2),flush=True)
-        return run_dir
+    rl_minutes = remaining - holdout_reserve - 5
+    if rl_minutes < 5:
+        raise TimeoutError(f"Insufficient time for RL and held-out comparison; "
+                           f"SFT adapter preserved in {run_dir}")
     rl_command=[
         sys.executable,"-u","-m","training.v39_rl","run",
         "--dataset",str(run_dir/"corpus"),
@@ -216,22 +242,16 @@ def run(*,hours=10,seed=20261111,checkpoint="training/base_checkpoint.json",
     if (rl["gpu_correctness_reward"] is not None
             or not (Path(rl["final_adapter"])/"adapter_model.safetensors").is_file()):
         raise ValueError("RL report missing or unexpectedly declares GPU correctness")
-    if (deadline-time.monotonic())/60 >= 10:
-        eval_command=[
-            sys.executable,"-u","-m","training.v39_compare","generate",
-            "--dataset",str(run_dir/"corpus"),
-            "--output",str(run_dir/"heldout"),
-            "--sft-adapter",str(run_dir/"sft/adapter"),
-            "--rl-adapter",rl["final_adapter"],
-            "--checkpoint",str(checkpoint),
-            "--per-split",str(heldout_per_split),
-            "--seed",str(seed)]
-        try:
-            _phase(run_dir,"MATCHED_HELDOUT_STATIC_ONLY",eval_command,deadline)
-        except TimeoutError:
-            print("Time budget reached during held-out generation. "
-                  "Source snapshots remain inert; do not treat partial output "
-                  "as a completed comparison.",flush=True)
+    eval_command=[
+        sys.executable,"-u","-m","training.v39_compare","generate",
+        "--dataset",str(run_dir/"corpus"),
+        "--output",str(run_dir/"heldout"),
+        "--sft-adapter",str(run_dir/"sft/adapter"),
+        "--rl-adapter",rl["final_adapter"],
+        "--checkpoint",str(checkpoint),
+        "--per-split",str(heldout_per_split),
+        "--seed",str(seed)]
+    _phase(run_dir,"MATCHED_HELDOUT_STATIC_ONLY",eval_command,deadline)
     print(json.dumps(status(run_dir),indent=2),flush=True)
     print("Log:",run_dir/"night.log",flush=True)
     return run_dir

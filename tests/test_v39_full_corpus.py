@@ -228,3 +228,118 @@ def test_v39_source_files_parse_and_no_dynamic_execution():
     source=(root/"training/v39_reward.py").read_text()
     assert "ast.parse(source)" in source
     assert "training_reward_is_verified_correctness" in source
+
+
+def test_near_duplicate_cache_and_bounded_progress(monkeypatch):
+    calls = []
+    original = corpus._prompt_features
+
+    def features(prompt):
+        calls.append(prompt)
+        return original(prompt)
+
+    monkeypatch.setattr(corpus, "_prompt_features", features)
+    base = " ".join(f"token{i}" for i in range(80))
+    variants = [base, base.upper(), base + "!", base + " another"]
+    rows = [
+        {"source": "drkernel", "messages": [{"content": prompt}]}
+        for prompt in variants
+    ] * 2500
+    uf = corpus.UnionFind(len(rows))
+    stats = corpus.Counter()
+    progress = []
+    corpus._near_groups(rows, uf, .9, stats, progress.append)
+    assert len(calls) == 3
+    assert len({uf.find(i) for i in range(len(rows))}) == 1
+    assert stats["near_candidate_posting_visits"] <= 4
+    assert stats["near_candidate_pairs_checked"] == 1
+    assert len(progress) == 11
+
+
+def test_dense_near_duplicate_index_fails_at_posting_budget(monkeypatch):
+    monkeypatch.setattr(corpus, "MAX_POSTING_VISITS", 3)
+    # A constant signature deliberately sends unrelated features to hot buckets.
+    class Hash:
+        def digest(self):
+            return bytes(8)
+
+    monkeypatch.setattr(corpus.hashlib, "blake2b", lambda *args, **kwargs: Hash())
+    rows = [
+        {"source": "drkernel", "messages": [{"content":
+            " ".join(f"token{i}_{j}" for j in range(30))}]}
+        for i in range(10)
+    ]
+    with pytest.raises(ValueError, match="posting budget"):
+        corpus._near_groups(rows, corpus.UnionFind(len(rows)), .9, corpus.Counter(), None)
+
+
+def test_rl_uses_distinct_prompts_even_when_reference_group_matches(monkeypatch):
+    rows = []
+    for i in range(22):
+        rows.append({
+            "id": str(i), "source": "drkernel",
+            "task_group_id": str(max(1, i)),
+            "messages": [{"content": f"Generate a Triton kernel for task number {i}"}],
+        })
+    rows.append({**rows[0], "id": "repeat"})
+    monkeypatch.setattr(rl, "verify", lambda _: None)
+    monkeypatch.setattr(rl, "_iterate", lambda _: iter(rows))
+    selected = rl.candidates("unused")
+    assert len(selected) == 22
+    assert len({item["group"] for item in selected}) == 21
+    assert {item["id"] for item in selected} == {str(i) for i in range(22)}
+
+
+def test_discovers_dataset_in_registered_worktree(tmp_path, monkeypatch):
+    worktree = tmp_path / "worktree with spaces"
+    dataset = worktree / "training/datasets/v34---full-fixture"
+    dataset.mkdir(parents=True)
+    (dataset / "manifest.json").write_text("{}")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(corpus.Path, "home", lambda: tmp_path)
+    result = corpus.subprocess.CompletedProcess(
+        args=[], returncode=0, stdout=f"worktree {worktree}\0HEAD deadbeef\0\0".encode()
+    )
+    monkeypatch.setattr(corpus.subprocess, "run", lambda *args, **kwargs: result)
+    assert corpus.discover() == dataset.resolve()
+
+
+def test_overnight_one_hour_budget_reserves_all_phases(tmp_path, monkeypatch):
+    source = make_data(tmp_path)
+    run_dir = tmp_path / "run"
+    phases = []
+    monkeypatch.setattr(night, "_check_runtime", lambda _: None)
+    monkeypatch.setattr(night.time, "monotonic", lambda: 0)
+
+    def phase(folder, label, command, deadline):
+        phases.append(label)
+        assert deadline == 3600
+        if label == "SFT":
+            minutes = float(command[command.index("--minutes") + 1])
+            assert 5 <= minutes <= 28
+            adapter = folder / "sft/adapter"
+            adapter.mkdir(parents=True)
+            weights = adapter / "adapter_model.safetensors"
+            weights.write_bytes(b"test")
+            night._save(folder / "sft/report.json", {
+                "status": "complete", "adapter_sha256": night._sha(weights),
+            })
+        elif label == "ON_POLICY_RL_STATIC_PROXY":
+            adapter = folder / "rl/final"
+            adapter.mkdir(parents=True)
+            (adapter / "adapter_model.safetensors").write_bytes(b"test")
+            night._save(folder / "rl/final_report.json", {
+                "status": "partial_walltime_budget", "training_groups_visited": 1,
+                "model_generated_trajectories": 2, "optimizer_updates": 1,
+                "gpu_correctness_reward": None, "final_adapter": str(adapter),
+            })
+        else:
+            assert Path(command[command.index("--rl-adapter") + 1]) == folder / "rl/final"
+            (folder / "heldout").mkdir()
+            night._save(folder / "heldout/summary.json", {"status": "complete"})
+
+    monkeypatch.setattr(night, "_phase", phase)
+    assert night.run(hours=1, output=run_dir, source=source, seed=42,
+                     heldout_per_split=1, acknowledge_unverified=True) == run_dir
+    assert phases == ["SFT", "ON_POLICY_RL_STATIC_PROXY", "MATCHED_HELDOUT_STATIC_ONLY"]
+    assert night.status(run_dir)["generated_code_executed"] is False

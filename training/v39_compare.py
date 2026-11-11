@@ -34,7 +34,7 @@ def _save(path, value):
 
 
 def _heldouts(dataset,seed=20261111,per_split=12):
-    manifest=verify(dataset)
+    verify(dataset)
     if not 1<=per_split<=64:
         raise ValueError("Held-out tasks per split must be 1-64")
     selected=[]
@@ -85,6 +85,8 @@ def _summary(output, trials):
     return {
         "version":VERSION,
         "tasks_expected_per_arm":trials,
+        "status":("complete" if all(arm["outputs"] == trials for arm in result.values())
+                  else "partial"),
         "models":result,
         "task_alignment":"same held-out prompts, greedy decoding, pinned base",
         "GPU_candidate_execution":False,

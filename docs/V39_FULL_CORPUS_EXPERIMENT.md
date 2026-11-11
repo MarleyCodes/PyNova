@@ -70,8 +70,10 @@ that the model learned to predict reference text more easily. They do
 ## Stage 3 — new on-policy RL from the downloaded corpus prompts
 
 `training.v39_rl` loads the saved SFT adapter, samples **fresh**
-stochastic solutions for distinct TRAIN DR.Kernel reference task groups,
-and computes per-task centered, AST-deduplicated REINFORCE advantages.
+stochastic solutions for distinct eligible TRAIN DR.Kernel prompts,
+and computes per-prompt centered, AST-deduplicated REINFORCE advantages.
+The default prompt cap covers the full local eligible pool. Reports track
+prompts selected and visited separately, since the time budget can stop the pass early.
 One policy update may occur per five-task batch. New rollouts are generated
 only after prior policy updates; original teacher completions are not
 misrepresented as on-policy samples.
@@ -96,8 +98,8 @@ exist. GPU-enabled Docker is not a strong adversarial isolation boundary.
 
 ## Stage 4 — matched held-out structural comparison
 
-If time remains, three independently loaded policies generate the same
-greedy completions on selected DR.Kernel validation/test prompts:
+Three independently loaded policies generate greedy completions for the same
+selected DR.Kernel validation and test prompts:
 original base, supervised adapter, and subsequent RL adapter. This
 evaluates structural feedback **only**, never GPU correctness.
 
@@ -108,39 +110,31 @@ experiment; repeated seeds and a trusted oracle are future work.
 
 ## Run on your RTX 5080
 
-In WSL Ubuntu:
+Stop any previous audit with Ctrl+C in its original terminal. In the
+existing v0.39 WSL worktree, update the branch and start the complete
+sequence if you accept the upstream data and provenance limitations.
+Leave Windows awake and the WSL terminal open.
 
 ```bash
-cd ~/projects/autokernel-v38
-git fetch origin
-git worktree add ../autokernel-v39 origin/feat/v39-full-corpus-training
-cd ~/projects/autokernel-v39
-source ~/projects/autokernel/.venv/bin/activate
-bash scripts/v39_overnight.sh --tests
-bash scripts/v39_overnight.sh --audit
-```
-
-The audit displays the **real full downloaded corpus counts**. Review
-any provenance and quality warnings before training.
-
-If you agree to train locally on externally reported, not independently
-verified source data, launch the GPU experiment in a foreground WSL
-terminal that stays open, with Windows kept awake:
-
-```bash
-bash scripts/v39_overnight.sh --start --hours 10 \
-  --acknowledge-unverified-data
+cd ~/projects/autokernel-v39 &&
+git fetch origin &&
+git switch feat/v39-full-corpus-training &&
+git merge --ff-only origin/feat/v39-full-corpus-training &&
+bash scripts/v39_overnight.sh --start --hours 10 --acknowledge-unverified-data
 ```
 
 The orchestrator:
 - Creates `training/v39-runs/full-<UTC>/`.
-- Rechecks the complete local download hashes and writes the full audit.
+- Finds the full download across registered Git worktrees and the WSL
+  projects directory, rechecks its hashes, and writes the audit and splits.
+- Caches normalized prompt features and shingle hashes, bounds SimHash
+  candidate work, and reports progress every 1,000 records and at stage end.
 - Trains the supervised adapter with an approximate 65% wall-budget ceiling.
 - Starts fresh on-policy REINFORCE using the rest of the budget less a
-  40-minute held-out-generation reserve.
+  held-out-generation reserve of up to 40 minutes and finalization time.
 - Saves `sft/report.json`, intermediate SFT checkpoints, every RL
   exact generated completion/reward and LoRA adapter, plus held-out
-  three-arm `heldout/summary.json` if time remains.
+  three-arm `heldout/summary.json` after successful generation.
 - Preserves prior work after timeout/failure, reports partial progress
   honestly, and does **not** attempt unattended GPU execution of kernels.
 

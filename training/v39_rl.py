@@ -5,7 +5,6 @@ approved or run on a GPU. The GPU is used only by Qwen for inference and
 LoRA optimization. Rewards are static proxy penalties, NOT correctness.
 """
 import argparse
-from collections import Counter
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -16,7 +15,7 @@ import time
 from autokernel.ollama import extract_source
 from training.rl_pilot import load_model, nll, resolve_checkpoint
 from training.rl_v2_policy import syntax_fingerprint, v2_weight_plan
-from training.v39_corpus import _iterate, verify
+from training.v39_corpus import _iterate, _text, verify
 from training.v39_reward import assess, VERSION as REWARD_VERSION
 
 VERSION="v39_drkernel_on_policy_static_proxy_v1"
@@ -48,11 +47,12 @@ def candidates(dataset, *, seed=20261111):
             "id":row["id"],"group":group,"user_task":prompt,
             "source":"drkernel","original_response_is_inert":True,
         }
-        if group not in chosen or item["id"]<chosen[group]["id"]:
-            chosen[group]=item
+        key = _text(prompt)
+        if key not in chosen or item["id"] < chosen[key]["id"]:
+            chosen[key] = item
     selected=list(chosen.values())
     random.Random(seed).shuffle(selected)
-    if len(selected)<20:
+    if len({item["group"] for item in selected}) < 20:
         raise ValueError("Need at least 20 eligible distinct training groups")
     return selected
 
@@ -76,7 +76,7 @@ def _plan(samples):
     weight_plan={}
     informative=0
     for i,row in enumerate(samples):
-        all_groups.setdefault(row["group"],[]).append((i,row))
+        all_groups.setdefault(row.get("example_id", row["group"]), []).append((i, row))
     for group,entries in all_groups.items():
         rows=[{
             "syntax_fingerprint":syntax_fingerprint(
@@ -115,7 +115,7 @@ def _checkpoint(model, output, batch_no, results):
 
 
 def train(dataset, output, *, adapter, checkpoint_path, minutes=180,
-          max_tasks=1000,batch_tasks=5,samples_per_task=2,
+          max_tasks=20000,batch_tasks=5,samples_per_task=2,
           max_new_tokens=768,seed=20261111,lr=1e-6):
     if not (5<=minutes<=24*60 and 2<=batch_tasks<=10
             and 2<=samples_per_task<=4 and 1<=max_tasks<=20000
@@ -131,7 +131,7 @@ def train(dataset, output, *, adapter, checkpoint_path, minutes=180,
         raise ValueError("Missing pinned SFT or earlier adapter safetensors")
     available=candidates(dataset,seed=seed)
     selected=available[:max_tasks]
-    manifest=verify(dataset)
+    start = time.monotonic()
     checkpoint=resolve_checkpoint(checkpoint_path)
     import torch
     if not torch.cuda.is_available():
@@ -144,8 +144,10 @@ def train(dataset, output, *, adapter, checkpoint_path, minutes=180,
         "checkpoint":checkpoint,
         "initial_adapter":str(adapter.resolve()),
         "initial_adapter_sha256":sha(adapter/"adapter_model.safetensors"),
-        "train_problem_groups_available":len(available),
-        "unique_groups_selected":len(selected),
+        "train_problem_groups_available":len({item["group"] for item in available}),
+        "unique_groups_selected":len({item["group"] for item in selected}),
+        "training_prompts_available":len(available),
+        "training_prompts_selected":len(selected),
         "max_new_tokens":max_new_tokens,
         "samples_per_task":samples_per_task,
         "batch_tasks":batch_tasks,
@@ -165,11 +167,11 @@ def train(dataset, output, *, adapter, checkpoint_path, minutes=180,
     params=[p for p in model.parameters() if p.requires_grad]
     optimizer=torch.optim.AdamW(params,lr=lr,weight_decay=0.)
     torch.manual_seed(seed)
-    start=time.monotonic()
     total=0
     updates=0
     total_clean=0
     tested_groups=set()
+    prompts_visited = 0
     last_checkpoint=None
     batches=0
     for begin in range(0,len(selected),batch_tasks):
@@ -181,6 +183,8 @@ def train(dataset, output, *, adapter, checkpoint_path, minutes=180,
         model.eval()
         model.config.use_cache=True
         for item in batch:
+            if (batches or rows) and time.monotonic() - start >= minutes * 60:
+                break
             text=_prompt(item)
             prefix=tokenizer.apply_chat_template(
                 [{"role":"user","content":text}],
@@ -216,6 +220,10 @@ def train(dataset, output, *, adapter, checkpoint_path, minutes=180,
                     "feedback":feedback,
                     "finished_before_budget":tokens[-1]==tokenizer.eos_token_id,
                 })
+        if not rows:
+            break
+        completed_prompts = len(rows) // samples_per_task
+        prompts_visited += completed_prompts
         # Persist exact on-policy samples BEFORE updating model; never rerun
         # them as if sampled under an updated policy.
         sample_path=output/f"batch-{batches+1:05d}-samples.json"
@@ -226,7 +234,8 @@ def train(dataset, output, *, adapter, checkpoint_path, minutes=180,
         weights,informative=_plan(rows)
         model.config.use_cache=False
         if weights:
-            model.train()
+            # The adapter has zero dropout. Keep the sampling forward mode
+            # for the differentiated log probabilities as well.
             optimizer.zero_grad(set_to_none=True)
             for idx,weight in weights.items():
                 item=rows[idx]
@@ -264,7 +273,7 @@ def train(dataset, output, *, adapter, checkpoint_path, minutes=180,
             "output_gpu_executed":False,
         }
         dump(output/f"batch-{batches:05d}-report.json",event)
-        print(f"RL batch {batches} tasks={len(batch)} "
+        print(f"RL batch {batches} tasks={completed_prompts} "
               f"scored={len(rows)} clean={event['structural_clean']} "
               f"update={bool(weights)} elapsed_min="
               f"{(time.monotonic()-start)/60:.1f}",flush=True)
@@ -272,12 +281,13 @@ def train(dataset, output, *, adapter, checkpoint_path, minutes=180,
         raise ValueError("No completed RL batch")
     result={
         **data,
-        "status":("completed_selected_problems" if len(tested_groups)==len(selected)
+        "status":("completed_selected_problems" if prompts_visited == len(selected)
                   else "partial_walltime_budget"),
         "batches_completed":batches,
         "optimizer_updates":updates,
         "training_groups_visited":len(tested_groups),
-        "training_groups_total":len(selected),
+        "training_groups_total":data["unique_groups_selected"],
+        "training_prompts_visited":prompts_visited,
         "model_generated_trajectories":total,
         "structurally_clean":total_clean,
         "structurally_clean_rate":total_clean/total,
@@ -294,6 +304,7 @@ def train(dataset, output, *, adapter, checkpoint_path, minutes=180,
     print(json.dumps({
         "status":result["status"],"batches":batches,"updates":updates,
         "unique_training_groups":len(tested_groups),
+        "training_prompts_visited":prompts_visited,
         "static_proxy_trajectories":total,
         "static_clean":total_clean,
         "final_adapter":str(last_checkpoint),
@@ -311,7 +322,8 @@ def main(argv=None):
     p.add_argument("--checkpoint",type=Path,
                    default=Path("training/base_checkpoint.json"))
     p.add_argument("--minutes",type=float,default=180)
-    p.add_argument("--max-tasks",type=int,default=1000)
+    p.add_argument("--max-tasks",type=int,default=20000,
+                   help="Maximum distinct training prompts to select")
     p.add_argument("--batch-tasks",type=int,default=5)
     p.add_argument("--samples-per-task",type=int,default=2)
     p.add_argument("--max-new-tokens",type=int,default=768)
@@ -321,8 +333,9 @@ def main(argv=None):
     if a.action=="plan":
         prepared=candidates(a.dataset,seed=a.seed)
         print(json.dumps({
-            "train_unique_groups":len(prepared),
-            "selected_groups":min(a.max_tasks,len(prepared)),
+            "train_unique_groups":len({item["group"] for item in prepared}),
+            "training_prompts_available":len(prepared),
+            "training_prompts_selected":min(a.max_tasks,len(prepared)),
             "planned_rollouts":min(a.max_tasks,len(prepared))*a.samples_per_task,
             "gpu_correctness_reward_available":False,
             "generated_source_execution":False,

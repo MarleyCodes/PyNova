@@ -10,16 +10,19 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 import hashlib
 import json
-import math
 from pathlib import Path
-import random
 import re
+import subprocess
+import sys
 
 from autokernel.data_curation import SOURCES
 from training.v34_sft_train import code_only, normalize
 
 VERSION = "v39_full_corpus_group_split_v1"
 MAX_JSONL_BYTES = 2_000_000_000
+MAX_POSTING_VISITS = 12_000_000
+POSTING_VISITS_PER_PROMPT = 1500
+PROGRESS_INTERVAL = 1000
 SPLITS = ("train", "validation", "test")
 TOKEN = re.compile(r"[a-z][a-z0-9_]*|\d+", re.I)
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -47,26 +50,109 @@ def _text(value):
     return " ".join(value.replace("\r\n", "\n").lower().split()) if isinstance(value, str) else ""
 
 
-def _tokens(value):
-    return TOKEN.findall(_text(value))
-
-
-def _shingles(value, width=5):
-    words = _tokens(value)
+def _prompt_features(normalized):
+    words = TOKEN.findall(normalized)
     if len(words) < 24:
-        return set()
-    return set(" ".join(words[i:i + width])
-               for i in range(len(words) - width + 1))
+        return len(words), frozenset()
+    shingles = frozenset(" ".join(words[i:i + 5]) for i in range(len(words) - 4))
+    return len(words), shingles
 
 
-def _simhash(shingles):
-    weights = [0]*64
-    for shingle in shingles:
-        h = int.from_bytes(hashlib.blake2b(
-            shingle.encode("utf8"), digest_size=8).digest(), "little")
-        for bit in range(64):
-            weights[bit] += 1 if (h >> bit) & 1 else -1
-    return sum((1 << bit) for bit, weight in enumerate(weights) if weight > 0)
+def _progress(callback, label, done, total):
+    if callback is not None and (done == total or done % PROGRESS_INTERVAL == 0):
+        callback(f"{label}: {done:,}/{total:,} rows")
+
+
+def _cli_progress(message):
+    print(message, file=sys.stderr, flush=True)
+
+
+def _near_groups(rows, uf, threshold, stats, progress):
+    # Cache one feature set per normalized prompt. Coalesce identical features
+    # within a source before indexing so repeated prompts cannot flood postings.
+    prompt_cache = {}
+    features = {}
+    for i, row in enumerate(rows):
+        prompt = _text(row["messages"][0]["content"])
+        if prompt not in prompt_cache:
+            prompt_cache[prompt] = _prompt_features(prompt)
+        words, shingles = prompt_cache[prompt]
+        if len(shingles) >= 12:
+            key = (row["source"], words, shingles)
+            if key in features:
+                if uf.union(i, features[key]):
+                    stats["near_duplicate_group_joins"] += 1
+            else:
+                features[key] = i
+        _progress(progress, "Cache prompt features", i + 1, len(rows))
+
+    # Use four 16-bit SimHash bands to screen candidates. Check real Jaccard
+    # only once per pair, even when the pair shares several bands.
+    width = max((len(key[2]).bit_length() for key in features), default=1)
+    # Pack 64 independent vote counters into an integer. Each lane is wide
+    # enough to sum one vote per shingle without carrying into the next lane.
+    byte_votes = [
+        sum(((byte >> bit) & 1) << (bit * width) for bit in range(8))
+        for byte in range(256)
+    ]
+    hash_cache = {}
+    posting_budget = min(MAX_POSTING_VISITS, POSTING_VISITS_PER_PROMPT * len(features))
+    max_difference_ratio = (1 - threshold) / (1 + threshold)
+    mask = (1 << width) - 1
+    postings = defaultdict(list)
+    indexed = {}
+    visits = 0
+    comparisons = 0
+    for done, ((source, words, shingles), i) in enumerate(features.items(), 1):
+        size = len(shingles)
+        votes = 0
+        fingerprint = 0
+        for shingle in shingles:
+            if shingle not in hash_cache:
+                hashed = hashlib.blake2b(shingle.encode("utf8"), digest_size=8).digest()
+                packed_votes = sum(byte_votes[byte] << (offset * 8 * width)
+                                   for offset, byte in enumerate(hashed))
+                slot = int.from_bytes(hashed[:2], "little") % 8192
+                hash_cache[shingle] = packed_votes, slot
+            packed_votes, slot = hash_cache[shingle]
+            votes += packed_votes
+            fingerprint |= 1 << slot
+        signature = sum(1 << bit for bit in range(64)
+                        if ((votes >> (bit * width)) & mask) > size // 2)
+        keys = [(source, band, (signature >> (16 * band)) & 65535)
+                for band in range(4)]
+        candidates = set()
+        for key in keys:
+            bucket = postings[key]
+            visits += len(bucket)
+            if visits > posting_budget:
+                raise ValueError("Near-duplicate posting budget exceeded; "
+                                 "no leakage-controlled split was produced")
+            candidates.update(bucket)
+        for j in candidates:
+            if uf.find(i) == uf.find(j):
+                continue
+            other_words, other, other_fingerprint = indexed[j]
+            other_size = len(other)
+            if (min(words, other_words) / max(words, other_words) < .75
+                    or min(size, other_size) / max(size, other_size) < threshold):
+                continue
+            # Each differing bit requires at least one differing shingle.
+            # Hash collisions only lower this bound on symmetric difference.
+            if ((fingerprint ^ other_fingerprint).bit_count()
+                    > (size + other_size) * max_difference_ratio + 1):
+                continue
+            comparisons += 1
+            overlap = len(shingles & other)
+            if overlap / (size + other_size - overlap) >= threshold and uf.union(i, j):
+                stats["near_duplicate_group_joins"] += 1
+        indexed[i] = (words, shingles, fingerprint)
+        for key in keys:
+            postings[key].append(i)
+        _progress(progress, "Check near duplicates", done, len(features))
+
+    stats["near_candidate_posting_visits"] = visits
+    stats["near_candidate_pairs_checked"] = comparisons
 
 
 def _family(prompt):
@@ -135,6 +221,7 @@ def _audit_input(source):
     if manifest.get("performance_reward_eligible") is not False:
         raise ValueError("External dataset is not an independently verified GPU reward source")
     rows = []
+    groups = {}
     for partition in SPLITS:
         part = manifest.get("splits",{}).get(partition)
         path = source/(partition+".jsonl")
@@ -160,20 +247,21 @@ def _audit_input(source):
             rows.append(row)
         if local_count != part.get("examples") or len(group_count) != part.get("task_groups"):
             raise ValueError("Original manifest record/group counts disagree: "+partition)
-    groups = {p: {r["task_group_id"] for r in _iterate(source/(p+".jsonl"))}
-              for p in SPLITS}
+        groups[partition] = group_count
     if any(groups[a]&groups[b] for i,a in enumerate(SPLITS) for b in SPLITS[i+1:]):
         raise ValueError("Original split already leaks exact reference task groups")
     return manifest,rows
 
 
-def analyze(source, *, seed=20261111, near_threshold=0.90):
+def analyze(source, *, seed=20261111, near_threshold=0.90, progress=None):
     if not .80 <= near_threshold <= 1.0:
         raise ValueError("Near-duplicate Jaccard threshold must be 0.80-1")
+    if progress is not None:
+        progress("Verify source manifest and split hashes")
     manifest, rows = _audit_input(source)
     stats=Counter()
     family_counts=defaultdict(Counter)
-    for row in rows:
+    for done, row in enumerate(rows, 1):
         src=row["source"]
         stats["raw_records"] += 1
         stats["source:"+src] += 1
@@ -193,6 +281,8 @@ def analyze(source, *, seed=20261111, near_threshold=0.90):
         if row.get("metadata",{}).get("local_correctness_verified") is True:
             stats["locally_verified_records"] += 1
 
+        _progress(progress, "Audit source records", done, len(rows))
+
     uf = UnionFind(len(rows))
     seen={}
     for i,row in enumerate(rows):
@@ -200,8 +290,9 @@ def analyze(source, *, seed=20261111, near_threshold=0.90):
         answer = row["messages"][-1]["content"]
         keys = [("reference_group",row["task_group_id"]),
                 ("prompt",digest(_text(prompt).encode("utf8")))]
-        if len(_text(answer))>=120:
-            keys.append(("answer",digest(_text(answer).encode("utf8"))))
+        answer = _text(answer)
+        if len(answer) >= 120:
+            keys.append(("answer", digest(answer.encode("utf8"))))
         for key in keys:
             if key in seen:
                 if uf.union(i,seen[key]):
@@ -209,43 +300,7 @@ def analyze(source, *, seed=20261111, near_threshold=0.90):
             else:
                 seen[key]=i
 
-    # LSH candidate generation: 4 x 16-bit windows; verify real 5-gram
-    # Jaccard before merging. Approximate detection, not exhaustive.
-    # The held-out data remain closed even if additional unseen
-    # semantic near-duplicates exist.
-    bands=defaultdict(list)
-    comparisons=0
-    for i,row in enumerate(rows):
-        # Across sources, CUDA C++ versus Triton prompts have different
-        # interface conventions. Exact group keys above still merge them.
-        source_id=row["source"]
-        shingles=_shingles(row["messages"][0]["content"])
-        if len(shingles)<12:
-            continue
-        signature=_simhash(shingles)
-        candidates=set()
-        for band in range(4):
-            key=(source_id,band,(signature>>(16*band))&65535)
-            candidates.update(bands[key])
-        for j in candidates:
-            comparisons+=1
-            if comparisons>2_000_000:
-                raise ValueError("Near-duplicate candidate budget exceeded; "
-                                 "do not claim a leakage-controlled split")
-            other=rows[j]
-            words_a=len(_tokens(row["messages"][0]["content"]))
-            words_b=len(_tokens(other["messages"][0]["content"]))
-            if min(words_a,words_b)/max(words_a,words_b)<0.75:
-                continue
-            other_set=_shingles(other["messages"][0]["content"])
-            overlap=len(shingles&other_set)
-            if overlap/max(1,len(shingles|other_set))>=near_threshold:
-                if uf.union(i,j):
-                    stats["near_duplicate_group_joins"]+=1
-        for band in range(4):
-            key=(source_id,band,(signature>>(16*band))&65535)
-            bands[key].append(i)
-    stats["near_candidate_pairs_checked"]=comparisons
+    _near_groups(rows, uf, near_threshold, stats, progress)
 
     components=defaultdict(list)
     for i in range(len(rows)):
@@ -271,9 +326,11 @@ def analyze(source, *, seed=20261111, near_threshold=0.90):
         "unique_original_reference_task_groups":len(
             {r["task_group_id"] for r in rows}),
         "conservative_connected_task_groups":len(components),
-        "split_strategy":"group_union_reference_hash_exact_prompt_answer_plus_approx_near_v1",
+        "split_strategy":"group_union_reference_hash_exact_prompt_answer_plus_approx_near_cached_v2",
         "approximate_near_duplicate_detection":True,
         "near_prompt_jaccard_threshold":near_threshold,
+        "near_candidate_strategy":"same_source_four_16_bit_simhash_bands",
+        "near_candidate_posting_budget_per_unique_feature":POSTING_VISITS_PER_PROMPT,
         "split_ratios_target":{"train":0.85,"validation":0.10,"test":0.05},
         "quality_counts":dict(sorted(stats.items())),
         "family_counts":{k:dict(sorted(v.items())) for k,v in family_counts.items()},
@@ -298,11 +355,11 @@ def analyze(source, *, seed=20261111, near_threshold=0.90):
     return summary,result
 
 
-def prepare(source, output, *, seed=20261111, near_threshold=0.90):
+def prepare(source, output, *, seed=20261111, near_threshold=0.90, progress=None):
     output=Path(output)
     if output.exists() or output.is_symlink() or not output.parent.is_dir():
         raise ValueError("Output must be a new directory with an existing parent")
-    audit,partitions=analyze(source,seed=seed,near_threshold=near_threshold)
+    audit,partitions=analyze(source, seed=seed, near_threshold=near_threshold, progress=progress)
     if sum(len(v) for v in partitions.values())!=audit["verified_source_record_count"]:
         raise AssertionError("Lost or duplicated rows")
     # Exact group and prompt overlap are impossible under connected partitioning.
@@ -313,6 +370,8 @@ def prepare(source, output, *, seed=20261111, near_threshold=0.90):
         if any(groups[a]&groups[b] for i,a in enumerate(SPLITS)
                for b in SPLITS[i+1:]):
             raise AssertionError("Exact task or prompt leakage after resplitting")
+    if progress is not None:
+        progress("Write grouped train, validation and test splits")
     output.mkdir(exist_ok=False)
     split_stats={}
     for partition in SPLITS:
@@ -372,7 +431,18 @@ def discover():
     worktree rather than the new v0.39 worktree. Never silently fall back
     to a smoke-test dataset.
     """
-    candidates=list(Path("training/datasets").glob("v34---full-*/manifest.json"))
+    roots = {Path.cwd()}
+    try:
+        worktrees = subprocess.run(
+            ["git", "worktree", "list", "--porcelain", "-z"],
+            capture_output=True, check=True, timeout=5,
+        )
+        roots.update(Path(entry[9:].decode("utf8")) for entry in worktrees.stdout.split(b"\0")
+                     if entry.startswith(b"worktree "))
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        pass
+    candidates = [manifest for root in roots for manifest in
+                  (root / "training/datasets").glob("v34---full-*/manifest.json")]
     sibling_projects=Path.home()/"projects"
     if sibling_projects.is_dir():
         candidates.extend(
@@ -385,9 +455,8 @@ def discover():
                          "worktree and ~/projects/autokernel*/training/datasets/. "
                          "Use --source /absolute/path/to/v34---full-* "
                          "or run bash scripts/v34_curate_data.sh --full.")
-    newest=max(candidates,key=lambda p:p.stat().st_mtime)
-    print("Selected original local full corpus:",newest.parent.resolve(),
-          flush=True)
+    newest=max(candidates,key=lambda p:(p.stat().st_mtime, str(p)))
+    _cli_progress(f"Selected original local full corpus: {newest.parent.resolve()}")
     return newest.parent.resolve()
 
 
@@ -405,16 +474,16 @@ def main(argv=None):
     else:
         source=a.source or discover()
         if a.command=="audit":
-            report,_=analyze(source,seed=a.seed,near_threshold=a.near_threshold)
+            report,_=analyze(source,seed=a.seed,near_threshold=a.near_threshold, progress=_cli_progress)
         else:
             if a.output is None: p.error("--output required")
             report=prepare(source,a.output,seed=a.seed,
-                           near_threshold=a.near_threshold)
+                           near_threshold=a.near_threshold, progress=_cli_progress)
     print(json.dumps(report,indent=2,sort_keys=True))
     if a.command!="verify":
         print("NOTE: Upstream reference Python bodies were not retained "
               "in v0.34 JSONL; no GPU correctness tests are derivable "
-              "from this corpus alone.",flush=True)
+              "from this corpus alone.",file=sys.stderr,flush=True)
 
 
 if __name__=="__main__":

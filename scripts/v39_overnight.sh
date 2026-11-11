@@ -3,9 +3,17 @@
 # NEVER runs downloaded/generated Triton/CUDA candidate programs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PY="$HOME/projects/autokernel/.venv/bin/python"
-[[ -x "$PY" ]] || PY=".venv/bin/python"
-[[ -x "$PY" ]] || { echo "Missing AutoKernel Python venv" >&2; exit 2; }
+if [[ -n "${AUTOKERNEL_PYTHON:-}" ]]; then
+  PY="$AUTOKERNEL_PYTHON"
+elif [[ -x .venv/bin/python ]]; then
+  PY=".venv/bin/python"
+else
+  PY="$HOME/projects/autokernel/.venv/bin/python"
+fi
+[[ -x "$PY" ]] || {
+  echo "Missing AutoKernel Python venv. Set AUTOKERNEL_PYTHON to its Python executable." >&2
+  exit 2
+}
 MODE="${1:---audit}"
 if (( $# )); then shift; fi
 case "$MODE" in
@@ -23,7 +31,8 @@ case "$MODE" in
       tests/test_v39_full_corpus.py \
       tests/test_v38_overnight.py \
       tests/test_v37_general_correctness.py \
-      tests/test_v36_general_validation.py
+      tests/test_v36_general_validation.py \
+      tests/test_v35_compare.py
     ;;
   --start)
     "$PY" -u -m training.v39_overnight run "$@"

@@ -123,6 +123,7 @@ def train(dataset,output,*,checkpoint_path,minutes=420,steps=2000,
         raise ValueError("Invalid SFT resource bounds")
     if output.exists() or output.is_symlink() or not output.parent.is_dir():
         raise ValueError("SFT output must be new; existing runs are immutable")
+    start = time.monotonic()
     audit=preflight(dataset,min_gain=min_gain)
     checkpoint=resolve_checkpoint(checkpoint_path)
     import torch
@@ -178,7 +179,6 @@ def train(dataset,output,*,checkpoint_path,minutes=420,steps=2000,
     params=[p for p in model.parameters() if p.requires_grad]
     optimizer=torch.optim.AdamW(params,lr=lr,weight_decay=0.01)
     loss_records=[]
-    start=time.monotonic()
     seen_groups=set()
     observed_ids=set()
     completed=0
