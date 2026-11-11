@@ -76,7 +76,7 @@ def make_data(root,*,tasks=150,duplicate=True):
             "messages":[
                 {"role":"user","content":prompt},
                 {"role":"assistant","content":(
-                    base_answer if source=="drkernel"
+                    (base_answer+"\n# example "+str(i)) if source=="drkernel"
                     else "extern \"C\" __global__ void kernel() {}")}
             ],
             "metadata":{
