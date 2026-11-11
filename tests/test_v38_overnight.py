@@ -153,7 +153,7 @@ def test_inert_source_output_and_v35_review_compatibility(tmp_path):
     root.mkdir()
     task=compare.PRIMARY_TASKS[0]
     row=compare._record(root,task,"base",
-                        "def candidate(x):\\n    return x\\n",
+                        "def candidate(x):\n    return x\n",
                         17,True)
     assert row["gpu_correctness"]=="not_tested"
     assert row["gpu_performance"]=="not_measured"
