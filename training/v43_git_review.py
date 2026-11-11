@@ -192,12 +192,19 @@ def publish(batch: Path, *, branch="feat/v43-git-review-loop"):
 
 def prepare(batch: Path, recovery: Path, inventory: Path, *, count=20,
             model="qwen2.5-coder:14b-instruct", timeout=300, generator=None,
-            do_publish=False):
+            do_publish=False, selected_tasks=None):
     if batch.exists() or batch.is_symlink() or not batch.parent.is_dir():
         raise ValueError("Batch must be new under an existing directory")
     if not NAME.fullmatch(batch.name) or not 10 <= timeout <= 1800:
         raise ValueError("Bad batch name/timeout")
-    selected = choose(records(recovery, inventory), count)
+    available = records(recovery, inventory)
+    selected = choose(available, count) if selected_tasks is None else selected_tasks
+    if len(selected) != count or len({x[0]["task_group_id"] for x in selected}) != count:
+        raise ValueError("Custom task selection must contain distinct training groups")
+    eligible = {row["upstream_id"]: row["source_reference_sha256"] for row, _ in available}
+    if any(row["split"] != "train" or eligible.get(row["upstream_id"]) != row["source_reference_sha256"]
+           for row, _ in selected):
+        raise ValueError("Custom task selection contains unverified or held-out references")
     gen = generate if generator is None else generator
     if generator is None:
         # Refuse to publish twenty failed attempts when Ollama is unavailable.
