@@ -93,22 +93,18 @@ def test_empty_case_does_not_need_triton_launch():
 def test_harness_identity_binds_backend_tracer(tmp_path, monkeypatch):
     from autokernel import native_runner
     run = setup_run(tmp_path)
-    old_hash = native_runner.harness_hash()
+    original = Path.read_bytes
     tracer = Path(native_runner.__file__).with_name("native_backend_trace.py")
-    old = tracer.read_bytes()
-    real_read = native_runner.regular
 
-    def changed_bytes(path, *args, **kwargs):
-        if Path(path) == tracer:
-            return old + b"\n# test: simulated tracer edit\n"
-        return real_read(path, *args, **kwargs)
+    def simulated_edit(self):
+        data = original(self)
+        return data + b"\\n# mock tracer edit\\n" if self == tracer else data
 
-    # The approval hash must include the tracer; no file is actually modified.
-    monkeypatch.setattr(native_runner, "regular", changed_bytes)
-    # native_runner.harness_hash reads direct Path.read_bytes, so simulate the
-    # change through a copied reader on Path if necessary.
     assert "native_backend_trace.py" in native_runner.SUPPORT
-    assert old_hash == json.loads((run / "native_approval.json").read_text())["harness_sha256"]
+    monkeypatch.setattr(Path, "read_bytes", simulated_edit)
+    with pytest.raises(ValueError, match="evaluator changed"):
+        verify(run)
+
 
 def test_source_edit_revokes(tmp_path):
     run = setup_run(tmp_path)
