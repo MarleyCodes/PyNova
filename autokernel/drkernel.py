@@ -1,11 +1,90 @@
 """Default generation/optimization. Outputs inert source; never imports it."""
 import argparse
+import ast
 import json
 from pathlib import Path
 import re
+import sys
 from .native_contracts import TASKS, prompt, validate_source, digest, repair_feedback
 
 PROFILE = Path(__file__).parent / "model_profiles/drkernel_v1.json"
+
+
+class ResponseError(ValueError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def extract_response(raw):
+    """Select a whole raw module or exactly one closed Python fence; never execute."""
+    source = raw.strip()
+    if not source:
+        raise ResponseError("empty_response", "The model returned no source")
+    # Parse raw Python first so Markdown inside Python strings stays intact.
+    try:
+        ast.parse(source)
+    except SyntaxError:
+        pass
+    else:
+        return source, "raw_python"
+    blocks = []
+    opened = None
+    lines = []
+    for line in raw.splitlines():
+        marker = re.fullmatch(r" {0,3}(`{3,}|~{3,})([^\r\n]*)", line)
+        if opened is None:
+            if marker:
+                fence, label = marker.groups()
+                opened = (fence, label.strip().lower())
+                lines = []
+        elif marker and marker[1][0] == opened[0][0] and len(marker[1]) >= len(opened[0]) and not marker[2].strip():
+            blocks.append((opened[1], "\n".join(lines)))
+            opened = None
+        else:
+            lines.append(line)
+    if opened is not None:
+        raise ResponseError("unclosed_fence", "Unclosed code fence; response may be truncated")
+    if len(blocks) > 1:
+        raise ResponseError("ambiguous_response", "Multiple code blocks; refusing to select or concatenate them")
+    if not blocks:
+        raise ResponseError("invalid_response", "Expected raw Python or one complete Python code fence; source may be incomplete")
+    label, source = blocks[0]
+    if label not in ("", "python", "py", "python3"):
+        raise ResponseError("unsupported_fence", "Code fence must be Python or unlabeled")
+    if not source.strip():
+        raise ResponseError("empty_response", "The code fence is empty")
+    return source.strip(), "single_python_fence"
+
+
+def stopping_metadata(token_ids, eos_token_id, max_new_tokens):
+    eos_ids = ([eos_token_id] if isinstance(eos_token_id, int) else eos_token_id) or []
+    ended_with_eos = bool(token_ids and token_ids[-1] in eos_ids)
+    return dict(generated_tokens=len(token_ids), eos_token_ids=list(eos_ids),
+                ended_with_eos=ended_with_eos,
+                finish_reason="eos" if ended_with_eos else (
+                    "length" if len(token_ids) >= max_new_tokens else "unknown"))
+
+
+def write_metadata(output, record):
+    (output / "generation.json").write_text(
+        json.dumps(record, indent=2) + "\n", encoding="utf-8")
+
+
+def save_response(output, raw, record):
+    """Persist evidence before extraction; a static pass is not approval."""
+    (output / "response.txt").write_bytes(raw.encode("utf-8"))
+    record.update(response_sha256=digest(raw.encode("utf-8")), stage="extraction")
+    write_metadata(output, record)
+    if record["finish_reason"] == "length":
+        raise ResponseError("token_limit", "Generation reached the token limit without EOS; retry with a larger budget and fresh output directory")
+    source, method = extract_response(raw)
+    record.update(extraction=method, stage="structural_validation")
+    validate_source(source)
+    data = (source + "\n").encode("utf-8")
+    (output / "candidate.py").write_bytes(data)
+    record.update(source_sha256=digest(data), status="static_pass", stage="complete")
+    write_metadata(output, record)
 
 def profile():
     data = json.loads(PROFILE.read_text())
@@ -25,17 +104,45 @@ def main(argv=None):
     pin = profile()
     if a.action == "profile":
         print(json.dumps(pin, indent=2)); return 0
-    from huggingface_hub import snapshot_download
-    snapshot = snapshot_download(pin["model"], revision=pin["revision"],
-        local_files_only=a.action != "download",
-        allow_patterns=["*.json", "*.safetensors", "*.txt", "*.jinja", "README.md"])
     if a.action == "download":
-        print(snapshot); return 0
+        print(download_snapshot(pin, local_files_only=False)); return 0
     if not 1 <= a.max_new_tokens <= 4096:
         p.error("max-new-tokens must be 1..4096")
     if bool(a.parent) != bool(a.feedback):
         p.error("repair requires both --parent and --feedback")
-    a.output.mkdir(parents=True, exist_ok=False)
+    try:
+        a.output.mkdir(parents=True, exist_ok=False)
+    except OSError as error:
+        print(f"Cannot create fresh output directory: {error}", file=sys.stderr)
+        return 2
+    record = dict(profile=pin, task=a.task, quantization="runtime NF4", seed=9173,
+                  max_new_tokens=a.max_new_tokens, executed=False,
+                  status="started", stage="setup", messages=[], lineage=None)
+    write_metadata(a.output, record)
+    try:
+        generate_response(a, pin, record)
+    except (Exception, KeyboardInterrupt) as error:
+        record.update(status="failed", error=dict(
+            code=getattr(error, "code", type(error).__name__), message=str(error)))
+        if isinstance(error, SyntaxError):
+            record["error"].update(lineno=error.lineno, offset=error.offset)
+        write_metadata(a.output, record)
+        print(f"Generation failed ({record['error']['code']}): {error}. "
+              f"Diagnostics: {a.output / 'generation.json'}", file=sys.stderr)
+        return 130 if isinstance(error, KeyboardInterrupt) else 2
+    print(a.output / "candidate.py")
+    return 0
+
+
+def download_snapshot(pin, *, local_files_only):
+    from huggingface_hub import snapshot_download
+    return snapshot_download(pin["model"], revision=pin["revision"],
+        local_files_only=local_files_only,
+        allow_patterns=["*.json", "*.safetensors", "*.txt", "*.jinja", "README.md"])
+
+
+def generate_response(a, pin, record):
+    snapshot = download_snapshot(pin, local_files_only=True)
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
     if not torch.cuda.is_available():
@@ -49,12 +156,14 @@ def main(argv=None):
     messages = [{"role": "user", "content": prompt(a.task)}]
     lineage = None
     if a.parent:
-        parent = a.parent.read_text()
-        feedback = a.feedback.read_text()
+        parent = a.parent.read_text(encoding="utf-8")
+        feedback = a.feedback.read_text(encoding="utf-8")
         lineage = dict(parent_sha256=digest(parent.encode()), feedback_sha256=digest(feedback.encode()),
                        parent_run=str(a.parent.resolve().parent))
         messages += [{"role": "assistant", "content": parent},
                      {"role": "user", "content": repair_feedback(feedback)}]
+    record.update(messages=messages, lineage=lineage, stage="generation")
+    write_metadata(a.output, record)
     text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     inputs = tok(text, return_tensors="pt").to("cuda")
     if inputs.input_ids.shape[1] + a.max_new_tokens > model.config.max_position_embeddings:
@@ -62,18 +171,16 @@ def main(argv=None):
     torch.manual_seed(9173)
     with torch.inference_mode():
         outputs = model.generate(**inputs, do_sample=False, max_new_tokens=a.max_new_tokens)
-    raw = tok.decode(outputs[0, inputs.input_ids.shape[1]:], skip_special_tokens=True)
-    (a.output / "response.txt").write_text(raw)
-    blocks = re.findall(r"```(?:python)?\s*\n(.*?)```", raw, re.S)
-    source = blocks[-1].strip() if blocks else raw.strip()
-    validate_source(source)
-    (a.output / "candidate.py").write_text(source+"\n")
-    (a.output / "generation.json").write_text(json.dumps(dict(profile=pin, task=a.task,
-        source_sha256=digest((source+"\n").encode()), messages=messages, lineage=lineage,
-        quantization="runtime NF4", seed=9173, max_new_tokens=a.max_new_tokens,
-        executed=False), indent=2))
-    print(a.output / "candidate.py")
-    return 0
+    tokens = outputs[0, inputs.input_ids.shape[1]:]
+    token_ids = tokens.tolist()
+    # Use the same EOS configuration as generate, including multiple EOS IDs.
+    record.update(stopping_metadata(token_ids, model.generation_config.eos_token_id,
+                                    a.max_new_tokens))
+    record["stage"] = "decode"
+    (a.output / "response_tokens.json").write_text(json.dumps(token_ids), encoding="utf-8")
+    write_metadata(a.output, record)
+    raw = tok.decode(tokens, skip_special_tokens=True)
+    save_response(a.output, raw, record)
 
 if __name__ == "__main__":
     raise SystemExit(main())
