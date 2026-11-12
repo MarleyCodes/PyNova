@@ -134,8 +134,11 @@ def compare(candidate, reference, spec):
     if sizes:
         left = candidate.get("benchmark_checks")
         right = reference.get("benchmark_checks")
-        if (left is None) != (right is None):
-            return False
+        # Benchmark timings are invalid without both independently recorded
+        # large-output receipts. The initial correctness-only round has neither.
+        if left is None or right is None:
+            if candidate.get("timings") or reference.get("timings") or left is not None or right is not None:
+                return False
         if left is not None:
             if not isinstance(left, list) or not isinstance(right, list) or len(left) != len(sizes) or len(right) != len(sizes):
                 return False
