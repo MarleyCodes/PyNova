@@ -1,6 +1,7 @@
 
 # Python
 .venv/
+.venv-dataset/
 venv/
 __pycache__/
 .pytest_cache/
@@ -34,6 +35,8 @@ training/comparison-*/
 training/extraction-replay-*/
 training/qlora-smoke-*/
 training/*.log
+training/datasets/
+training/curation-logs/
 training/validation_worker_smoke.json
 
 # Local multi-candidate search manifests and unapproved proposals
@@ -49,3 +52,6 @@ tuning_reports/
 training/local_checkpoints/
 training/qlora-smoke-*.json
 training/rl-pilot-*/
+
+training/sft-runs/
+training/sft-logs/
