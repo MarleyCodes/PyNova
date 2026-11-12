@@ -64,7 +64,7 @@ def output_digest(torch, actual):
     """Bounded receipt for large exact boolean outputs, without serializing every element."""
     if actual.dtype != torch.bool:
         raise ValueError("Expected boolean benchmark output")
-    data = actual.detach().contiguous().to(torch.uint8).cpu().numpy().tobytes()
+    data = bytes(actual.detach().contiguous().reshape(-1).to(device="cpu", dtype=torch.uint8).tolist())
     return hashlib.sha256(data).hexdigest()
 
 
