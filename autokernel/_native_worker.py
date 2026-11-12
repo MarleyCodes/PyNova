@@ -55,6 +55,10 @@ def same_tensor_bits(torch, a, b):
         b.contiguous().view(torch.uint8),
     ))
 
+def serialize_output(actual):
+    """Flatten any tensor shape for the shape-aware host comparison."""
+    return actual.detach().float().reshape(-1).cpu().tolist()
+
 def timing(torch, fn, x, settings):
     for _ in range(settings["warmup"]):
         fn(x)
@@ -99,7 +103,7 @@ def run():
             if not isinstance(actual, torch.Tensor) or actual.device.type != "cuda":
                 raise ValueError("Expected CUDA Tensor output")
             result["cases"].append(dict(shape=list(actual.shape), dtype=str(actual.dtype),
-                stride=list(x.stride()), values=actual.detach().float().reshape(-1).cpu().tolist(),
+                stride=list(x.stride()), values=serialize_output(actual),
                 input_unchanged=same_tensor_bits(torch, x, original),
                 state_unchanged=all(torch.equal(v, model.state_dict()[k]) for k,v in before.items())))
         if os.environ.get("AK_BENCHMARK") == "1":
