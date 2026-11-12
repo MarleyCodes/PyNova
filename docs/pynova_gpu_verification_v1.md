@@ -10,6 +10,15 @@ Every new GPU execution still requires exact-source inspection, manual approval,
 - 23,947 historical correctness successes and 7,537 historically correct faster-than-reference results **on H100**. These are untrusted ranking hints for verification, not local PyNova labels.
 - `drkernel:7665:turn3` source SHA `9009d4aa229c3784bbf31eb04de25f2726a32f910152a6986d7b5bd4950cb68b` passed 18 independent RTX 5080 correctness cases in the v2 run. It is not yet independently performance-verified or eligible for training.
 
+## Observations from local v3 (legacy CUDA-event timing)
+
+- Full historical queue scan: 44,600 candidates, 40,380 training rows; 5,834 historical positives inside the configured 1.10–10.0x range; 21 identity/source-hash rejects; 3,891 unique eligible training parents. The selected 30 were *all unclassified*, because the import omitted family columns. The persisted AST taxonomy fallback is designed to address this; its real corpus distribution has not yet been rechecked.
+- Verified benchmark v3 `drkernel:7665:turn3`: `correctness_passed` with an independent audit.
+- Median speedup vs `torch.compile`: 4,096: 25.142x; 262,144: 9.543x; 4,194,304: 1.011x.
+- Worst individual benchmark round vs `torch.compile`: 18.095x; 1.714x; 0.978x respectively. One 262,144-element candidate round rose to ~62 microseconds while others were ~6 microseconds. Do not claim an optimized training-positive example from this run.
+- The CUDA Graph method was introduced to reduce host launch/pacing distortion for repeated small GPU work. It measures **amortized CUDA graph replay latency**, a different methodology from the original event timing; **do not numerically pool v3 and later samples.**
+- Independent GPU verification of the new CUDA Graph benchmark path is still required.
+
 ## Benchmark improvements
 
 For trusted contract `drkernel_7665_nanmask`, benchmark float32 contiguous inputs containing NaN and infinity at sizes **4,096, 262,144 and 4,194,304**. Each of three benchmark rounds separately runs reference and candidate in restricted GPU Docker processes. For each size, each process:
