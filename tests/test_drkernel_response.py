@@ -134,10 +134,14 @@ def test_mocked_model_pipeline(tmp_path, monkeypatch, ending, expected):
             return self
 
     class Tokenizer:
+        unk_token_id = 999
         def apply_chat_template(self, messages, **kwargs):
             return 'prompt'
         def __call__(self, *args, **kwargs):
             return Inputs()
+        def convert_tokens_to_ids(self, token):
+            assert token == '<|im_end|>'
+            return 151645
         def decode(self, tokens, **kwargs):
             return 'Here is code:\n```python\n' + SOURCE + '```'
 
@@ -145,7 +149,8 @@ def test_mocked_model_pipeline(tmp_path, monkeypatch, ending, expected):
         config = SimpleNamespace(max_position_embeddings=100)
         generation_config = SimpleNamespace(eos_token_id=[6, 7])
         def generate(self, **kwargs):
-            assert kwargs == dict(do_sample=False, max_new_tokens=2)
+            assert kwargs == dict(do_sample=False, max_new_tokens=2,
+                                  eos_token_id=[6, 7, 151645])
             return Output()
 
     def loader(value):
@@ -171,7 +176,77 @@ def test_mocked_model_pipeline(tmp_path, monkeypatch, ending, expected):
     assert json.loads((output / 'response_tokens.json').read_text()) == [1, ending]
     record = json.loads((output / 'generation.json').read_text())
     assert record['generated_tokens'] == 2
+    assert record['eos_token_ids'] == [6, 7, 151645]
+    assert record['effective_eos_token_ids'] == [6, 7, 151645]
     assert record['ended_with_eos'] is (ending == 7)
     assert record['executed'] is False
     assert (output / 'response.txt').exists()
     assert (output / 'candidate.py').exists() is (expected == 0)
+
+
+def test_pinned_qwen_message_terminator_included():
+    from types import SimpleNamespace
+    tokenizer = SimpleNamespace(
+        convert_tokens_to_ids=lambda token: 151645 if token == '<|im_end|>' else None,
+        unk_token_id=151646,
+    )
+    assert drkernel.effective_eos_ids([151643], tokenizer) == [151643, 151645]
+    assert drkernel.effective_eos_ids([151643, 151645], tokenizer) == [151643, 151645]
+    # A new generated reply must stop after its first assistant message:
+    response = [42] * 1088 + [151645]
+    details = drkernel.stopping_metadata(response, [151643, 151645], 4096)
+    assert details['finish_reason'] == 'eos'
+    assert details['first_eos_position'] == 1088
+    assert details['generated_tokens'] == 1089
+    assert details['ended_with_eos']
+    assert not details['continued_after_eos']
+
+
+def test_historical_runaway_conversation_is_rejected(tmp_path):
+    # User trace: <|im_end|> at positions 1088, 2619, and 3831;
+    # continuing after the first is a protocol error, not a candidate.
+    response = [42] * 4096
+    for index in [1088, 2619, 3831]:
+        response[index] = 151645
+    for index in [1090, 2621, 3833]:
+        response[index] = 151644
+    meta = drkernel.stopping_metadata(response, [151643, 151645], 4096)
+    assert meta['finish_reason'] == 'continued_after_eos'
+    assert meta['first_eos_position'] == 1088
+    assert meta['continued_after_eos']
+    assert not meta['ended_with_eos']
+    record = {'status': 'started', **meta}
+    raw = 'Some source followed by a fabricated conversation'
+    with pytest.raises(drkernel.ResponseError) as exc:
+        drkernel.save_response(tmp_path, raw, record)
+    assert exc.value.code == 'continued_after_eos'
+    assert (tmp_path / 'response.txt').read_text() == raw
+    assert not (tmp_path / 'candidate.py').exists()
+
+
+@pytest.mark.parametrize('eos', [None, [151643], [151643, 151645]])
+def test_valid_eos_configurations(eos):
+    class Tokenizer:
+        unk_token_id = 999
+        def convert_tokens_to_ids(self, token):
+            return 151645
+    expected = [151645] if eos is None else list(dict.fromkeys([*eos, 151645]))
+    assert drkernel.effective_eos_ids(eos, Tokenizer()) == expected
+
+
+@pytest.mark.parametrize('eos,token_id,unk', [
+    ([151643], None, None),
+    ([151643], 151646, 151646),
+    ([151643], '151645', None),
+    ([-1], 151645, None),
+    (['151643'], 151645, None),
+    ('151643', 151645, None),
+])
+def test_invalid_chat_terminator_or_eos_fails_closed(eos, token_id, unk):
+    class Tokenizer:
+        unk_token_id = unk
+        def convert_tokens_to_ids(self, token):
+            return token_id
+    with pytest.raises(drkernel.ResponseError) as e:
+        drkernel.effective_eos_ids(eos, Tokenizer())
+    assert e.value.code in ('missing_message_end_token', 'invalid_eos_config')
