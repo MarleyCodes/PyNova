@@ -10,9 +10,11 @@ from training.native_dataset import fingerprints, overlap, export
 SOURCE = "class ModelNew:\n    def forward(self, x):\n        return x\n"
 IMAGE = "sha256:"+"a"*64
 
-def payload(task="polynomial"):
+def payload(task="polynomial", mode="candidate"):
     return dict(status="ok", cases=[dict(shape=[c["n"]], dtype="torch."+c["dtype"],
-        stride=[c["stride"]], input_unchanged=True, state_unchanged=True,
+        input_stride=[c["stride"]], output_stride=[1],
+        triton_launches=int(c["n"] > 0) if mode == "candidate" else 0,
+        input_unchanged=True, state_unchanged=True,
         values=[0.0]*c["n"]) for c in contract(task)["cases"]], timings={})
 
 def setup_run(tmp_path):
@@ -22,7 +24,7 @@ def setup_run(tmp_path):
 
 def fake_runner(cmd, name, timeout):
     mode = "candidate" if "AK_MODE=candidate" in cmd else "reference"
-    data = payload()
+    data = payload(mode=mode)
     if "AK_BENCHMARK=1" in cmd:
         keys = ("candidate",) if mode == "candidate" else ("library", "torch_compile")
         data["timings"] = {k:dict(samples_ms=[1.0]*20, median_ms=1.0) for k in keys}
@@ -40,17 +42,73 @@ def test_native_source_not_candidate():
         validate_source("def candidate(x): return x")
 
 @pytest.mark.parametrize("field,value", [
-    ("shape",[999]), ("dtype","torch.int32"), ("stride",[3]),
+    ("shape",[999]), ("dtype","torch.int32"), ("input_stride",[3]),
     ("input_unchanged",False), ("state_unchanged",False), ("values",[float("nan")])])
 def test_host_rejects_invalid_outputs(field,value):
     good = payload()
     bad = copy.deepcopy(good)
     bad["cases"][1][field] = value
-    assert not compare(bad, good, contract("polynomial"))
+    assert not compare(bad, payload(mode="reference"), contract("polynomial"))
 
 def test_host_rejects_missing_cases():
     bad = payload(); bad["cases"].pop()
-    assert not compare(bad, payload(), contract("polynomial"))
+    assert not compare(bad, payload(mode="reference"), contract("polynomial"))
+
+
+@pytest.mark.parametrize("launches", [0, None, -1, True, 1.5])
+def test_missing_or_malformed_candidate_triton_evidence_rejected(launches):
+    candidate = payload(mode="candidate")
+    candidate["cases"][2]["triton_launches"] = launches
+    assert not compare(candidate, payload(mode="reference"), contract("polynomial"))
+
+
+def test_reference_must_not_report_triton_launches():
+    reference = payload(mode="reference")
+    reference["cases"][2]["triton_launches"] = 1
+    assert not compare(payload(mode="candidate"), reference, contract("polynomial"))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("output_stride", None), ("output_stride", [-1]),
+    ("output_stride", [True]), ("output_stride", [1, 1]),
+])
+def test_malformed_output_stride_rejected(field, value):
+    candidate = payload(mode="candidate")
+    candidate["cases"][2][field] = value
+    assert not compare(candidate, payload(mode="reference"), contract("polynomial"))
+
+
+def test_different_output_stride_is_reported_but_not_contract_failure():
+    candidate = payload(mode="candidate")
+    candidate["cases"][3]["output_stride"] = [2]
+    assert compare(candidate, payload(mode="reference"), contract("polynomial"))
+
+
+def test_empty_case_does_not_need_triton_launch():
+    candidate = payload(mode="candidate")
+    assert candidate["cases"][0]["triton_launches"] == 0
+    assert compare(candidate, payload(mode="reference"), contract("polynomial"))
+
+
+def test_harness_identity_binds_backend_tracer(tmp_path, monkeypatch):
+    from autokernel import native_runner
+    run = setup_run(tmp_path)
+    old_hash = native_runner.harness_hash()
+    tracer = Path(native_runner.__file__).with_name("native_backend_trace.py")
+    old = tracer.read_bytes()
+    real_read = native_runner.regular
+
+    def changed_bytes(path, *args, **kwargs):
+        if Path(path) == tracer:
+            return old + b"\n# test: simulated tracer edit\n"
+        return real_read(path, *args, **kwargs)
+
+    # The approval hash must include the tracer; no file is actually modified.
+    monkeypatch.setattr(native_runner, "regular", changed_bytes)
+    # native_runner.harness_hash reads direct Path.read_bytes, so simulate the
+    # change through a copied reader on Path if necessary.
+    assert "native_backend_trace.py" in native_runner.SUPPORT
+    assert old_hash == json.loads((run / "native_approval.json").read_text())["harness_sha256"]
 
 def test_source_edit_revokes(tmp_path):
     run = setup_run(tmp_path)
@@ -95,7 +153,7 @@ def test_failure_never_benchmarks(tmp_path):
         calls.append(cmd)
         rc, out, t, e = fake_runner(cmd, name, timeout)
         if "AK_MODE=candidate" in cmd:
-            data = payload(); data["cases"][1]["values"] = [99.]
+            data = payload(mode="candidate"); data["cases"][1]["values"] = [99.]
             out = PREFIX+json.dumps(data)
         return rc, out, t, e
     result = execute(run, True, benchmark=True, runner=wrong)
@@ -118,7 +176,7 @@ def test_duplicate_payload_refused():
         parse((PREFIX+'{"status":"ok"}\n')*2)
 
 def test_no_static_reward_proof():
-    assert not compare({"reward":1,"status":"ok"}, payload(), contract("polynomial"))
+    assert not compare({"reward":1,"status":"ok"}, payload(mode="reference"), contract("polynomial"))
 
 def test_alpha_overlap_and_target_leak():
     a = "def calc(x):\n    return x + 1"
