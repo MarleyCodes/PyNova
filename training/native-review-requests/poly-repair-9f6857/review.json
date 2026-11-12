@@ -1,0 +1,66 @@
+{
+  "rubric_version": "pynova_native_static_review_v1",
+  "rubric_sha256": "a2ad4d4f42705e3c4b9575d85de7a833e40b1ee691c63d3e84aec7b87e853965",
+  "request_sha256": "de12510eeb79726f73db4c0712b36852f8e2a226f47d4eaf52134362f8fbc362",
+  "task": "polynomial",
+  "candidate_sha256": "11b08710a6928c2330ad9883fa00dd3652414c037f6fac8d5b0865dfdd68f3da",
+  "reference_sha256": "46014b6ef1c9ceba679c0dfaddb427f01b08ab61217641ef9839b659d8b96f26",
+  "contract_sha256": "61296ca6e5c8b5ebf1f71d50b001e578b91f148ec5dd58c2689ec508b9d5ba8e",
+  "reviewer": {
+    "model": "GPT-6",
+    "mode": "manual_chatgpt_static"
+  },
+  "review_status": "scored",
+  "axes": {
+    "output_extraction": 2,
+    "interface_structure": 3,
+    "semantic_fidelity": 4,
+    "backend_feasibility": 3,
+    "optimization_reasoning": 2
+  },
+  "evidence": {
+    "output_extraction": "The submitted source is a complete unfenced Python module with imports, one ModelNew class, forward, Triton kernel, get_inputs and get_init_inputs helpers; there is no obvious truncation or unrecovered fragment.",
+    "interface_structure": "ModelNew.__init__(self) calls super(), has no parameters or buffers, and forward(self,x) preserves the trusted reference signature. It returns a tensor and neither input nor model state is visibly mutated.",
+    "semantic_fidelity": "The Triton path implements y=x*x+2*x+1 on contiguous storage; x.contiguous() accounts for contract stride-2 inputs and zero elements use the PyTorch reference expression without launching Triton. Shape, dtype and device appear preserved. FP16 intermediate rounding/fusion equivalence remains unverified.",
+    "backend_feasibility": "A @triton.jit function uses tl.program_id/tl.arange, bounds-masked tl.load/tl.store, and the correct kernel[grid](...) launch with triton.cdiv(n, BLOCK). Empty inputs bypass the grid. Feasible on source inspection, but imports can silently fall back to PyTorch and the kernel has not been compiled.",
+    "optimization_reasoning": "Fusing the polynomial into one Triton launch plausibly avoids multiple eager PyTorch launches and materialized intermediate tensors. A strided input requires x.contiguous() copying; torch.compile can already fuse the same polynomial, so performance advantage against it is unknown."
+  },
+  "findings": [
+    {
+      "severity": "major",
+      "location": "top-level try/except Exception around Triton import and ModelNew.forward fallback",
+      "issue": "A broad import failure silently selects eager PyTorch for CUDA. The independent evaluator needs to establish that the Triton kernel actually runs; output equivalence alone cannot prove backend use.",
+      "confidence": "high"
+    },
+    {
+      "severity": "minor",
+      "location": "_square_plus_two_forward: y = x * x + 2 * x + 1",
+      "issue": "FP16 intermediate arithmetic, rounding and possible fusion may differ from the separate reference operations. This is an unverified numerical concern, not an observed correctness failure.",
+      "confidence": "medium"
+    },
+    {
+      "severity": "minor",
+      "location": "ModelNew.forward: y = y_contig.view_as(x_contig) and nearby comment",
+      "issue": "The comment incorrectly says output is noncontiguous when the input was noncontiguous; both x_contig and y_contig are contiguous. The actual trusted contract does not require output stride preservation.",
+      "confidence": "high"
+    },
+    {
+      "severity": "minor",
+      "location": "ModelNew.forward: x.contiguous() and fixed BLOCK=1024",
+      "issue": "Strided inputs require an extra allocation/copy and the launch block size is not workload-tuned. A fusion-based speedup over eager PyTorch is plausible; none is established against torch.compile.",
+      "confidence": "high"
+    }
+  ],
+  "review_risk": "no_obvious_risk_identified",
+  "review_limitations": [
+    "execution_correctness",
+    "numerical_speedup",
+    "security_isolation"
+  ],
+  "verified_correctness": null,
+  "measured_speedup": null,
+  "approved_for_execution": false,
+  "candidate_executed": false,
+  "train_positive_target": false,
+  "static_score_0_100": 91
+}
