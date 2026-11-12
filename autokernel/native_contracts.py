@@ -37,7 +37,8 @@ def contract(task):
             input_mutation=False, state_mutation=False,
             output="torch.bool CUDA tensor matching input shape",
             benchmark=dict(warmup=5, repeats=20, rounds=3,
-                scope="correctness pilot; performance not yet validated"))
+                sizes=[4096, 262144, 4194304],
+                scope="float32 contiguous NaN/inf mix; RTX 5080 per-size CUDA-event latency"))
     cases = []
     for dtype in ("float32", "float16"):
         for n, stride, pattern in ((0, 1, "random"), (1, 1, "negative"),
@@ -126,5 +127,30 @@ def compare(candidate, reference, spec):
                 return False
             if not math.isfinite(x) or not math.isfinite(y) or abs(x-y) > case["atol"] + case["rtol"]*abs(y):
                 return False
-    return True
 
+    # Large benchmark fixtures use compact SHA-256 receipts instead of
+    # multi-million-element JSON arrays, computed in separate GPU processes.
+    sizes = spec.get("benchmark", {}).get("sizes")
+    if sizes:
+        left = candidate.get("benchmark_checks")
+        right = reference.get("benchmark_checks")
+        if (left is None) != (right is None):
+            return False
+        if left is not None:
+            if not isinstance(left, list) or not isinstance(right, list) or len(left) != len(sizes) or len(right) != len(sizes):
+                return False
+            for n, c, r in zip(sizes, left, right):
+                if not isinstance(c, dict) or not isinstance(r, dict):
+                    return False
+                for record in (c, r):
+                    if (record.get("n") != n or record.get("shape") != [n]
+                            or record.get("dtype") != "torch.bool"
+                            or record.get("input_unchanged") is not True
+                            or record.get("state_unchanged") is not True):
+                        return False
+                    h = record.get("output_sha256")
+                    if not isinstance(h, str) or len(h) != 64 or any(ch not in "0123456789abcdef" for ch in h):
+                        return False
+                if c["output_sha256"] != r["output_sha256"]:
+                    return False
+    return True
