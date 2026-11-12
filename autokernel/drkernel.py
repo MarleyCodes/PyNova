@@ -57,13 +57,49 @@ def extract_response(raw):
     return source.strip(), "single_python_fence"
 
 
+def effective_eos_ids(configured_eos, tokenizer):
+    """Include Qwen's assistant message terminator, not just its text EOS.
+
+    Dr. Kernel-8B's generation config uses <|endoftext|>, but its chat template
+    closes assistant turns with <|im_end|>. Both must stop generation.
+    """
+    if configured_eos is None:
+        ids = []
+    elif isinstance(configured_eos, int) and not isinstance(configured_eos, bool):
+        ids = [configured_eos]
+    elif isinstance(configured_eos, (tuple, list)):
+        ids = list(configured_eos)
+    else:
+        raise ResponseError("invalid_eos_config", "Unexpected model EOS token configuration")
+    if any(type(value) is not int or value < 0 for value in ids):
+        raise ResponseError("invalid_eos_config", "EOS token IDs must be nonnegative integers")
+
+    message_end = tokenizer.convert_tokens_to_ids("<|im_end|>")
+    if (type(message_end) is not int or message_end < 0 or
+            message_end == getattr(tokenizer, "unk_token_id", None)):
+        raise ResponseError(
+            "missing_message_end_token",
+            "Pinned chat tokenizer did not resolve <|im_end|>; refusing generation",
+        )
+    # Preserve the model's configured EOS values, add the actual assistant stop,
+    # and remove duplicates. Use this exact list both for generate and metadata.
+    return list(dict.fromkeys([*ids, message_end]))
+
+
 def stopping_metadata(token_ids, eos_token_id, max_new_tokens):
     eos_ids = ([eos_token_id] if isinstance(eos_token_id, int) else eos_token_id) or []
-    ended_with_eos = bool(token_ids and token_ids[-1] in eos_ids)
+    stop_positions = [i for i, token in enumerate(token_ids) if token in eos_ids]
+    ended_with_eos = bool(stop_positions and stop_positions[-1] == len(token_ids) - 1)
+    # An internal EOS means generation ignored a stop and may include fabricated
+    # subsequent conversation turns; never promote that response as candidate.
+    continued_after_eos = bool(stop_positions and stop_positions[0] != len(token_ids) - 1)
     return dict(generated_tokens=len(token_ids), eos_token_ids=list(eos_ids),
+                first_eos_position=stop_positions[0] if stop_positions else None,
+                continued_after_eos=continued_after_eos,
                 ended_with_eos=ended_with_eos,
-                finish_reason="eos" if ended_with_eos else (
-                    "length" if len(token_ids) >= max_new_tokens else "unknown"))
+                finish_reason=("continued_after_eos" if continued_after_eos else
+                               "eos" if ended_with_eos else
+                               "length" if len(token_ids) >= max_new_tokens else "unknown"))
 
 
 def write_metadata(output, record):
@@ -78,6 +114,8 @@ def save_response(output, raw, record):
     write_metadata(output, record)
     if record["finish_reason"] == "length":
         raise ResponseError("token_limit", "Generation reached the token limit without EOS; retry with a larger budget and fresh output directory")
+    if record["finish_reason"] == "continued_after_eos":
+        raise ResponseError("continued_after_eos", "Generated text continued beyond an assistant end token; rejecting simulated conversation turns")
     source, method = extract_response(raw)
     record.update(extraction=method, stage="structural_validation")
     validate_source(source)
@@ -168,14 +206,17 @@ def generate_response(a, pin, record):
     inputs = tok(text, return_tensors="pt").to("cuda")
     if inputs.input_ids.shape[1] + a.max_new_tokens > model.config.max_position_embeddings:
         raise ValueError("Repair context exceeds model window; no silent truncation")
+    eos_ids = effective_eos_ids(model.generation_config.eos_token_id, tok)
+    record["effective_eos_token_ids"] = eos_ids
+    write_metadata(a.output, record)
     torch.manual_seed(9173)
     with torch.inference_mode():
-        outputs = model.generate(**inputs, do_sample=False, max_new_tokens=a.max_new_tokens)
+        outputs = model.generate(**inputs, do_sample=False,
+                                 max_new_tokens=a.max_new_tokens, eos_token_id=eos_ids)
     tokens = outputs[0, inputs.input_ids.shape[1]:]
     token_ids = tokens.tolist()
-    # Use the same EOS configuration as generate, including multiple EOS IDs.
-    record.update(stopping_metadata(token_ids, model.generation_config.eos_token_id,
-                                    a.max_new_tokens))
+    # Record precisely the stop tokens supplied to model.generate.
+    record.update(stopping_metadata(token_ids, eos_ids, a.max_new_tokens))
     record["stage"] = "decode"
     (a.output / "response_tokens.json").write_text(json.dumps(token_ids), encoding="utf-8")
     write_metadata(a.output, record)
