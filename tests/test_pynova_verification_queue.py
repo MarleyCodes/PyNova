@@ -8,6 +8,7 @@ import pytest
 from training.pynova_verification_queue import (
     feedback_metrics, select, stage, write_queue,
 )
+from training.pynova_reference_taxonomy import classify_reference
 
 CODE = "class ModelNew:\n    def forward(self, x):\n        return x\n"
 SHA = hashlib.sha256(CODE.encode()).hexdigest()
@@ -96,3 +97,46 @@ def test_stage_is_source_only_exact_hash_and_refuses_unknown_contract(tmp_path):
     jsonl(cands, [changed])
     with pytest.raises(ValueError, match="changed"):
         stage(q, cands, "approved-for-review-not-execution", tmp_path / "tampered")
+
+
+@pytest.mark.parametrize("src,expected", [
+    ("import torch\nclass Model:\n def forward(self,x):\n  return torch.isnan(torch.ceil(x))\n", "elementwise"),
+    ("import torch\nclass Model:\n def forward(self,x):\n  return torch.sum(x, dim=1)\n", "reduction"),
+    ("import torch\nclass Model:\n def forward(self,x):\n  return torch.softmax(x,dim=-1)\n", "softmax"),
+    ("import torch\nclass Model:\n def forward(self,x):\n  return x @ x\n", "matrix"),
+    ("import torch.nn as nn\nclass Model(nn.Module):\n def __init__(self):\n  super().__init__()\n  self.conv=nn.Conv2d(3,4,3)\n def forward(self,x):\n  return self.conv(x)\n", "convolution"),
+    ("import torch.nn.functional as F\nclass Model:\n def forward(self,x):\n  return F.layer_norm(x,(16,))\n", "normalization"),
+    ("import torch\nclass Model:\n def forward(self,x):\n  return x.reshape(2,3).transpose(0,1)\n", "layout_indexing"),
+    ("import torch\nclass Model:\n def forward(self,x):\n  return torch.cumsum(x,dim=0)\n", "scan"),
+    ("import torch.nn as nn\nclass Model:\n def __init__(self):\n  self.pool=nn.MaxPool2d(2)\n def forward(self,x):\n  return self.pool(x)\n", "pooling"),
+    ("class Model:\n def forward(self,x):\n  return x\n", "unclassified"),
+])
+def test_reference_ast_taxonomy(src, expected):
+    result = classify_reference(src)
+    assert result["primary"] == expected
+    assert result["version"].startswith("pynova_static_taxonomy_v2")
+
+
+def test_reference_ast_only_classifies_forward():
+    src = "import torch\nclass Model:\n def other(self,x):\n  return torch.matmul(x,x)\n def forward(self,x):\n  return torch.sigmoid(x)\n"
+    assert classify_reference(src)["primary"] == "elementwise"
+
+
+def test_queue_uses_reference_ast_when_import_has_no_taxonomy(tmp_path):
+    tasks = jsonl(tmp_path / "tasks.jsonl", [
+        dict(canonical_parent_id="drkernel:a", split="train",
+             python_reference_text="import torch\nclass Model:\n def forward(self,x):\n  return torch.sum(x)\n"),
+        dict(canonical_parent_id="drkernel:b", split="train",
+             python_reference_text="import torch\nclass Model:\n def forward(self,x):\n  return torch.softmax(x,dim=-1)\n"),
+        dict(canonical_parent_id="drkernel:c", split="train",
+             python_reference_text="import torch\nclass Model:\n def forward(self,x):\n  return x @ x\n"),
+    ])
+    candidates = jsonl(tmp_path / "candidates.jsonl", [
+        candidate("drkernel:a", "a", 2.2),
+        candidate("drkernel:b", "b", 2.3),
+        candidate("drkernel:c", "c", 2.4),
+    ])
+    selected, stats = select(tasks, candidates, limit=3)
+    assert stats["families_selected"] == 3
+    assert {x["family"] for x in selected} == {"reduction", "softmax", "matrix"}
+    assert {x["family_source"] for x in selected} == {"reference_ast"}
