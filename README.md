@@ -22,9 +22,6 @@ git switch feat/v46-grouped-20-rl-pilot
 
 The primary specialist is [Dr. Kernel-8B](https://huggingface.co/hkust-nlp/drkernel-8b). It is being integrated under a native `ModelNew` contract with explicit approvals and independent correctness checks. No general GPU-speedup claim is implied by this choice.
 
-## Name migration
-
-Previously known as **AutoKernel**. The GitHub repository is now `MarleyCodes/PyNova`, while historical source paths, experiment IDs and the internal `autokernel` package are preserved for reproducibility. The development branch also provides a new compatible `python -m pynova` entry point.
 
 **Brand:** PY//NOVA  
 **Tagline:** *Ignite the Machine.*
