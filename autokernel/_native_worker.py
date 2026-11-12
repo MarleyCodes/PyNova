@@ -99,7 +99,7 @@ def run():
             if not isinstance(actual, torch.Tensor) or actual.device.type != "cuda":
                 raise ValueError("Expected CUDA Tensor output")
             result["cases"].append(dict(shape=list(actual.shape), dtype=str(actual.dtype),
-                stride=list(x.stride()), values=actual.detach().float().cpu().tolist(),
+                stride=list(x.stride()), values=actual.detach().float().reshape(-1).cpu().tolist(),
                 input_unchanged=same_tensor_bits(torch, x, original),
                 state_unchanged=all(torch.equal(v, model.state_dict()[k]) for k,v in before.items())))
         if os.environ.get("AK_BENCHMARK") == "1":
