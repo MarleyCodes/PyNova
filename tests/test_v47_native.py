@@ -294,6 +294,11 @@ def test_nanmask_benchmark_receipt_required():
     missing = copy.deepcopy(good)
     missing.pop("benchmark_checks")
     assert not compare(good, missing, spec)
+    # A worker cannot supply plausible timings but omit output correctness receipts.
+    forged = copy.deepcopy(good)
+    forged.pop("benchmark_checks")
+    forged["timings"] = {"4096": {"candidate": {"samples_ms": [1.0]*20}}}
+    assert not compare(forged, forged, spec)
     tampered = copy.deepcopy(good)
     tampered["benchmark_checks"][1]["output_sha256"] = "b"*64
     assert not compare(good, tampered, spec)
@@ -338,3 +343,15 @@ def test_nanmask_benchmark_per_size_rounds_and_fail_closed():
     bad[1]["reference"]["timings"]["262144"]["torch_compile"]["samples_ms"][2] = float("nan")
     with pytest.raises(ValueError):
         performance(bad, spec)
+
+
+def test_large_bool_receipt_hash_cpu():
+    torch = pytest.importorskip("torch")
+    from autokernel._native_worker import output_digest
+    a = torch.tensor([[False, True], [True, False]], dtype=torch.bool)
+    b = a.clone()
+    assert output_digest(torch, a) == output_digest(torch, b)
+    b[0, 0] = True
+    assert output_digest(torch, a) != output_digest(torch, b)
+    with pytest.raises(ValueError, match="boolean"):
+        output_digest(torch, a.float())
