@@ -1,5 +1,6 @@
 """Only launched in reviewed bounded containers. Reference mode never imports candidate."""
 import importlib.util
+import hashlib
 import json
 import os
 import statistics
@@ -59,6 +60,14 @@ def serialize_output(actual):
     """Flatten any tensor shape for the shape-aware host comparison."""
     return actual.detach().float().reshape(-1).cpu().tolist()
 
+def output_digest(torch, actual):
+    """Bounded receipt for large exact boolean outputs, without serializing every element."""
+    if actual.dtype != torch.bool:
+        raise ValueError("Expected boolean benchmark output")
+    data = actual.detach().contiguous().to(torch.uint8).cpu().numpy().tobytes()
+    return hashlib.sha256(data).hexdigest()
+
+
 def timing(torch, fn, x, settings):
     for _ in range(settings["warmup"]):
         fn(x)
@@ -107,21 +116,53 @@ def run():
                 input_unchanged=same_tensor_bits(torch, x, original),
                 state_unchanged=all(torch.equal(v, model.state_dict()[k]) for k,v in before.items())))
         if os.environ.get("AK_BENCHMARK") == "1":
-            # Benchmark only after the host has verified a separate correctness run.
-            case = spec["cases"][2]
-            reference = ref_class(*spec["constructor_args"], **spec["constructor_kwargs"]).to("cuda").eval()
-            if task == "stateful_affine":
-                reference.weight.fill_(-0.75); reference.bias.fill_(0.625)
-            model = instantiate(cls, reference, spec["constructor_args"], spec["constructor_kwargs"], "cuda", torch.float32)
-            x = tensor(torch, case)
-            if mode == "reference":
-                # Eager PyTorch is the library baseline for these two contracts.
-                result["timings"]["library"] = timing(torch, model, x, spec["benchmark"])
-                compiled = torch.compile(model)
-                torch.testing.assert_close(compiled(x), model(x))
-                result["timings"]["torch_compile"] = timing(torch, compiled, x, spec["benchmark"])
+            if task == "drkernel_7665_nanmask":
+                result["benchmark_checks"] = []
+                for n in spec["benchmark"]["sizes"]:
+                    reference = ref_class(*spec["constructor_args"], **spec["constructor_kwargs"]).to("cuda").eval()
+                    model = instantiate(cls, reference, spec["constructor_args"],
+                                        spec["constructor_kwargs"], "cuda", torch.float32)
+                    case = dict(n=n, stride=1, pattern="nan_mix", dtype="float32",
+                                seed=766600 + n)
+                    x = tensor(torch, case)
+                    original = x.clone()
+                    before = {k: v.clone() for k, v in model.state_dict().items()}
+                    actual = model(x)
+                    torch.cuda.synchronize()
+                    if not isinstance(actual, torch.Tensor) or actual.device.type != "cuda" or list(actual.shape) != [n]:
+                        raise ValueError("Benchmark output shape/device mismatch")
+                    receipt = output_digest(torch, actual)
+                    if mode == "reference":
+                        compiled = torch.compile(model)
+                        torch.testing.assert_close(compiled(x), actual, rtol=0, atol=0)
+                        times = dict(library=timing(torch, model, x, spec["benchmark"]),
+                                     torch_compile=timing(torch, compiled, x, spec["benchmark"]))
+                    else:
+                        times = dict(candidate=timing(torch, model, x, spec["benchmark"]))
+                    after = model(x)
+                    torch.cuda.synchronize()
+                    if output_digest(torch, after) != receipt:
+                        raise ValueError("Benchmark output changed after timing")
+                    result["benchmark_checks"].append(dict(
+                        n=n, shape=[n], dtype=str(actual.dtype), output_sha256=receipt,
+                        input_unchanged=same_tensor_bits(torch, x, original),
+                        state_unchanged=all(torch.equal(v, model.state_dict()[k]) for k, v in before.items())))
+                    result["timings"][str(n)] = times
             else:
-                result["timings"]["candidate"] = timing(torch, model, x, spec["benchmark"])
+                # Retain existing small-fixture latency for older native tasks.
+                case = spec["cases"][2]
+                reference = ref_class(*spec["constructor_args"], **spec["constructor_kwargs"]).to("cuda").eval()
+                if task == "stateful_affine":
+                    reference.weight.fill_(-0.75); reference.bias.fill_(0.625)
+                model = instantiate(cls, reference, spec["constructor_args"], spec["constructor_kwargs"], "cuda", torch.float32)
+                x = tensor(torch, case)
+                if mode == "reference":
+                    result["timings"]["library"] = timing(torch, model, x, spec["benchmark"])
+                    compiled = torch.compile(model)
+                    torch.testing.assert_close(compiled(x), model(x))
+                    result["timings"]["torch_compile"] = timing(torch, compiled, x, spec["benchmark"])
+                else:
+                    result["timings"]["candidate"] = timing(torch, model, x, spec["benchmark"])
     return result
 
 if __name__ == "__main__":
