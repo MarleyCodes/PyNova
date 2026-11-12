@@ -17,7 +17,7 @@ FAMILIES = ("elementwise", "reduction", "softmax", "layout_indexing", "matrix",
             "embedding", "unclassified")
 SUPPORTED_CONTRACTS = {"drkernel:7665": "drkernel_7665_nanmask"}
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
-FIELD = re.compile(r'^\s*"?([a-z_]+)"?\s*[:=]\s*"?([^",;\s}]+)', re.I | re.M)
+FIELD = re.compile(r'''(?<![A-Za-z_])["']?(correctness|speedup)["']?\s*[:=]\s*["']?([^"',;\s}]+)''', re.I)
 
 
 def read_rows(path):
