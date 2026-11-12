@@ -10,7 +10,7 @@ import tempfile
 from .container_runner import _image_id, _run_bounded, IMAGE_ID
 from .native_contracts import contract, canonical, compare, digest, validate_source, TASKS
 
-SUPPORT = ("__init__.py", "native_contracts.py", "native_adapter.py", "_native_worker.py")
+SUPPORT = ("__init__.py", "native_contracts.py", "native_adapter.py", "native_backend_trace.py", "_native_worker.py")
 PREFIX = "AK_NATIVE_JSON="
 
 def harness_hash():
