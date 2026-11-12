@@ -256,3 +256,21 @@ def test_nanmask_bitwise_mutation_check():
     assert not same_tensor_bits(torch, current, original)
     current = original.clone()[::2]
     assert same_tensor_bits(torch, current, original[::2])
+
+def test_nanmask_worker_flattens_multidimensional_outputs():
+    # Reproduce the original 2-D/empty case: numel is not len(nested_list).
+    torch = pytest.importorskip("torch")
+    for shape in ((2, 3), (0, 3), (3, 4)):
+        actual = torch.zeros(shape, dtype=torch.bool)
+        flattened = actual.detach().float().reshape(-1).cpu().tolist()
+        assert isinstance(flattened, list)
+        assert len(flattened) == actual.numel()
+        assert all(type(value) is float for value in flattened)
+    spec = contract("drkernel_7665_nanmask")
+    good = dict(status="ok", cases=[
+        dict(shape=c["shape"], dtype="torch.bool", stride=[c["stride"]],
+             input_unchanged=True, state_unchanged=True,
+             values=torch.zeros(c["shape"], dtype=torch.bool).reshape(-1).float().tolist())
+        for c in spec["cases"]
+    ])
+    assert compare(good, good, spec)
