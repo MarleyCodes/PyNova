@@ -37,8 +37,9 @@ def contract(task):
             input_mutation=False, state_mutation=False,
             output="torch.bool CUDA tensor matching input shape",
             benchmark=dict(warmup=5, repeats=20, rounds=3,
+                method="cuda_graph", calls_per_replay=32,
                 sizes=[4096, 262144, 4194304],
-                scope="float32 contiguous NaN/inf mix; RTX 5080 per-size CUDA-event latency"))
+                scope="float32 contiguous NaN/inf mix; RTX 5080 CUDA-graph amortized kernel latency"))
     cases = []
     for dtype in ("float32", "float16"):
         for n, stride, pattern in ((0, 1, "random"), (1, 1, "negative"),
