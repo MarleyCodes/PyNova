@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import re
-from .native_contracts import TASKS, prompt, validate_source, digest
+from .native_contracts import TASKS, prompt, validate_source, digest, repair_feedback
 
 PROFILE = Path(__file__).parent / "model_profiles/drkernel_v1.json"
 
@@ -54,9 +54,11 @@ def main(argv=None):
         lineage = dict(parent_sha256=digest(parent.encode()), feedback_sha256=digest(feedback.encode()),
                        parent_run=str(a.parent.resolve().parent))
         messages += [{"role": "assistant", "content": parent},
-                     {"role": "user", "content": "Repair or optimize using this evaluation feedback:\n"+feedback}]
+                     {"role": "user", "content": repair_feedback(feedback)}]
     text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     inputs = tok(text, return_tensors="pt").to("cuda")
+    if inputs.input_ids.shape[1] + a.max_new_tokens > model.config.max_position_embeddings:
+        raise ValueError("Repair context exceeds model window; no silent truncation")
     torch.manual_seed(9173)
     with torch.inference_mode():
         outputs = model.generate(**inputs, do_sample=False, max_new_tokens=a.max_new_tokens)

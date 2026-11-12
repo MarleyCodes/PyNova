@@ -6,7 +6,7 @@ import argparse
 import ast
 import json
 from pathlib import Path
-from autokernel.native_contracts import canonical, contract, digest, prompt
+from autokernel.native_contracts import canonical, contract, digest, prompt, repair_feedback
 from autokernel.native_runner import audit, regular
 
 CODE_FIELDS = ("reference", "solution", "parent", "python_reference_text",
@@ -157,7 +157,7 @@ def export(inventory, runs, output):
                     raise ValueError("Repair parent differs from independently evaluated task/source")
                 feedback = regular(parent_run/"native_result.json", 4194304)
                 if (digest(feedback) != generation["lineage"]["feedback_sha256"]
-                        or messages[2] != {"role":"user", "content":"Repair or optimize using this evaluation feedback:\n"+feedback.decode()}):
+                        or messages[2] != {"role":"user", "content":repair_feedback(feedback.decode())}):
                     raise ValueError("Repair feedback lacks independently audited provenance")
             elif len(messages) != 1:
                 raise ValueError("Unexpected history in solution example")

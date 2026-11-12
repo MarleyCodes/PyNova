@@ -2,7 +2,7 @@ import copy
 import json
 from pathlib import Path
 import pytest
-from autokernel.native_contracts import contract, compare, digest, prompt, validate_source
+from autokernel.native_contracts import contract, compare, digest, prompt, validate_source, repair_feedback
 from autokernel.native_runner import approve, verify, execute, audit, command, parse, performance, PREFIX
 from autokernel.drkernel import profile
 from training.native_dataset import fingerprints, overlap, export
@@ -150,16 +150,19 @@ def test_adapter_preserves_constructor_state_inputs():
             super().__init__()
             self.weight=torch.nn.Parameter(torch.tensor(scale))
             self.register_buffer("bias", torch.tensor(offset))
+            self.register_buffer("scratch", torch.tensor(7.), persistent=False)
         def forward(self,x):
             return x*self.weight+self.bias
     ref=Ref(1.,offset=2.)
     ref.weight.data.fill_(3.)
+    ref.scratch.fill_(19.)
     model=instantiate(Ref,ref,[1.],{"offset":2.},"cpu",torch.float32)
     x=torch.arange(10.)[::2]
     assert x.stride() == (2,)
     torch.testing.assert_close(model(x),ref(x))
     assert dict(model.named_parameters()).keys()=={"weight"}
-    assert dict(model.named_buffers()).keys()=={"bias"}
+    assert dict(model.named_buffers()).keys()=={"bias", "scratch"}
+    assert model.scratch.item() == 19.
     class Dropped(Ref):
         def __init__(self, scale, *, offset):
             super().__init__(scale,offset=offset)
@@ -209,7 +212,7 @@ def test_export_repair_requires_actual_audited_parent(tmp_path):
                  feedback_sha256=digest(feedback.encode()))
     messages=[{"role":"user","content":prompt("polynomial")},
               {"role":"assistant","content":SOURCE},
-              {"role":"user","content":"Repair or optimize using this evaluation feedback:\n"+feedback}]
+              {"role":"user","content":repair_feedback(feedback)}]
     generation_file(run,lineage,messages)
     inv=inventory_file(tmp_path)
     assert export(inv,[run],tmp_path/"out")==1

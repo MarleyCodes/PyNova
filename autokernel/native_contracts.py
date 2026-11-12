@@ -71,6 +71,18 @@ def validate_source(source):
         raise ValueError("ModelNew.forward required")
     return tree  # structural review only; never correctness or execution permission
 
+def repair_feedback(raw):
+    """Bound the model context; keep the complete independently audited log on disk."""
+    data = json.loads(raw)
+    summary = {k: data.get(k) for k in ("status", "correctness", "failure")}
+    summary["task"] = data.get("approval", {}).get("task")
+    perf = data.get("performance")
+    summary["performance"] = {k: perf[k] for k in (
+        "median_ms", "speedup_vs_library", "speedup_vs_compile") if k in perf} if isinstance(perf, dict) else None
+    summary["round_outcomes"] = [{mode: pair.get(mode, {}).get("status")
+        for mode in ("candidate", "reference")} for pair in data.get("rounds", [])[:4]]
+    return "Repair or optimize using this evaluation feedback:\n" + json.dumps(summary, sort_keys=True, allow_nan=False)
+
 def compare(candidate, reference, spec):
     """Host-owned numerical comparison; no candidate imports or torch needed."""
     if candidate.get("status") != "ok" or reference.get("status") != "ok":

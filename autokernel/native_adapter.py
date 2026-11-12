@@ -14,5 +14,10 @@ def instantiate(model_class, reference_model, args, kwargs, device, dtype):
         for name in actual:
             if actual[name].shape != wanted[name].shape or actual[name].dtype != wanted[name].dtype:
                 raise ValueError("ModelNew state metadata differs")
+            if method == "named_parameters" and actual[name].requires_grad != wanted[name].requires_grad:
+                raise ValueError("ModelNew parameter requires_grad differs")
+            # state_dict omits nonpersistent buffers, but they still affect forward.
+            if method == "named_buffers":
+                actual[name].copy_(wanted[name].detach())
     return model.eval()
 
