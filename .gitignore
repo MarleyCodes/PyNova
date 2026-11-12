@@ -66,3 +66,10 @@ training/v40-references/
 
 # Downloaded experimental KernelBook data stays local (licensing/provenance review pending)
 training/sft-data/
+
+# Native Dr. Kernel local environments, generated source and evidence
+.venv-drkernel/
+drkernel-runs/
+drkernel-run/
+drkernel-environment.txt
+training/native-exports/
