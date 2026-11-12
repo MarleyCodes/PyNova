@@ -35,6 +35,7 @@ def test_metrics_fail_closed_for_prose_and_falsehoods():
     assert feedback_metrics(dict(correctness=True, speedup=2.1)) == (True, 2.1)
     assert feedback_metrics('correctness: true\nspeedup: 3.25') == (True, "3.25")
     assert feedback_metrics("some speedup was good") == (None, None)
+    assert feedback_metrics('Server: {"correctness": true, "speedup": 4.85}') == (True, "4.85")
     assert feedback_metrics(dict(correctness=False, speedup=40)) == (False, 40)
 
 
