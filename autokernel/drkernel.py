@@ -51,7 +51,8 @@ def main(argv=None):
     if a.parent:
         parent = a.parent.read_text()
         feedback = a.feedback.read_text()
-        lineage = dict(parent_sha256=digest(parent.encode()), feedback_sha256=digest(feedback.encode()))
+        lineage = dict(parent_sha256=digest(parent.encode()), feedback_sha256=digest(feedback.encode()),
+                       parent_run=str(a.parent.resolve().parent))
         messages += [{"role": "assistant", "content": parent},
                      {"role": "user", "content": "Repair or optimize using this evaluation feedback:\n"+feedback}]
     text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
