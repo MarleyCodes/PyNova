@@ -12,6 +12,8 @@ from pathlib import Path
 import random
 import re
 
+from training.pynova_reference_taxonomy import classify_reference
+
 FAMILIES = ("elementwise", "reduction", "softmax", "layout_indexing", "matrix",
             "normalization", "pooling", "convolution", "attention", "scan",
             "embedding", "unclassified")
@@ -70,7 +72,14 @@ def family_for(task):
             return value
     value = task.get("taxonomy")
     if isinstance(value, dict):
-        return family_for(value)
+        result = family_for(value)
+        if result != "unclassified":
+            return result
+    # Imported tasks.jsonl has no family metadata; inspect trusted *reference
+    # text* as inert AST, never executing the upstream reference.
+    source = task.get("python_reference_text")
+    if isinstance(source, str):
+        return classify_reference(source)["primary"]
     return "unclassified"
 
 
@@ -138,6 +147,11 @@ def select(tasks_file, candidates_file, limit=10, seed=20261109,
         family = family_for(metadata)
         item = dict(candidate_id=candidate_id, parent_task_id=parent,
                     task_group_id=group, family=family,
+                    family_source=("metadata" if any(isinstance(metadata.get(k), str)
+                        and metadata[k] in FAMILIES for k in
+                        ("training_family", "primary_family", "operation_family", "family"))
+                        else "reference_ast" if isinstance(metadata.get("python_reference_text"), str)
+                        else "unclassified"),
                     source_sha256=claimed, historical_speedup=ratio,
                     round=row.get("round"), historical_correctness=True,
                     approved=False, correctness_verified=False,
