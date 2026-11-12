@@ -63,3 +63,6 @@ training/v38-runs/
 training/v39-corpus/
 training/v39-runs/
 training/v40-references/
+
+# Downloaded experimental KernelBook data stays local (licensing/provenance review pending)
+training/sft-data/
