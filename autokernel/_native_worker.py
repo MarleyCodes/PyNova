@@ -68,7 +68,43 @@ def output_digest(torch, actual):
     return hashlib.sha256(data).hexdigest()
 
 
+def timing_cuda_graph(torch, fn, x, settings):
+    """Amortize host launch time across a fixed-length captured CUDA graph."""
+    copies = settings["calls_per_replay"]
+    if type(copies) is not int or not 2 <= copies <= 64:
+        raise ValueError("Invalid CUDA graph operation count")
+    # Compile/initialize the callable on a side stream prior to capture.
+    side = torch.cuda.Stream()
+    side.wait_stream(torch.cuda.current_stream())
+    with torch.cuda.stream(side):
+        for _ in range(max(3, settings["warmup"])):
+            fn(x)
+    torch.cuda.current_stream().wait_stream(side)
+    torch.cuda.synchronize()
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        # Keep references to all captured results; the graph reads/writes fixed addresses.
+        outputs = [fn(x) for _ in range(copies)]
+    if len(outputs) != copies or not all(isinstance(y, torch.Tensor) for y in outputs):
+        raise ValueError("Invalid captured benchmark outputs")
+    for _ in range(3):
+        graph.replay()
+    torch.cuda.synchronize()
+    samples = []
+    for _ in range(settings["repeats"]):
+        start, end = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True)
+        start.record()
+        graph.replay()
+        end.record()
+        end.synchronize()
+        samples.append(start.elapsed_time(end) / copies)
+    return dict(samples_ms=samples, median_ms=statistics.median(samples),
+                method="cuda_graph", calls_per_replay=copies)
+
+
 def timing(torch, fn, x, settings):
+    if settings.get("method") == "cuda_graph":
+        return timing_cuda_graph(torch, fn, x, settings)
     for _ in range(settings["warmup"]):
         fn(x)
     torch.cuda.synchronize()
