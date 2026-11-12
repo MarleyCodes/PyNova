@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, "/work")
 from autokernel.native_contracts import contract
 from autokernel.native_adapter import instantiate
+from autokernel.native_backend_trace import trace_candidate_triton_launches
 
 def reference_class(torch, task):
     class Model(torch.nn.Module):
@@ -74,12 +75,25 @@ def run():
             x = tensor(torch, case)
             original = x.clone()
             before = {k: v.clone() for k, v in model.state_dict().items()}
-            actual = model(x)
+            if mode == "candidate":
+                # Require a successful launch of a JIT kernel defined by the
+                # approved source, not torch.compile/Inductor's own Triton.
+                # Do not trace imports, the reference, or timed samples.
+                with trace_candidate_triton_launches() as launched:
+                    actual = model(x)
+                launched_count = len(launched)
+                if case["n"] > 0 and not launched_count:
+                    raise ValueError("No successful candidate-defined Triton JIT launch")
+            else:
+                actual = model(x)
+                launched_count = 0
             torch.cuda.synchronize()
             if not isinstance(actual, torch.Tensor) or actual.device.type != "cuda":
                 raise ValueError("Expected CUDA Tensor output")
             result["cases"].append(dict(shape=list(actual.shape), dtype=str(actual.dtype),
-                stride=list(x.stride()), values=actual.detach().float().cpu().tolist(),
+                input_stride=list(x.stride()), output_stride=list(actual.stride()),
+                triton_launches=launched_count,
+                values=actual.detach().float().cpu().tolist(),
                 input_unchanged=torch.equal(x, original),
                 state_unchanged=all(torch.equal(v, model.state_dict()[k]) for k,v in before.items())))
         if os.environ.get("AK_BENCHMARK") == "1":
@@ -97,7 +111,15 @@ def run():
                 torch.testing.assert_close(compiled(x), model(x))
                 result["timings"]["torch_compile"] = timing(torch, compiled, x, spec["benchmark"])
             else:
+                # Confirm the same candidate entrypoint actually launches
+                # Triton at benchmark time. The trace is DISABLED before
+                # measuring latency so its Python overhead is excluded.
+                with trace_candidate_triton_launches() as launched:
+                    model(x)
+                if not launched:
+                    raise ValueError("Candidate benchmark path did not launch Triton JIT")
                 result["timings"]["candidate"] = timing(torch, model, x, spec["benchmark"])
+                result["timings"]["candidate"]["preflight_triton_launches"] = len(launched)
     return result
 
 if __name__ == "__main__":
