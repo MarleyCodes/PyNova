@@ -280,6 +280,8 @@ def test_nanmask_worker_flattens_multidimensional_outputs():
 def test_nanmask_benchmark_receipt_required():
     spec = contract("drkernel_7665_nanmask")
     assert spec["benchmark"]["sizes"] == [4096, 262144, 4194304]
+    assert spec["benchmark"]["method"] == "cuda_graph"
+    assert spec["benchmark"]["calls_per_replay"] == 32
     checks = [
         dict(n=n, shape=[n], dtype="torch.bool", output_sha256="a"*64,
              input_unchanged=True, state_unchanged=True)
@@ -322,10 +324,12 @@ def test_nanmask_benchmark_per_size_rounds_and_fail_closed():
         for n in spec["benchmark"]["sizes"]:
             # Ensure size-dependent speedup, rather than averaging incompatible sizes.
             multiplier = 3 if n >= 262144 else 0.75
-            candidate[str(n)] = dict(candidate=dict(samples_ms=[2.0]*20))
+            candidate[str(n)] = dict(candidate=dict(samples_ms=[2.0]*20,
+                method="cuda_graph", calls_per_replay=32))
             reference[str(n)] = dict(
-                library=dict(samples_ms=[8.0]*20),
-                torch_compile=dict(samples_ms=[2.0 * multiplier]*20))
+                library=dict(samples_ms=[8.0]*20, method="cuda_graph", calls_per_replay=32),
+                torch_compile=dict(samples_ms=[2.0 * multiplier]*20,
+                                   method="cuda_graph", calls_per_replay=32))
         rounds.append(dict(candidate=dict(timings=candidate),
                            reference=dict(timings=reference)))
     p = performance(rounds, spec)
@@ -337,6 +341,10 @@ def test_nanmask_benchmark_per_size_rounds_and_fail_closed():
     assert p["training_eligible"] is False
     bad = copy.deepcopy(rounds)
     bad[1]["candidate"]["timings"]["262144"]["candidate"]["samples_ms"] = []
+    with pytest.raises(ValueError):
+        performance(bad, spec)
+    bad = copy.deepcopy(rounds)
+    bad[1]["candidate"]["timings"]["262144"]["candidate"]["method"] = "events"
     with pytest.raises(ValueError):
         performance(bad, spec)
     bad = copy.deepcopy(rounds)
