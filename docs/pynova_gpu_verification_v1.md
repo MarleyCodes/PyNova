@@ -16,10 +16,10 @@ For trusted contract `drkernel_7665_nanmask`, benchmark float32 contiguous input
 
 1. Derives identical deterministic inputs from host-owned contract and seeds (not candidate `get_inputs`).
 2. Runs the function before timing; verifies CUDA output shape and dtype; produces a SHA-256 receipt over exact bool output bytes.
-3. Runs five warmups and twenty CUDA-event samples for eager PyTorch, `torch.compile` (reference process), or candidate (candidate process).
+3. Warms up on a side CUDA stream, captures 32 fixed-shape calls into a CUDA graph, and measures twenty CUDA-event graph replays; each replay time is divided by 32 to estimate amortized GPU latency for eager PyTorch, `torch.compile` (reference process), or candidate (candidate process). CUDA graph capture can fail for unsupported operations; those records must fail closed, not silently switch timing methodology.
 4. Rechecks output determinism and input/state non-mutation.
 
-The host compares matching independent result hashes for **every size and round** before accepting any timing evidence. It preserves per-size samples, medians, per-round medians and minimum per-round speedups. The `large_size_10pct_speedup_consistent` field is a **triage indicator**, not proof of a general speedup or authorization for training. Benchmarks can be perturbed by other GPU workloads: close MTG Arena and other GPU consumers before evaluating. CUDA-event timings measure the local fixture, not a general hardware-independent result.
+The host compares matching independent result hashes for **every size and round** before accepting any timing evidence. It also rejects mismatched CUDA graph timing-method metadata. It preserves per-size samples, medians, per-round medians and minimum per-round speedups. The `large_size_10pct_speedup_consistent` field is a **triage indicator**, not proof of a general speedup or authorization for training. Benchmarks can be perturbed by other GPU workloads: close MTG Arena and other GPU consumers before evaluating. CUDA-event timings measure the local fixture, not a general hardware-independent result.
 
 Only the nanmask contract currently has these large fixtures; older `polynomial` and `stateful_affine` contracts preserve their small-fixture timing.
 
@@ -37,7 +37,9 @@ python -m training.pynova_verification_queue select \
   --limit 30 --seed 20261109
 ```
 
-The selected items are bounded to training split, have explicitly positive *historical* feedback with 1.10–10.0 speedup, valid Python AST defining `ModelNew.forward`, and an exact `extracted_code` SHA-256. Queue selection permits at most one historical candidate per task parent and round-robins recognized operation families; family labels can also be supplied via `--taxonomy <metadata.jsonl>` if the import lacks family fields. The output is *review-only* and no GPU call can originate from it.
+The selected items are bounded to training split, have explicitly positive *historical* feedback with 1.10–10.0 speedup, valid Python AST defining `ModelNew.forward`, and an exact `extracted_code` SHA-256.
+
+Where the source import omits taxonomy metadata, `training/pynova_reference_taxonomy.py` statically inspects **only** `Model.forward` from the trusted reference text, with constructor/module alias resolution. It does not execute the reference. This is a documented **v2-style port**, not a proven byte-for-byte reproduction of the previous inline `pynova_static_taxonomy_v2` experiment. Review its actual family distribution before interpreting stratification. Queue selection permits at most one historical candidate per task parent and round-robins recognized operation families; family labels can also be supplied via `--taxonomy <metadata.jsonl>` if the import lacks family fields. The output is *review-only* and no GPU call can originate from it.
 
 The queue script reports how many candidate records were recognized and rejected. If feedback is in an unexpected textual format or families are absent, inspect the counts and schema first; **do not treat a zero/empty queue as an absence of viable candidates**. The selection script cannot independently attest historical labels or detect all train/test leakage: those require dataset provenance audits.
 
