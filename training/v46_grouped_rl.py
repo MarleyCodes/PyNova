@@ -497,7 +497,8 @@ def update(*, batch: Path, state: Path, lr: float = 1e-6,
     excluded += excluded_grouped
     do_step = bool(active_train)
     output = state / "final_adapter"
-    model.eval()
+    # Keep activation checkpointing active during backward on 16 GiB GPUs.
+    model.train()
     model.config.use_cache = False
     if do_step:
         params = [p for p in model.parameters() if p.requires_grad]
