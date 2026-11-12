@@ -1,0 +1,14 @@
+{
+  "version": "drkernel_generation_v1",
+  "model": "hkust-nlp/drkernel-8b",
+  "revision": "990fe42cd4970686b50d9e84f25043270618ed7f",
+  "architecture": "Qwen3ForCausalLM",
+  "base_model": "Qwen/Qwen3-8B-Base",
+  "interface": "ModelNew",
+  "quantization": "bitsandbytes_nf4_double_quant",
+  "license": "unspecified by derivative model card; no LICENSE in pinned repository",
+  "base_license": "Apache-2.0 (does not establish derivative licensing)",
+  "verified_on": "2026-11-12",
+  "api": "https://huggingface.co/api/models/hkust-nlp/drkernel-8b",
+  "purpose": "default generation and optimization; never an implicit training checkpoint"
+}

@@ -192,6 +192,11 @@ def run(args, request=generate, *, initial_prompt: str | None = None,
 
 
 def main() -> int:
+    import sys
+    if "--legacy" not in sys.argv:
+        from .drkernel import main as native_main
+        return native_main()
+    sys.argv.remove("--legacy")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", choices=EVALUATIONS, default=TASK_ID,
                         help="trusted task specification for the candidate")

@@ -1,0 +1,96 @@
+"""v47 native ModelNew contracts. Pure data; never execute upstream references."""
+import ast
+import hashlib
+import json
+import math
+
+VERSION = "native_modelnew_v1"
+TASKS = ("polynomial", "stateful_affine")
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def canonical(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+def contract(task):
+    if task not in TASKS:
+        raise ValueError("No trusted native contract for task")
+    cases = []
+    for dtype in ("float32", "float16"):
+        for n, stride, pattern in ((0, 1, "random"), (1, 1, "negative"),
+                (257, 1, "random"), (513, 2, "alternating"),
+                (65, 2, "zeros"), (129, 1, "large")):
+            cases.append(dict(n=n, stride=stride, pattern=pattern, dtype=dtype,
+                              seed=9173 + len(cases), atol=0.02 if dtype == "float16" else 1e-5,
+                              rtol=0.002 if dtype == "float16" else 1e-5))
+    return dict(version=VERSION, task=task, task_group="native:" + task, split="train",
+                cases=cases, constructor_args=[] if task == "polynomial" else [1.25],
+                constructor_kwargs={}, input_mutation=False, state_mutation=False,
+                output="tensor with input shape, dtype and device",
+                benchmark=dict(warmup=5, repeats=20, rounds=3,
+                               scope="small fixture latency; not throughput evidence"))
+
+def prompt(task):
+    if task == "polynomial":
+        init = "def __init__(self):\n        super().__init__()"
+        body = "return x*x + 2*x + 1"
+        args = "[]"
+    elif task == "stateful_affine":
+        init = """def __init__(self, scale):
+        super().__init__()
+        self.weight = nn.Parameter(torch.tensor(scale))
+        self.register_buffer("bias", torch.tensor(0.3))"""
+        body = "return x*self.weight + self.bias"
+        args = "[1.25]"
+    else:
+        raise ValueError("Unknown task")
+    ref = f"""import torch
+import torch.nn as nn
+class Model(nn.Module):
+    {init}
+    def forward(self, x):
+        {body}
+def get_inputs():
+    return [torch.randn(257, device="cuda")]
+def get_init_inputs():
+    return {args}
+"""
+    return ("Implement custom Triton operators for this PyTorch architecture. "
+            "Return complete Python in one code block defining ModelNew, preserving "
+            "constructor, parameter and buffer names, and forward arguments. Support "
+            "float32/float16, empty, irregular and strided inputs without mutation.\n"
+            "Reference architecture:\n```python\n" + ref + "\n```")
+
+def validate_source(source):
+    tree = ast.parse(source)
+    models = [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "ModelNew"]
+    if len(models) != 1:
+        raise ValueError("Exactly one top-level ModelNew required")
+    if not any(isinstance(n, ast.FunctionDef) and n.name == "forward" for n in models[0].body):
+        raise ValueError("ModelNew.forward required")
+    return tree  # structural review only; never correctness or execution permission
+
+def compare(candidate, reference, spec):
+    """Host-owned numerical comparison; no candidate imports or torch needed."""
+    if candidate.get("status") != "ok" or reference.get("status") != "ok":
+        return False
+    a, b = candidate.get("cases"), reference.get("cases")
+    if not isinstance(a, list) or not isinstance(b, list) or len(a) != len(spec["cases"]) or len(b) != len(a):
+        return False
+    for actual, expected, case in zip(a, b, spec["cases"]):
+        for key in ("shape", "dtype", "stride", "input_unchanged", "state_unchanged"):
+            if actual.get(key) != expected.get(key):
+                return False
+        if actual.get("input_unchanged") is not True or actual.get("state_unchanged") is not True:
+            return False
+        av, bv = actual.get("values"), expected.get("values")
+        if not isinstance(av, list) or not isinstance(bv, list) or len(av) != case["n"] or len(bv) != case["n"]:
+            return False
+        for x, y in zip(av, bv):
+            if type(x) not in (int, float) or type(y) not in (int, float):
+                return False
+            if not math.isfinite(x) or not math.isfinite(y) or abs(x-y) > case["atol"] + case["rtol"]*abs(y):
+                return False
+    return True
+
