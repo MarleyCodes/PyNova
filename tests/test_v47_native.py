@@ -219,3 +219,40 @@ def test_export_repair_requires_actual_audited_parent(tmp_path):
     (parent/"revoked").touch()
     assert export(inv,[run],tmp_path/"revoked-out")==0
 
+
+def test_drkernel_nanmask_contract():
+    spec = contract("drkernel_7665_nanmask")
+    assert spec["split"] == "train"
+    assert spec["task_group"] == "drkernel:7665"
+    assert len(spec["cases"]) == 18
+    assert {c["dtype"] for c in spec["cases"]} == {"float32", "float16", "bfloat16"}
+    assert any(c["shape"] == [2, 3] for c in spec["cases"])
+    assert any(c["stride"] == 2 and c["pattern"] == "nan_mix" for c in spec["cases"])
+
+
+def test_drkernel_nanmask_boolean_comparison():
+    spec = contract("drkernel_7665_nanmask")
+    good = dict(status="ok", cases=[
+        dict(shape=c["shape"], dtype="torch.bool", stride=[1],
+             input_unchanged=True, state_unchanged=True, values=[0.0] * c["n"])
+        for c in spec["cases"]
+    ])
+    assert compare(good, good, spec)
+    wrong = copy.deepcopy(good)
+    wrong["cases"][2]["values"][0] = 1.0
+    assert not compare(wrong, good, spec)
+    changed = copy.deepcopy(good)
+    changed["cases"][2]["input_unchanged"] = False
+    assert not compare(changed, good, spec)
+
+
+def test_nanmask_bitwise_mutation_check():
+    torch = pytest.importorskip("torch")
+    from autokernel._native_worker import same_tensor_bits
+    original = torch.tensor([float("nan"), float("inf"), -0.0, 2.0])
+    current = original.clone()
+    assert same_tensor_bits(torch, current, original)
+    current[-1] = 3.0
+    assert not same_tensor_bits(torch, current, original)
+    current = original.clone()[::2]
+    assert same_tensor_bits(torch, current, original[::2])
