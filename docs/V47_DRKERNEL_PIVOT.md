@@ -1,4 +1,6 @@
-# v47: Dr. Kernel default, correctness first
+# PY//NOVA v47: Dr. Kernel default, correctness first
+
+> **Project rename (2026-11-12):** The GitHub repository is now [MarleyCodes/PyNova](https://github.com/MarleyCodes/PyNova). The Python engine remains \`autokernel\` for historical compatibility; \`python -m pynova\` is an equivalent branded entry point on the active development branch. Original experiment paths, checkpoint pins and recorded results have not been renamed. See [migration instructions](PYNOVA_MIGRATION.md).
 
 ## Status (2026-11-12)
 

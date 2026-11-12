@@ -7,7 +7,7 @@ __pycache__/
 .pytest_cache/
 *.pyc
 
-# AutoKernel experiment outputs
+# PyNova experiment outputs (legacy AutoKernel paths remain valid)
 autokernel_runs/
 container_runs/
 runs/
@@ -73,3 +73,6 @@ drkernel-runs/
 drkernel-run/
 drkernel-environment.txt
 training/native-exports/
+
+# PyNova-branded local artifacts
+pynova_runs/
