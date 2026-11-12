@@ -260,9 +260,10 @@ def test_nanmask_bitwise_mutation_check():
 def test_nanmask_worker_flattens_multidimensional_outputs():
     # Reproduce the original 2-D/empty case: numel is not len(nested_list).
     torch = pytest.importorskip("torch")
+    from autokernel._native_worker import serialize_output
     for shape in ((2, 3), (0, 3), (3, 4)):
         actual = torch.zeros(shape, dtype=torch.bool)
-        flattened = actual.detach().float().reshape(-1).cpu().tolist()
+        flattened = serialize_output(actual)
         assert isinstance(flattened, list)
         assert len(flattened) == actual.numel()
         assert all(type(value) is float for value in flattened)
@@ -270,7 +271,7 @@ def test_nanmask_worker_flattens_multidimensional_outputs():
     good = dict(status="ok", cases=[
         dict(shape=c["shape"], dtype="torch.bool", stride=[c["stride"]],
              input_unchanged=True, state_unchanged=True,
-             values=torch.zeros(c["shape"], dtype=torch.bool).reshape(-1).float().tolist())
+             values=serialize_output(torch.zeros(c["shape"], dtype=torch.bool)))
         for c in spec["cases"]
     ])
     assert compare(good, good, spec)
