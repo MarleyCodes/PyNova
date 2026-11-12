@@ -97,6 +97,9 @@ def performance(rounds, spec=None):
                                   ("torch_compile", "reference")):
                     row = pair[mode].get("timings", {}).get(str(n), {}).get(key, {})
                     values = row.get("samples_ms")
+                    if (row.get("method") != spec["benchmark"].get("method")
+                            or row.get("calls_per_replay") != spec["benchmark"].get("calls_per_replay")):
+                        raise ValueError("Benchmark method or amortization count mismatch")
                     if (not isinstance(values, list) or len(values) != spec["benchmark"]["repeats"]
                             or any(type(x) not in (int, float) or not math.isfinite(x) or x <= 0 for x in values)):
                         raise ValueError("Incomplete or invalid per-size benchmark evidence")
