@@ -11,19 +11,24 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import inspect
 import json
 import math
+import os
+import sys
+from importlib.metadata import version
 from pathlib import Path
 
 import torch
 from torch.utils.data import Dataset
-from transformers import AutoTokenizer, Trainer, TrainingArguments
+from transformers import AutoTokenizer, Trainer, TrainerCallback, TrainingArguments
 from transformers.trainer_utils import get_last_checkpoint
 
 from training.rl_pilot import load_model, resolve_checkpoint
 
 ROOT = Path("training/sft-data")
 PIN = Path("training/base_checkpoint.json")
+GRAD_ACCUMULATION = 8
 
 
 def file_sha256(path: Path) -> str:
@@ -98,6 +103,41 @@ def collate(samples):
             for k, v in samples[0].items()}
 
 
+def log_cuda_memory(stage: str, device, **details):
+    # A CUDA error can also make telemetry fail. Preserve the original traceback.
+    try:
+        mib = 1024 ** 2
+        details.update(
+            allocated_mib=round(torch.cuda.memory_allocated(device) / mib, 1),
+            reserved_mib=round(torch.cuda.memory_reserved(device) / mib, 1),
+            peak_allocated_mib=round(torch.cuda.max_memory_allocated(device) / mib, 1),
+            peak_reserved_mib=round(torch.cuda.max_memory_reserved(device) / mib, 1),
+        )
+        free, total = torch.cuda.mem_get_info(device)
+        details.update(device_free_mib=round(free / mib, 1),
+                       device_total_mib=round(total / mib, 1))
+    except Exception as error:
+        details["memory_query_error"] = str(error)
+    print(json.dumps({"stage": stage, **details}), file=sys.stderr, flush=True)
+
+
+class SFTTrainer(Trainer):
+    last_train_tokens = None
+
+    def training_step(self, model, inputs, *args, **kwargs):
+        self.last_train_tokens = inputs["input_ids"].shape[-1]
+        return super().training_step(model, inputs, *args, **kwargs)
+
+
+class CudaMemoryCallback(TrainerCallback):
+    def __init__(self, every_steps: int):
+        self.every_steps = every_steps
+
+    def on_step_end(self, args, state, control, **kwargs):
+        if state.global_step % self.every_steps == 0:
+            log_cuda_memory("optimizer_step", args.device, step=state.global_step)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
@@ -111,6 +151,8 @@ def main(argv=None):
     parser.add_argument("--epochs", type=float, default=1.0)
     parser.add_argument("--eval-samples", type=int, default=32,
                         help="Stable first N held-out samples for periodic loss checks")
+    parser.add_argument("--cuda-memory-steps", type=int, default=0,
+                        help="Log CUDA memory every N optimizer steps (0 disables periodic logs)")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--seed", type=int, default=20261112)
     args = parser.parse_args(argv)
@@ -119,12 +161,28 @@ def main(argv=None):
         parser.error("Context must be 512..4096 tokens for this GPU experiment")
     if args.max_steps == 0 or args.max_steps < -1:
         parser.error("--max-steps must be -1 or positive")
-    if args.epochs <= 0 or not 1 <= args.eval_samples <= 290:
+    if args.cuda_memory_steps < 0:
+        parser.error("--cuda-memory-steps must be nonnegative")
+    if not math.isfinite(args.epochs) or args.epochs <= 0 or not 1 <= args.eval_samples <= 290:
         parser.error("Invalid --epochs or --eval-samples")
 
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA GPU required for local QLoRA SFT")
-    print("CUDA device:", torch.cuda.get_device_name(0), flush=True)
+    device = torch.device("cuda:0")  # Same device as the pinned model loader.
+    print(json.dumps({
+        "stage": "sft_config",
+        "device": torch.cuda.get_device_name(device),
+        "capability": torch.cuda.get_device_capability(device),
+        "torch_cuda": torch.version.cuda,
+        "versions": {package: version(package) for package in
+                     ("torch", "transformers", "accelerate", "peft", "bitsandbytes")},
+        "cuda_launch_blocking": os.environ.get("CUDA_LAUNCH_BLOCKING", "0"),
+        "context": args.context,
+        "max_steps": args.max_steps,
+        "gradient_accumulation_steps": GRAD_ACCUMULATION,
+        "trainer_seed": args.seed,
+        "adapter_init_seed": 42,  # load_model seeds adapter initialization.
+    }), flush=True)
 
     checkpoint = resolve_checkpoint(PIN)
     tokenizer = AutoTokenizer.from_pretrained(
@@ -175,7 +233,13 @@ def main(argv=None):
         checkpoint_dir = None
 
     # Fresh rank-8, q_proj/v_proj QLoRA adapter, separate from v46 RL weights.
-    _, model, pinned = load_model(checkpoint_path=PIN)
+    log_cuda_memory("before_model_load", device)
+    try:
+        _, model, pinned = load_model(checkpoint_path=PIN)
+    except RuntimeError:
+        log_cuda_memory("model_load_failed", device)
+        raise
+    log_cuda_memory("after_model_load", device)
     if pinned != checkpoint:
         raise ValueError("Pinned base model changed before training")
     model.train()  # REQUIRED: preserves gradient checkpointing during backward
@@ -183,7 +247,6 @@ def main(argv=None):
 
     # Periodic validation for full runs; smoke runs focus on testing backprop.
     do_eval = args.max_steps == -1 or args.max_steps > 10
-    import inspect
     kw = {}
     if "eval_strategy" in inspect.signature(TrainingArguments).parameters:
         kw["eval_strategy"] = "steps" if do_eval else "no"
@@ -194,7 +257,7 @@ def main(argv=None):
         output_dir=str(output),
         per_device_train_batch_size=1,
         per_device_eval_batch_size=1,
-        gradient_accumulation_steps=8,
+        gradient_accumulation_steps=GRAD_ACCUMULATION,
         num_train_epochs=args.epochs,
         max_steps=args.max_steps,
         learning_rate=5e-5,
@@ -216,14 +279,24 @@ def main(argv=None):
         data_seed=args.seed,
         **kw,
     )
-    trainer = Trainer(
+    callbacks = [CudaMemoryCallback(args.cuda_memory_steps)] if args.cuda_memory_steps else []
+    trainer = SFTTrainer(
         model=model,
         args=config,
         train_dataset=train,
         eval_dataset=valid if do_eval else None,
         data_collator=collate,
+        callbacks=callbacks,
     )
-    result = trainer.train(resume_from_checkpoint=checkpoint_dir)
+    try:
+        result = trainer.train(resume_from_checkpoint=checkpoint_dir)
+    except RuntimeError:
+        log_cuda_memory(
+            "training_failed", device, completed_steps=trainer.state.global_step,
+            last_train_tokens=trainer.last_train_tokens,
+        )
+        raise
+    log_cuda_memory("training_complete", device, step=trainer.state.global_step)
     trainer.save_model(str(output / "final_adapter"))
     trainer.save_state()
     print(json.dumps({
