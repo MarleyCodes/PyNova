@@ -1,0 +1,50 @@
+[
+  {
+    "id": "cyclic-pair-row-totals",
+    "parameters": [
+      "x",
+      "y"
+    ],
+    "prompt": "Implement the following CUDA operation using Triton for computation and PyTorch for allocation. Return complete Python source only, with the module-level entry point candidate(x, y). Only use torch, triton and triton.language imports.\n\nFor two CUDA float32 tensors x and y with the same shape (M, N), N >= 1, return a contiguous float32 tensor of shape (M, 2). At row r, column 0 is sum_c x[r,c] * y[r,(c+3)%N]. Column 1 is sum_c (x[r,c] - y[r,(c+3)%N])^2. M can be zero. Both inputs may have independent noncontiguous positive strides."
+  },
+  {
+    "id": "parity-routed-triads",
+    "parameters": [
+      "x",
+      "route"
+    ],
+    "prompt": "Implement the following CUDA operation using Triton for computation and PyTorch for allocation. Return complete Python source only, with the module-level entry point candidate(x, route). Only use torch, triton and triton.language imports.\n\nGiven a CUDA float32 tensor x of shape (B, N, 3) and a CUDA int32 vector route of length B with values 0, 1 or 2, return a contiguous float32 tensor of shape (B, N). For b,n let k=(route[b]+n%2)%3 and output x[b,n,k] + 0.25*x[b,n,(k+1)%3] - x[b,n,(k+2)%3]. Support noncontiguous inputs, N not divisible by common block sizes, and zero-sized B or N."
+  },
+  {
+    "id": "gated-column-counts-and-mass",
+    "parameters": [
+      "x",
+      "gate"
+    ],
+    "prompt": "Implement the following CUDA operation using Triton for computation and PyTorch for allocation. Return complete Python source only, with the module-level entry point candidate(x, gate). Only use torch, triton and triton.language imports.\n\nGiven CUDA float32 x of shape (R,C) and CUDA float32 gate of shape (R,), return a tuple of contiguous vectors (mass, count), of dtypes float32 and int32 respectively, both shape (C,). For each column c, select rows r where x[r,c] > gate[r] and (r+c)%3 != 1. Count selected rows and sum x[r,c] - gate[r] over those rows. Empty selections have zero mass and count. Support R=0, C=0, odd sizes and independently strided inputs."
+  },
+  {
+    "id": "segmented-symmetric-window",
+    "parameters": [
+      "x",
+      "cuts"
+    ],
+    "prompt": "Implement the following CUDA operation using Triton for computation and PyTorch for allocation. Return complete Python source only, with the module-level entry point candidate(x, cuts). Only use torch, triton and triton.language imports.\n\nGiven CUDA float32 x of shape (B,N) and CUDA int32 cuts of shape (B,), where 0 <= cuts[b] <= N, return contiguous float32 y of shape (B,N). Each row is partitioned into [0,cuts[b]) and [cuts[b],N). For each position i output 2*x[b,i] minus the values at i-2 and i+2. If either neighbor lies outside i's segment, use x[b,i] for that neighbor. Support noncontiguous input and zero-sized dimensions."
+  },
+  {
+    "id": "diagonal-banded-pair-energy",
+    "parameters": [
+      "a",
+      "b"
+    ],
+    "prompt": "Implement the following CUDA operation using Triton for computation and PyTorch for allocation. Return complete Python source only, with the module-level entry point candidate(a, b). Only use torch, triton and triton.language imports.\n\nGiven CUDA float32 a and b with matching shape (R,C), return a contiguous CUDA float32 vector of length R. At each r, reduce across columns c satisfying (c+2*r)%7 < 3 and compute sum_c (a[r,c]-b[r,c]) * (a[r,c]+0.5*b[r,c]). Return zero for empty reductions. Support arbitrary nonnegative dimensions and independent positive strides."
+  },
+  {
+    "id": "masked-row-centroid",
+    "parameters": [
+      "x",
+      "mask"
+    ],
+    "prompt": "Implement the following CUDA operation using Triton for computation and PyTorch for allocation. Return complete Python source only, with the module-level entry point candidate(x, mask). Only use torch, triton and triton.language imports.\n\nGiven CUDA float32 x of shape (M,N), with nonnegative finite values, and a CUDA bool tensor mask of the same shape, return contiguous float32 y of shape (M,). For row r calculate the sum of (2*c+1)*x[r,c] across masked-in columns and divide by the sum of x[r,c] across the same columns. Return exactly zero if the denominator is zero. Support independent input strides, N=0, M=0, and non-power-of-two sizes."
+  }
+]
