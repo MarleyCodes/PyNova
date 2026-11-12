@@ -18,6 +18,8 @@ def reference_class(torch, task):
                 self.weight = torch.nn.Parameter(torch.tensor(scale))
                 self.register_buffer("bias", torch.tensor(0.3))
         def forward(self, x):
+            if task == "drkernel_7665_nanmask":
+                return torch.isnan(torch.ceil(x))
             return x*x + 2*x + 1 if task == "polynomial" else x*self.weight + self.bias
     return Model
 
@@ -33,7 +35,29 @@ def tensor(torch, case):
         storage *= 30
     elif case["pattern"] == "alternating":
         storage = torch.arange(storage.numel()).float().remainder(7)-3
-    return storage.to(device="cuda", dtype=getattr(torch, case["dtype"]))[::case["stride"]]
+    x = storage.to(device="cuda", dtype=getattr(torch, case["dtype"]))[::case["stride"]]
+    if case["pattern"] == "nan_mix" and x.numel():
+        x[0] = float("nan")
+        if x.numel() > 1:
+            x[-1] = float("inf")
+        if x.numel() > 2:
+            x[1] = -float("inf")
+    if "shape" in case:
+        x = x.reshape(case["shape"])
+    return x
+
+def same_tensor_bits(torch, a, b):
+    """Detect input mutation even when unchanged inputs contain NaNs."""
+    if a.shape != b.shape or a.dtype != b.dtype:
+        return False
+    return bool(torch.equal(
+        a.contiguous().view(torch.uint8),
+        b.contiguous().view(torch.uint8),
+    ))
+
+def serialize_output(actual):
+    """Flatten any tensor shape for the shape-aware host comparison."""
+    return actual.detach().float().reshape(-1).cpu().tolist()
 
 def timing(torch, fn, x, settings):
     for _ in range(settings["warmup"]):
@@ -79,8 +103,8 @@ def run():
             if not isinstance(actual, torch.Tensor) or actual.device.type != "cuda":
                 raise ValueError("Expected CUDA Tensor output")
             result["cases"].append(dict(shape=list(actual.shape), dtype=str(actual.dtype),
-                stride=list(x.stride()), values=actual.detach().float().cpu().tolist(),
-                input_unchanged=torch.equal(x, original),
+                stride=list(x.stride()), values=serialize_output(actual),
+                input_unchanged=same_tensor_bits(torch, x, original),
                 state_unchanged=all(torch.equal(v, model.state_dict()[k]) for k,v in before.items())))
         if os.environ.get("AK_BENCHMARK") == "1":
             # Benchmark only after the host has verified a separate correctness run.

@@ -5,7 +5,7 @@ import json
 import math
 
 VERSION = "native_modelnew_v1"
-TASKS = ("polynomial", "stateful_affine")
+TASKS = ("polynomial", "stateful_affine", "drkernel_7665_nanmask")
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -16,6 +16,28 @@ def canonical(obj):
 def contract(task):
     if task not in TASKS:
         raise ValueError("No trusted native contract for task")
+    if task == "drkernel_7665_nanmask":
+        # Independent deterministic inputs, never candidate-provided get_inputs().
+        cases = []
+        cases_shape = (
+            (0, 1, "random", [0, 3]),
+            (1, 1, "nan_mix", [1]),
+            (6, 1, "nan_mix", [2, 3]),
+            (12, 2, "nan_mix", [3, 4]),
+            (257, 2, "nan_mix", [257]),
+            (4097, 1, "nan_mix", [4097]),
+        )
+        for dtype in ("float32", "float16", "bfloat16"):
+            for n, stride, pattern, shape in cases_shape:
+                cases.append(dict(n=n, stride=stride, pattern=pattern,
+                    shape=shape, dtype=dtype, seed=766500 + len(cases),
+                    atol=0.0, rtol=0.0))
+        return dict(version=VERSION, task=task, task_group="drkernel:7665",
+            split="train", cases=cases, constructor_args=[], constructor_kwargs={},
+            input_mutation=False, state_mutation=False,
+            output="torch.bool CUDA tensor matching input shape",
+            benchmark=dict(warmup=5, repeats=20, rounds=3,
+                scope="correctness pilot; performance not yet validated"))
     cases = []
     for dtype in ("float32", "float16"):
         for n, stride, pattern in ((0, 1, "random"), (1, 1, "negative"),
