@@ -275,3 +275,66 @@ def test_nanmask_worker_flattens_multidimensional_outputs():
         for c in spec["cases"]
     ])
     assert compare(good, good, spec)
+
+
+def test_nanmask_benchmark_receipt_required():
+    spec = contract("drkernel_7665_nanmask")
+    assert spec["benchmark"]["sizes"] == [4096, 262144, 4194304]
+    checks = [
+        dict(n=n, shape=[n], dtype="torch.bool", output_sha256="a"*64,
+             input_unchanged=True, state_unchanged=True)
+        for n in spec["benchmark"]["sizes"]
+    ]
+    good = dict(status="ok", cases=[
+        dict(shape=c["shape"], dtype="torch.bool", stride=[1],
+             input_unchanged=True, state_unchanged=True, values=[0.0]*c["n"])
+        for c in spec["cases"]
+    ], benchmark_checks=checks)
+    assert compare(good, good, spec)
+    missing = copy.deepcopy(good)
+    missing.pop("benchmark_checks")
+    assert not compare(good, missing, spec)
+    tampered = copy.deepcopy(good)
+    tampered["benchmark_checks"][1]["output_sha256"] = "b"*64
+    assert not compare(good, tampered, spec)
+    truncated = copy.deepcopy(good)
+    truncated["benchmark_checks"].pop()
+    assert not compare(good, truncated, spec)
+    mutated = copy.deepcopy(good)
+    mutated["benchmark_checks"][0]["input_unchanged"] = False
+    assert not compare(good, mutated, spec)
+    malformed = copy.deepcopy(good)
+    malformed["benchmark_checks"][0]["output_sha256"] = "not-a-hash"
+    assert not compare(good, malformed, spec)
+
+
+def test_nanmask_benchmark_per_size_rounds_and_fail_closed():
+    spec = contract("drkernel_7665_nanmask")
+    rounds = []
+    for round_index in range(3):
+        candidate = {}
+        reference = {}
+        for n in spec["benchmark"]["sizes"]:
+            # Ensure size-dependent speedup, rather than averaging incompatible sizes.
+            multiplier = 3 if n >= 262144 else 0.75
+            candidate[str(n)] = dict(candidate=dict(samples_ms=[2.0]*20))
+            reference[str(n)] = dict(
+                library=dict(samples_ms=[8.0]*20),
+                torch_compile=dict(samples_ms=[2.0 * multiplier]*20))
+        rounds.append(dict(candidate=dict(timings=candidate),
+                           reference=dict(timings=reference)))
+    p = performance(rounds, spec)
+    assert set(p["by_size"]) == {"4096", "262144", "4194304"}
+    assert len(p["by_size"]["4194304"]["samples_ms"]["candidate"]) == 60
+    assert p["by_size"]["4096"]["speedup_vs_compile"] == 0.75
+    assert p["by_size"]["262144"]["speedup_vs_compile"] == 3
+    assert p["large_size_10pct_speedup_consistent"] is True
+    assert p["training_eligible"] is False
+    bad = copy.deepcopy(rounds)
+    bad[1]["candidate"]["timings"]["262144"]["candidate"]["samples_ms"] = []
+    with pytest.raises(ValueError):
+        performance(bad, spec)
+    bad = copy.deepcopy(rounds)
+    bad[1]["reference"]["timings"]["262144"]["torch_compile"]["samples_ms"][2] = float("nan")
+    with pytest.raises(ValueError):
+        performance(bad, spec)
