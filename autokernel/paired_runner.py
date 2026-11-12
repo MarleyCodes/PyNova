@@ -175,7 +175,7 @@ def _verify_shared_parent_lineage(parent_details: dict, child_details: dict,
 def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
                  child_sha256: str, acknowledged: bool, timeout: float = 600,
                  compare_siblings: bool = False, benchmark_profile: str = "default",
-                 image_lookup=_image_id, runner=_run_bounded):
+                 paired_study_id=None, image_lookup=_image_id, runner=_run_bounded):
     """Run one reviewed pair; use injected hooks for non-Docker regression tests."""
     if not acknowledged:
         raise RunnerError("Separate --acknowledge-gpu-container-risk is required for this paired run")
@@ -327,6 +327,8 @@ def execute_pair(parent_run: Path, child_run: Path, *, parent_sha256: str,
         "optimization_verified": False,
         "independent_replication_required": True,
     }
+    if paired_study_id is not None:
+        record["paired_study_id"] = paired_study_id
     append_jsonl(child_dir / "experiment_records.jsonl", record)
     return record
 

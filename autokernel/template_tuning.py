@@ -109,7 +109,7 @@ def study_plan(baseline, config_values=()):
     }
 
 
-def prepare(baseline, output, *, runs_dir, config_values=()):
+def prepare(baseline, output, *, runs_dir, config_values=(), paired_study_id=None):
     """Write one checksummed study manifest and unapproved candidate snapshots."""
     out = Path(output)
     runs_dir = Path(runs_dir)
@@ -150,6 +150,8 @@ def prepare(baseline, output, *, runs_dir, config_values=()):
             "training_eligible": False,
             "optimization_verified": False,
         }
+        if paired_study_id is not None:
+            manifest["paired_study_id"] = paired_study_id
         manifest_bytes = (json.dumps(manifest, indent=2, allow_nan=False) + "\n").encode("utf-8")
         (out / "manifest.json").write_bytes(manifest_bytes)
         (out / "manifest.sha256").write_text(
@@ -239,7 +241,8 @@ def _sessions(run_dir, *, manifest, parent_hash, child_hash, child_run_id):
     records = _jsonl(Path(run_dir) / "experiment_records.jsonl")
     found = []
     for row in records:
-        if row.get("record_type") != "paired_container_candidate_evaluation":
+        if (row.get("record_type") != "paired_container_candidate_evaluation"
+                or row.get("paired_study_id") != manifest.get("paired_study_id")):
             continue
         if not (row.get("parent_sha256") == parent_hash
                 and row.get("child_sha256") == child_hash
@@ -251,9 +254,14 @@ def _sessions(run_dir, *, manifest, parent_hash, child_hash, child_run_id):
             raise ValueError("Paired record has timezone-naive timestamp")
         if ts < _start_time(manifest):
             continue
+        profile_version = row.get("benchmark_profile_version")
+        # A runner failure can occur before the worker identifies its profile.
+        missing_failed_profile = (profile_version is None and
+                                  row.get("status") in ("execution_failed", "worker_failed"))
         if (row.get("task_id") != manifest["task_id"]
                 or row.get("benchmark_profile") != "default"
-                or row.get("benchmark_profile_version") != manifest["benchmark_profile_version"]
+                or (profile_version != manifest["benchmark_profile_version"]
+                    and not missing_failed_profile)
                 or row.get("comparison_mode") != "ordinary_reviewed_pair"
                 or row.get("parent_source_kind") != "trusted_template_parameter_proposal"
                 or row.get("child_source_kind") != "trusted_template_parameter_proposal"
