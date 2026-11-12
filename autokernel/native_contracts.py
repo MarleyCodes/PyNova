@@ -84,20 +84,43 @@ def repair_feedback(raw):
     return "Repair or optimize using this evaluation feedback:\n" + json.dumps(summary, sort_keys=True, allow_nan=False)
 
 def compare(candidate, reference, spec):
-    """Host-owned numerical comparison; no candidate imports or torch needed."""
+    """Host-owned numerical comparison; no candidate import or torch needed.
+
+    Candidate Triton evidence is required for nonempty cases, but cannot
+    attest to a hostile candidate actually using that kernel for its output.
+    Output stride is reported for diagnostics, NOT required to match: the
+    native contract promises shape, dtype and device, not storage layout.
+    """
     if candidate.get("status") != "ok" or reference.get("status") != "ok":
         return False
     a, b = candidate.get("cases"), reference.get("cases")
     if not isinstance(a, list) or not isinstance(b, list) or len(a) != len(spec["cases"]) or len(b) != len(a):
         return False
     for actual, expected, case in zip(a, b, spec["cases"]):
-        for key in ("shape", "dtype", "stride", "input_unchanged", "state_unchanged"):
+        if not isinstance(actual, dict) or not isinstance(expected, dict):
+            return False
+        for key in ("shape", "dtype", "input_stride", "input_unchanged", "state_unchanged"):
             if actual.get(key) != expected.get(key):
                 return False
+        if actual.get("shape") != [case["n"]] or actual.get("dtype") != "torch." + case["dtype"]:
+            return False
+        if actual.get("input_stride") != [case["stride"]]:
+            return False
         if actual.get("input_unchanged") is not True or actual.get("state_unchanged") is not True:
             return False
+        for item in (actual, expected):
+            output_stride = item.get("output_stride")
+            if (not isinstance(output_stride, list) or len(output_stride) != 1
+                    or any(type(i) is not int or i < 0 for i in output_stride)):
+                return False
+        launches = actual.get("triton_launches")
+        reference_launches = expected.get("triton_launches")
+        if (type(launches) is not int or launches < 0
+                or type(reference_launches) is not int or reference_launches != 0
+                or (case["n"] > 0 and launches == 0)):
+            return False
         av, bv = actual.get("values"), expected.get("values")
-        if not isinstance(av, list) or not isinstance(bv, list) or len(av) != case["n"] or len(bv) != case["n"]:
+        if not isinstance(av, list) or not isinstance(bv, list) or len(av) != case["n"] or len(bv) != len(av):
             return False
         for x, y in zip(av, bv):
             if type(x) not in (int, float) or type(y) not in (int, float):
@@ -105,4 +128,3 @@ def compare(candidate, reference, spec):
             if not math.isfinite(x) or not math.isfinite(y) or abs(x-y) > case["atol"] + case["rtol"]*abs(y):
                 return False
     return True
-
