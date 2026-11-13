@@ -83,7 +83,44 @@ def parse(output):
         raise ValueError("Invalid worker payload")
     return result
 
-def performance(rounds):
+def performance(rounds, spec=None):
+    sizes = (spec or {}).get("benchmark", {}).get("sizes")
+    if sizes:
+        import statistics
+        by_size = {}
+        for n in sizes:
+            samples = {"candidate": [], "library": [], "torch_compile": []}
+            per_round = []
+            for pair in rounds:
+                this_round = {}
+                for key, mode in (("candidate", "candidate"), ("library", "reference"),
+                                  ("torch_compile", "reference")):
+                    row = pair[mode].get("timings", {}).get(str(n), {}).get(key, {})
+                    values = row.get("samples_ms")
+                    if (row.get("method") != spec["benchmark"].get("method")
+                            or row.get("calls_per_replay") != spec["benchmark"].get("calls_per_replay")):
+                        raise ValueError("Benchmark method or amortization count mismatch")
+                    if (not isinstance(values, list) or len(values) != spec["benchmark"]["repeats"]
+                            or any(type(x) not in (int, float) or not math.isfinite(x) or x <= 0 for x in values)):
+                        raise ValueError("Incomplete or invalid per-size benchmark evidence")
+                    samples[key].extend(values)
+                    this_round[key] = statistics.median(values)
+                per_round.append(this_round)
+            medians = {key: statistics.median(values) for key, values in samples.items()}
+            by_size[str(n)] = dict(
+                median_ms=medians, samples_ms=samples, per_round_median_ms=per_round,
+                speedup_vs_library=medians["library"]/medians["candidate"],
+                speedup_vs_compile=medians["torch_compile"]/medians["candidate"],
+                min_round_speedup_vs_compile=min(
+                    row["torch_compile"]/row["candidate"] for row in per_round))
+        # Promotion is deliberately a separate human curatorial decision.
+        large_sizes = sizes[-2:]
+        likely_speedup = all(
+            by_size[str(n)]["min_round_speedup_vs_compile"] >= 1.10
+            for n in large_sizes)
+        return dict(by_size=by_size, large_size_10pct_speedup_consistent=likely_speedup,
+                    training_eligible=False,
+                    claim="RTX 5080 local CUDA-event timing only; not a generalized speedup claim")
     all_samples = {"candidate": [], "library": [], "torch_compile": []}
     for pair in rounds:
         for mode, keys in (("candidate", ("candidate",)), ("reference", ("library", "torch_compile"))):
@@ -151,7 +188,7 @@ def execute(run, acknowledged=False, timeout=300, benchmark=False, runner=_run_b
                     break
             else:
                 if benchmark:
-                    evidence["performance"] = performance(evidence["rounds"][1:])
+                    evidence["performance"] = performance(evidence["rounds"][1:], spec)
                 evidence["status"] = "correctness_passed"
                 evidence["correctness"] = True
         except (ValueError, OSError) as exc:
@@ -184,7 +221,7 @@ def audit(run, require_success=True):
               else "candidate_execution_failed" if final["candidate"].get("status") != "ok" else "correctness_failed")
     if result["status"] != status or result.get("correctness") is not (status == "correctness_passed"):
         raise ValueError("Status does not match independent evidence")
-    expected = performance(rounds[1:]) if len(rounds) == 4 and passed else None
+    expected = performance(rounds[1:], spec) if len(rounds) == 4 and passed else None
     if result.get("performance") != expected:
         raise ValueError("Timing evidence mismatch")
     return result
