@@ -218,12 +218,15 @@ cat "$ROOT/manifest.json"
 cat "$ROOT/summary.json"  # if the worker finished cleanly
 wc -l "$ROOT"/measurements.jsonl "$ROOT"/fuzz.jsonl
 sha256sum "$ROOT"/manifest.json "$ROOT"/measurements.jsonl "$ROOT"/fuzz.jsonl
+# Recompute all performance/fuzz aggregates, compare with the GitHub JSON,
+# and save SHA-256 checksums in a new, non-overwritten audit receipt.
+python scripts/verify_polynomial_research_log.py --report-out /tmp/pynova-polynomial-reanalysis.json
 docker ps -a --filter name=pynova-night-poly
 ```
 
 The overnight benchmark was run through the existing [launcher](../../scripts/start_native_overnight_poly_bench.sh) after verifying the earlier audited source and approval; do **not** re-execute unreviewed AI-generated code or auto-approve new models simply to replicate this historical run.
 
-**Raw data preservation requirement:** The overnight `measurements.jsonl`, `fuzz.jsonl`, `manifest.json`, local `candidate.py`, `generation.json`, `native_approval.json`, `native_result.json` and `native-*.log` are currently local. A GitHub Markdown summary is **not** a substitute for archiving these with checksums and appropriate access controls. Do not publish private unreviewed generated code or third-party dataset contents without provenance/license review.
+**Raw data preservation requirement:** The overnight `measurements.jsonl`, `fuzz.jsonl`, `manifest.json`, local `candidate.py`, `generation.json`, `native_approval.json`, `native_result.json` and `native-*.log` are currently local. The [read-only reanalysis script](../../scripts/verify_polynomial_research_log.py) checks the local raw data against the committed [machine summary](data/2026-11-13-polynomial-summary.json). A GitHub Markdown summary is **not** a substitute for archiving these with checksums and appropriate access controls. Do not publish private unreviewed generated code or third-party dataset contents without provenance/license review.
 
 ## 7. Implications and next experiments (not yet run)
 
