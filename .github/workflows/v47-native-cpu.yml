@@ -31,3 +31,6 @@ jobs:
       - name: Syntax only; no generated code, weights or GPU execution
         run: python -m py_compile pynova/__init__.py pynova/__main__.py autokernel/drkernel.py autokernel/native_static_review.py autokernel/native_contracts.py autokernel/native_adapter.py autokernel/native_backend_trace.py autokernel/native_runner.py autokernel/_native_worker.py training/native_dataset.py training/native_overnight_bench.py
 
+
+      - name: Check unattended launcher bash syntax (no execution)
+        run: bash -n scripts/start_native_overnight_poly_bench.sh
