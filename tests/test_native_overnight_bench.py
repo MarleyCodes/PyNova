@@ -5,7 +5,7 @@ Never import torch, Triton, generated Python, or access the user's GPU.
 import math
 import pytest
 from training.native_overnight_bench import (
-    PROFILES, VERSION, repetitions, quantiles,
+    PROFILES, VERSION, repetitions, quantiles, fuzz_profiles,
 )
 
 
@@ -45,3 +45,14 @@ def test_quantiles_are_conservative_raw_samples():
 def test_reject_invalid_timings(items):
     with pytest.raises(ValueError):
         quantiles(items)
+
+def test_fuzzer_is_deterministic_and_bounded():
+    first = fuzz_profiles(0, 9173)
+    assert len(first) == 24
+    assert first == fuzz_profiles(0, 9173)
+    assert first != fuzz_profiles(1, 9173)
+    assert all(0 <= c["n"] <= 1_000_000 for c in first)
+    assert any(c["n"] == 0 for c in first)
+    assert any(c["dtype"] == "bfloat16" for c in first)
+    assert any(c["stride"] == 3 for c in first)
+    assert any(c["pattern"] == "nan_inf" for c in first)
