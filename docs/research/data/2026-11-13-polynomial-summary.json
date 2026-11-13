@@ -219,5 +219,19 @@
       "Static code review is not RL reward",
       "No model weight update occurred"
     ]
+  },
+  "reanalysis": {
+    "date": "2026-11-13",
+    "status": "operator_reported_match",
+    "discrepancies": 0,
+    "verification_script": "scripts/verify_polynomial_research_log.py",
+    "local_measurement_records": 95442,
+    "local_valid_three_way_comparisons": 95442,
+    "median_speedup_vs_compile_raw": 0.9925080779090953,
+    "median_speedup_vs_eager_raw": 3.6764313215324504,
+    "percent_records_faster_vs_compile_raw": 44.13151442761048,
+    "local_fuzz_records": 190896,
+    "raw_artifacts_uploaded_to_repo": false,
+    "provenance_note": "Values reported by operator after local raw JSONL recomputation; no original raw files have been committed."
   }
 }
