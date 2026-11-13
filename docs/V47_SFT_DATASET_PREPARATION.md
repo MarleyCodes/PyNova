@@ -90,7 +90,7 @@ assertions:
 ```bash
 cd ~/projects/pynova-sft39
 AUDIT=$(find datasets -maxdepth 1 -type d -name 'v47-sft-audit-*' \
-  -printf '%T@ %p\\n' | sort -nr | head -1 | cut -d' ' -f2-)
+  -printf '%T@ %p\n' | sort -nr | head -1 | cut -d' ' -f2-)
 test -n "$AUDIT" || exit 1
 python -m training.v47_prompt_readiness \
   --dataset "$AUDIT" --output "$AUDIT/prompt_readiness.json"
