@@ -60,7 +60,7 @@ There is no claim that there are no semantic near duplicates: variable renamings
 
 ## Next steps, within training-chat scope only
 
-1. **Profile prompt lengths and tokenizer budget**, not training labels, with [`training.v47_prompt_readiness`](../training/v47_prompt_readiness.py). An optional local tokenizer provides exact chat-template token counts without model inference or network access. Character counts alone are *not* token counts. Decide context/output reserve before attempting QLoRA.
+1. **Profile prompt lengths and tokenizer budget**, not training labels, with [`training.v47_prompt_readiness`](../../training/v47_prompt_readiness.py). An optional local tokenizer provides exact chat-template token counts without model inference or network access. Character counts alone are *not* token counts. Decide context/output reserve before attempting QLoRA.
 2. Review optional possible near-duplicates **read-only**; avoid aggressive approximate deduplication without a documented false-positive policy. Freeze held-out IDs before optimizing prompts.
 3. Agree on a **read-only verified-evidence export** with the GPU Verification chat (PR #40/#41), preserving candidate SHA, contract/harness/image IDs, exact tested input domains, numerical failure status, independently observed per-size timings and run identities.
 4. Produce human-curated training targets **only after independent verification**. Then compare frozen-baseline generation, verified SFT, and a future separately controlled RL process with identical held-out tests and budgets.
