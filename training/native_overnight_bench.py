@@ -205,6 +205,10 @@ def main(argv=None):
     if records.exists() or records.is_symlink():
         raise ValueError("Refusing to overwrite an earlier experiment")
     import torch
+    import sys
+    # -I isolates interpreter paths; only these explicitly staged trusted files
+    # are mounted in /work alongside the reviewed candidate.
+    sys.path.insert(0, str(args.source.parent))
     from autokernel.native_backend_trace import trace_candidate_triton_launches
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA not present")
