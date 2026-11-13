@@ -201,7 +201,8 @@ def stage(queue_file, candidates_file, candidate_id, output):
     # Task-group IDs in the pinned import are SHA identifiers, not drkernel:N IDs.
     # The trusted contract must be bound to the human-readable *parent* identity.
     parent = queue.get("parent_task_id")
-    if queue.get("trusted_contract") != SUPPORTED_CONTRACTS.get(parent):
+    trusted = SUPPORTED_CONTRACTS.get(parent)
+    if trusted is None or queue.get("trusted_contract") != trusted:
         raise ValueError("No independent trusted reference contract for this task yet; staging blocked")
     candidate = next((r for r in read_rows(candidates_file) if r.get("candidate_id") == candidate_id), None)
     if candidate is None:
