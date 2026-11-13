@@ -72,6 +72,39 @@ Outputs:
 - `summary.json`: split counts, eligibility, rejection reasons, file digests,
   curation count, and dataset readiness status.
 
+## Completed local provenance audit (2026-11-13)
+
+The operator's successful CPU-only run found **8,920** recovered references,
+**8,071** eligible unpaired training prompts, **5** rejected risky/classified
+train sources, and **no** exact group/source/AST cross-split conflicts.
+It separately scanned **365** legacy catalog candidates (**20** configured-suite
+passes and **123** provisional pairs), none of which were automatically accepted
+as Dr. Kernel SFT targets. **0 curated SFT examples** were exported. See the
+[full audit evidence log](research/2026-11-13-v47-sft-corpus-audit.md).
+
+Before selecting a fine-tuning context length, profile the exported prompts.
+This is a CPU-only diagnostic; without the optional locally cached Dr. Kernel
+tokenizer, the report gives character lengths only and makes **no** token-fit
+assertions:
+
+```bash
+cd ~/projects/pynova-sft39
+AUDIT=$(find datasets -maxdepth 1 -type d -name 'v47-sft-audit-*' \
+  -printf '%T@ %p\\n' | sort -nr | head -1 | cut -d' ' -f2-)
+test -n "$AUDIT" || exit 1
+python -m training.v47_prompt_readiness \
+  --dataset "$AUDIT" --output "$AUDIT/prompt_readiness.json"
+```
+
+For exact inference-prompt token counts, rerun to a **new** output file with
+`--tokenizer-snapshot /path/to/local/drkernel/tokenizer`; this uses
+`AutoTokenizer(..., local_files_only=True, trust_remote_code=False)`. Token
+budget must reserve room for candidate code and must be adjusted for the
+actual chat template and eventual SFT target length. The legacy
+`training.qlora_smoke` uses a separately pinned earlier base checkpoint
+and its 1,536-token smoke-test limit; **do not mistake it for a production
+Dr. Kernel-8B SFT run**.
+
 ## If verified examples exist, manually curate them
 
 Inspect the local evidence and source for each proposed inclusion. The
