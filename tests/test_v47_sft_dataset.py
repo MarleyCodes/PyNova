@@ -195,14 +195,14 @@ def test_whitespace_only_ast_duplicate_across_splits_is_rejected(tmp_path):
     # Copy a TRAIN architecture into a TEST record with only formatting
     # changes: the raw SHA changes but the parsed Python AST is identical.
     source = original[0]["python_reference_text"]
-    variant = "# innocuous extra comment\\n" + source.replace(
+    variant = "# innocuous extra comment\n" + source.replace(
         "return torch.relu", "return  torch.relu")
     assert source != variant
     original[-1]["python_reference_text"] = variant
     original[-1]["source_reference_sha256"] = sha(variant)
     inventory[-1]["reference_sha256"] = sha(variant)
-    ref_text = "".join(json.dumps(x) + "\\n" for x in original)
-    inv_text = "".join(json.dumps(x) + "\\n" for x in inventory)
+    ref_text = "".join(json.dumps(x) + "\n" for x in original)
+    inv_text = "".join(json.dumps(x) + "\n" for x in inventory)
     refs.write_text(ref_text)
     inv.write_text(inv_text)
     (refs.parent / "manifest.json").write_text(json.dumps({
