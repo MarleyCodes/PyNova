@@ -255,7 +255,7 @@ def main(argv=None):
     parser.add_argument("--max-cycles", type=int, default=48)
     args = parser.parse_args(argv)
     if (not 0 < args.hours <= 10 or not 0 <= args.interval_minutes <= 60
-            or not 1 <= args.max_cycles <= 72):
+            or not 1 <= args.max_cycles <= 10000):
         parser.error("Invalid duration / cycle bounds")
     data = args.source.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
