@@ -44,7 +44,7 @@ def syntax_status(raw):
     try:
         tree=ast.parse(source)
     except (SyntaxError,ValueError,RecursionError,MemoryError):
-        blocks=re.findall(r"(?ms)^ {0,3}" + r"\\x60{3,}(?:python|python3|py)?[ \t]*\n(.*?)^ {0,3}\\x60{3,}[ \t]*$",raw)
+        blocks=re.findall(r"(?ms)^ {0,3}" + r"\x60{3,}(?:python|python3|py)?[ \t]*\n(.*?)^ {0,3}\x60{3,}[ \t]*$",raw)
         if len(blocks)!=1:
             return "not_complete_python"
         try:
