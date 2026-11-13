@@ -1,1 +1,1 @@
-"""Static-only Triton candidate generation and repair."""
+"""PyNova engine, historically named autokernel (compatibility package)."""

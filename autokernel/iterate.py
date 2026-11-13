@@ -259,4 +259,8 @@ def main(argv=None, *, request=generate):
 
 
 if __name__ == "__main__":
+    import sys
+    if "--legacy" not in sys.argv:
+        raise SystemExit("This is a historical candidate-interface workflow. Pass --legacy explicitly. Default native generation/repair: python -m autokernel generate --help")
+    sys.argv.remove("--legacy")
     raise SystemExit(main())

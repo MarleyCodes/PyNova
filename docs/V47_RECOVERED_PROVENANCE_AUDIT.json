@@ -1,0 +1,17 @@
+{
+  "records": 8920,
+  "splits": {
+    "train": 8076,
+    "validation": 405,
+    "test": 439
+  },
+  "source_repo": "hkust-nlp/drkernel-coldstart-8k",
+  "source_revision": "cba0ef06a5b1e3c307b7acfa8b6acb7a46578105",
+  "reference_file_sha256": "7702d8d5f7f5f3264d5826afaac16f295a1cf5f9d2f890cbd7ea9e034f097839",
+  "quarantined": 8920,
+  "overlap_components": 1,
+  "cross_split_components": 0,
+  "cross_split_records": 0,
+  "unparseable_records": 0,
+  "interpretation": "Recovered references originate from the SAME pinned coldstart dataset, not a separate training corpus. All upstream rows remain quarantined. Full trajectory target comparison still required."
+}

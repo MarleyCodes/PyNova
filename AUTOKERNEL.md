@@ -1,4 +1,6 @@
-# AutoKernel static loop
+# AutoKernel static loop (historical documentation)
+
+> **PyNova migration:** This page documents the original AutoKernel/Ollama static loop and preserves its historical commands and directory names. The active project is **PY//NOVA — Ignite the Machine**, in [MarleyCodes/PyNova](https://github.com/MarleyCodes/PyNova). See [README.md](README.md) and [migration notes](docs/PYNOVA_MIGRATION.md) for current Dr. Kernel usage. The `autokernel` Python package remains available for compatibility.
 
 From a VS Code terminal connected to WSL:
 

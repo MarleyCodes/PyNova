@@ -85,6 +85,10 @@ def _jit_function_names(tree, triton_aliases, direct_jit):
 
 
 def validate_general(source: str, task_id: str) -> dict:
+    return inspect_general(source, expected_parameters(task_id), task_id)
+
+
+def inspect_general(source: str, expected: list[str], task_id: str) -> dict:
     """Review eligibility only; no imports, eval, candidate execution or GPU use.
 
     Only blocking requirements: bounded UTF-8 valid syntax and exactly one
@@ -93,7 +97,6 @@ def validate_general(source: str, task_id: str) -> dict:
     No hard-coded requirements on tiling, masks, imports, alias choice, or
     kernel launch layout. Those are assessed by execution after human approval.
     """
-    expected = expected_parameters(task_id)
     failures, warnings = [], []
     result = {
         "profile": GENERAL_PROFILE,

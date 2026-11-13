@@ -7,7 +7,7 @@ __pycache__/
 .pytest_cache/
 *.pyc
 
-# AutoKernel experiment outputs
+# PyNova experiment outputs (legacy AutoKernel paths remain valid)
 autokernel_runs/
 container_runs/
 runs/
@@ -63,3 +63,16 @@ training/v38-runs/
 training/v39-corpus/
 training/v39-runs/
 training/v40-references/
+
+# Downloaded experimental KernelBook data stays local (licensing/provenance review pending)
+training/sft-data/
+
+# Native Dr. Kernel local environments, generated source and evidence
+.venv-drkernel/
+drkernel-runs/
+drkernel-run/
+drkernel-environment.txt
+training/native-exports/
+
+# PyNova-branded local artifacts
+pynova_runs/
