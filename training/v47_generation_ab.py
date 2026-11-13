@@ -138,6 +138,11 @@ def experiment(args):
         output.mkdir(parents=True,exist_ok=False)
         (output/"responses").mkdir()
         (output/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+    # Hold an advisory exclusive lock for the entire process; OS releases it
+    # automatically after normal termination or a crash.
+    import fcntl
+    lock=(output/".lock").open("a+")
+    fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
     saved=[];keys=set()
     logfile=output/"results.jsonl"
     if logfile.exists():
