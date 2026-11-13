@@ -52,6 +52,20 @@ No changes were made here to `autokernel/native_contracts.py`, `autokernel/_nati
 
 **FP16 sparse `Inf` mismatch:** `float16` finite range tops at 65,504. Near a transition where the reference's `x*x` (or a later intermediate) rounds/overflows to infinity but the mathematically equivalent fused expression remains finite—or vice versa—an output can differ as finite vs infinity. The observed `inf` absolute difference / `nan` relative-error diagnostic is compatible with nonfinite disagreement; the exact values are required to prove overflow as its cause. Do **not** assume this is merely a tolerable numeric error.
 
+**Concrete scalar counterexamples (CPU-only hypotheses, newly reproducible):** The [standalone pure-Python arithmetic demonstrator](../training/low_precision_rounding_hypotheses.py) implements IEEE FP16/BF16 rounding after each polynomial operation versus one rounding after the whole arithmetic expression, without importing Torch, Triton or any generated source.
+
+- For **FP16 input `x=-256`**: the staged path rounds `x*x=65536` to `+Inf` and produces `+Inf`, while the single-round polynomial `x*x+2*x+1=65025` rounds to **65,024 (finite)**. This demonstrates a mathematically plausible source of an observed FP16 **finite/Inf** discrepancy.
+- For **BF16 requested input `x=-31.5625`**, rounded BF16 input is `-31.5`: step-rounded arithmetic produces **928**, while single-round arithmetic produces **932** — an absolute difference of **4**, the magnitude reported in an overnight BF16 mismatch.
+
+These **are not the actual failing overnight inputs** and do not prove that the generated Triton kernel or PyTorch reference evaluates exactly like either scalar simulation. The other chat must identify real failing input bit patterns and actual GPU operation sequence before we conclude that rounding/overflow caused the test failures. The differing BF16/FP16 examples also do not resolve the dtype/stride confound.
+
+Reproduce without GPU or generated-code execution:
+
+```bash
+python -m training.low_precision_rounding_hypotheses --dtype float16 --x -256
+python -m training.low_precision_rounding_hypotheses --dtype bfloat16 --x -31.5625
+```
+
 **Optimization slowdown on noncontiguous inputs:** The candidate's `x.contiguous()` copies stride-2 inputs before its Triton launch. Eliminating this materialization with direct strided `tl.load(x_ptr + offs * stride)` is a concrete optimization *hypothesis*, requiring guarded tensor-stride handling, retesting and measurement before any claims.
 
 **Generator/repair instruction improvements (proposed):**
