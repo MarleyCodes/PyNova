@@ -140,3 +140,40 @@ def test_queue_uses_reference_ast_when_import_has_no_taxonomy(tmp_path):
     assert stats["families_selected"] == 3
     assert {x["family"] for x in selected} == {"reduction", "softmax", "matrix"}
     assert {x["family_source"] for x in selected} == {"reference_ast"}
+
+
+def test_trusted_contract_uses_real_import_parent_not_hashed_group(tmp_path):
+    group_hash = "a1" * 32
+    tasks = jsonl(tmp_path / "tasks.jsonl", [
+        dict(canonical_parent_id="drkernel:7665", task_group_id=group_hash,
+             split="train", python_reference_text=
+             "import torch\\nclass Model:\\n def forward(self,x):\\n  return torch.isnan(torch.ceil(x))\\n"),
+    ])
+    chosen = candidate("drkernel:7665", "drkernel:7665:turn3", 4.85)
+    chosen["task_group_id"] = group_hash
+    candidates = jsonl(tmp_path / "candidates.jsonl", [chosen])
+    selected, counts = select(tasks, candidates, limit=1)
+    assert counts["selected"] == 1
+    assert selected[0]["task_group_id"] == group_hash
+    assert selected[0]["parent_task_id"] == "drkernel:7665"
+    assert selected[0]["trusted_contract"] == "drkernel_7665_nanmask"
+    q = tmp_path / "queue.jsonl"
+    write_queue(selected, q)
+    staged = tmp_path / "staged"
+    receipt = stage(q, candidates, "drkernel:7665:turn3", staged)
+    assert receipt["task"] == "drkernel_7665_nanmask"
+    assert (staged / "candidate.py").read_text() == CODE
+    assert not (staged / "native_approval.json").exists()
+
+
+def test_forged_contract_cannot_stage_unknown_parent(tmp_path):
+    group_hash = "a1" * 32
+    rows = [dict(candidate_id="drkernel:other:turn3",
+                 parent_task_id="drkernel:other", task_group_id=group_hash,
+                 source_sha256=SHA, trusted_contract="drkernel_7665_nanmask")]
+    q = jsonl(tmp_path / "queue.jsonl", rows)
+    candidates = jsonl(tmp_path / "candidates.jsonl", [
+        dict(candidate("drkernel:other", "drkernel:other:turn3", 2.0),
+             task_group_id=group_hash)])
+    with pytest.raises(ValueError, match="trusted reference contract"):
+        stage(q, candidates, "drkernel:other:turn3", tmp_path / "staged")
