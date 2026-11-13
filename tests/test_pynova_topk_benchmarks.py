@@ -131,7 +131,7 @@ def test_performance_rejects_timing_corruption(corruption):
         values["samples_ms"] = []
     elif corruption == "timing_nonfinite":
         values["samples_ms"][0] = float("nan")
-    with pytest.raises(ValueError, match="Benchmark|timing"):
+    with pytest.raises(ValueError, match="(?i)benchmark|timing"):
         performance(rounds, spec)
 
 
