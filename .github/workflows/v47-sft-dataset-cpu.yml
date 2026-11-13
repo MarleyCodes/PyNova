@@ -7,8 +7,10 @@ on:
     paths:
       - 'training/v47_sft_dataset.py'
       - 'training/v47_feedback_scoring.py'
+      - 'training/low_precision_rounding_hypotheses.py'
       - 'tests/test_v47_sft_dataset.py'
       - 'tests/test_v47_feedback_scoring.py'
+      - 'tests/test_low_precision_rounding_hypotheses.py'
       - 'docs/V47_SFT_DATASET_PREPARATION.md'
       - 'docs/V47_TRAINING_FEEDBACK_AND_FAILURE_ANALYSIS.md'
       - '.github/workflows/v47-sft-dataset-cpu.yml'
@@ -22,6 +24,6 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install pytest
       - name: Run SFT provenance/holdout/label-gating tests
-        run: python -m pytest -q tests/test_v47_sft_dataset.py tests/test_v47_feedback_scoring.py tests/test_v46_grouped_rl.py
+        run: python -m pytest -q tests/test_v47_sft_dataset.py tests/test_v47_feedback_scoring.py tests/test_low_precision_rounding_hypotheses.py tests/test_v46_grouped_rl.py
       - name: Syntax check, never execute untrusted generated code
-        run: python -m py_compile training/v47_sft_dataset.py training/v47_feedback_scoring.py
+        run: python -m py_compile training/v47_sft_dataset.py training/v47_feedback_scoring.py training/low_precision_rounding_hypotheses.py
