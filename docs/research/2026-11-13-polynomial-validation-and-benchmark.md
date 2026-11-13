@@ -239,3 +239,28 @@ The overnight benchmark was run through the existing [launcher](../../scripts/st
 ---
 
 **Provenance note:** The raw overnight files were not uploaded in this chat or GitHub commit. This document accurately records the output reported by the experiment operator and links to the source code needed to reproduce its method. Future researchers should use the exact raw JSONL and image digest to recompute numerical summary metrics before using them in publications or training decisions.
+
+## 8. Raw-data reconciliation (2026-11-13)
+
+**Status: PASSED — zero discrepancies in the local read-only reconciliation.**
+
+On 2026-11-13, the operator executed [`scripts/verify_polynomial_research_log.py`](../../scripts/verify_polynomial_research_log.py) against the complete local `measurements.jsonl` and `fuzz.jsonl` and reported:
+
+| Recomputed quantity | Verified result |
+|---|---:|
+| Total benchmark records | **95,442** |
+| Valid three-way comparisons | **95,442** |
+| Median per-record speedup vs `torch.compile` | **0.9925080779090953×** |
+| Median per-record speedup vs eager | **3.6764313215324504×** |
+| Records faster than `torch.compile` | **44.13151442761048%** |
+| Exploratory fuzz trials | **190,896** |
+| Fuzz passes | **181,303** |
+| Fuzz failures | **9,593** |
+| BF16 / stride-3 / large failures | **9,556** |
+| FP16 / stride-2 / large failures | **37** |
+| Reconciliation discrepancies | **0** |
+
+The script recomputed metrics from raw JSONL rows, compared the result with the committed [structured research summary](data/2026-11-13-polynomial-summary.json), and reported **no differences beyond the documented rounding precision of the committed summary**. This upgrades confidence that the transcribed **numerical aggregates are faithful to the local evidence**. It does **not** mean we directly fetched the raw files into GitHub or independently inspected their bytes in this conversation, nor does it resolve correctness mismatch mechanisms or generalization concerns.
+
+**Outstanding provenance work:** Commit or privately archive the raw JSONL with SHA-256 checksums, the actual Docker image ID, and the emitted verification receipt. Until those are accessible to other researchers, reanalysis remains reproducible **on the original WSL host**, not on a clean checkout.
+
