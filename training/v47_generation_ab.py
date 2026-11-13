@@ -158,6 +158,8 @@ def experiment(args):
         if response.stem not in keys:
             raise ValueError("Orphaned response file; refusing overwrite")
 
+    print(json.dumps({"event":"preflight","completed":len(saved),
+                      "planned":len(tasks),"output":str(output)}),flush=True)
     # Fixed model pin; absolutely no network download, candidate import or execution.
     from huggingface_hub import snapshot_download
     import torch
