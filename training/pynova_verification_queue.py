@@ -157,7 +157,7 @@ def select(tasks_file, candidates_file, limit=10, seed=20261109,
                     approved=False, correctness_verified=False,
                     performance_improvement_verified=False,
                     training_eligible=False, executable=False,
-                    trusted_contract=SUPPORTED_CONTRACTS.get(group))
+                    trusted_contract=SUPPORTED_CONTRACTS.get(parent))
         # One candidate per parent; prefer stronger historical ratios, deterministically.
         old = shortlist.get(parent)
         if old is None or (ratio, candidate_id) > (old["historical_speedup"], old["candidate_id"]):
@@ -198,7 +198,10 @@ def stage(queue_file, candidates_file, candidate_id, output):
     queue = next((r for r in read_rows(queue_file) if r.get("candidate_id") == candidate_id), None)
     if queue is None:
         raise ValueError("Candidate must first be selected into the review queue")
-    if queue.get("trusted_contract") != "drkernel_7665_nanmask" or queue.get("task_group_id") != "drkernel:7665":
+    # Task-group IDs in the pinned import are SHA identifiers, not drkernel:N IDs.
+    # The trusted contract must be bound to the human-readable *parent* identity.
+    parent = queue.get("parent_task_id")
+    if queue.get("trusted_contract") != SUPPORTED_CONTRACTS.get(parent):
         raise ValueError("No independent trusted reference contract for this task yet; staging blocked")
     candidate = next((r for r in read_rows(candidates_file) if r.get("candidate_id") == candidate_id), None)
     if candidate is None:
