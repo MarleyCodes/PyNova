@@ -18,6 +18,26 @@ training-task candidates that passed their configured container correctness
 suite. It does not guarantee universal correctness, optimization superiority,
 or adversarially robust safety.
 
+## Training-side feedback analysis and stronger leakage checks
+
+The PR #39 SFT provenance audit now compares normalized Python ASTs across
+train/validation/test in addition to exact SHA-256 source and task-group
+identities. This catches some formatting-disguised duplicates without
+executing upstream code. It does *not* establish semantic/renaming-invariant
+decontamination; unresolved near-duplicates still require separate review.
+
+The read-only, CPU-only diagnostic
+[`training/v47_feedback_scoring.py`](../training/v47_feedback_scoring.py)
+can model explicit size/stride/dtype workload weights, take medians within
+independent runs, and block interpretation on any observed correctness failure.
+It never verifies GPU receipts, approves candidates, emits RL rewards, or
+promotes an SFT label. PR #40/#41 remain exclusively responsible for trusted
+GPU evidence. **Do not change their receipt or benchmark formats without
+cross-chat coordination.** Read the
+[training evidence and numerical failure analysis](V47_TRAINING_FEEDBACK_AND_FAILURE_ANALYSIS.md)
+for the 2026-11-13 polynomial experiment, confounding in the exploratory
+dtype/stride matrix, BF16/FP16 hypotheses, and proposed verifier handoff.
+
 ## Build a reproducible audit on WSL (CPU, no candidate execution)
 
 Preserve any local work (including the previous `model.train()` hotfix)
@@ -30,7 +50,7 @@ git status --short
 git fetch origin
 git switch --track origin/feat/v47-sft-dataset-preparation
 source ~/projects/autokernel/.venv/bin/activate
-python -m pytest -q tests/test_v47_sft_dataset.py tests/test_v46_grouped_rl.py
+python -m pytest -q tests/test_v47_sft_dataset.py tests/test_v47_feedback_scoring.py tests/test_v46_grouped_rl.py
 python -m training.v47_sft_dataset --output-dir datasets/v47-sft-audit1
 cat datasets/v47-sft-audit1/summary.json
 ```
