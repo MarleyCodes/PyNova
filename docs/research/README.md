@@ -4,7 +4,7 @@ This folder archives **methods, verified/observed results, caveats, provenance, 
 
 | ID | Date | Topic | Result and scope | Evidence |
 |---|---|---|---|---|
-| 001 | 2026-11-12–13 | [Native Dr. Kernel polynomial: static review, audited correctness, small-fixture timing, and large CUDA Graph/fuzz series](2026-11-13-polynomial-validation-and-benchmark.md) | 12/12 trusted checks; 0.993× median vs `torch.compile` across repeated 12-profile distribution, with ~1.5–1.8× wins on some large contiguous cases and 9,593 exploratory low-precision failures | [Machine-readable summary](data/2026-11-13-polynomial-summary.json); operator-reported results, **raw local files not yet archived in GitHub** |
+| 001 | 2026-11-12–13 | [Native Dr. Kernel polynomial: static review, audited correctness, small-fixture timing, and large CUDA Graph/fuzz series](2026-11-13-polynomial-validation-and-benchmark.md) | 12/12 trusted checks; 0.993× median vs `torch.compile` across repeated 12-profile distribution, with ~1.5–1.8× wins on some large contiguous cases and 9,593 exploratory low-precision failures | [Machine-readable summary](data/2026-11-13-polynomial-summary.json); locally reanalyzed from raw JSONL on 2026-11-13 (**0 discrepancies**); **raw files not yet archived in GitHub** |
 
 ## Evidence standard for future entries
 
