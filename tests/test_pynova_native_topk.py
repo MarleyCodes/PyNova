@@ -7,7 +7,7 @@ import math
 import pytest
 
 from autokernel.native_contracts import TASKS, compare, contract, digest
-from autokernel.native_runner import approve, execute
+from autokernel.native_runner import approve, execute, audit, PREFIX
 from training.pynova_verification_queue import select, stage, write_queue
 
 TASK = "drkernel_5520_topk_softplus"
@@ -194,3 +194,58 @@ def test_topk_staging_from_real_import_sha_group(tmp_path):
     assert proof["task"] == TASK
     assert (out / "candidate.py").read_text() == SOURCE
     assert not (out / "native_approval.json").exists()
+
+
+@pytest.mark.parametrize("mutation", [
+    "wrong_shape", "wrong_dtype", "wrong_input_stride", "input_mutated",
+    "state_mutated", "truncated_values", "extra_values", "wrong_topk_values",
+    "wrong_topk_order", "negative_softplus", "case_deleted", "case_appended",
+    "bool_values", "mismatched_empty", "wrong_status"
+])
+def test_full_audited_pipeline_rejects_adversarial_candidate_receipts(tmp_path, mutation):
+    # Tests actual controller result + immutable raw-log audit, no Docker/GPU.
+    (tmp_path / "candidate.py").write_text(SOURCE)
+    approve(tmp_path, TASK, IMAGE, digest(SOURCE.encode()), True)
+
+    def fake_runner(cmd, name, timeout):
+        value = dummy_receipt()
+        if "AK_MODE=candidate" in cmd:
+            target = value["cases"][3]
+            if mutation == "wrong_shape":
+                target["shape"] = [2, 6]
+            elif mutation == "wrong_dtype":
+                target["dtype"] = "torch.float16"
+            elif mutation == "wrong_input_stride":
+                target["stride"] = [32, 1]
+            elif mutation == "input_mutated":
+                target["input_unchanged"] = False
+            elif mutation == "state_mutated":
+                target["state_unchanged"] = False
+            elif mutation == "truncated_values":
+                target["values"].pop()
+            elif mutation == "extra_values":
+                target["values"].append(0.1)
+            elif mutation == "wrong_topk_values":
+                target["values"][0] = 0.8
+            elif mutation == "wrong_topk_order":
+                target["values"][1] = 2.0
+            elif mutation == "negative_softplus":
+                target["values"][0] = -1
+            elif mutation == "case_deleted":
+                value["cases"].pop()
+            elif mutation == "case_appended":
+                value["cases"].append(copy.deepcopy(target))
+            elif mutation == "bool_values":
+                target["values"][0] = True
+            elif mutation == "mismatched_empty":
+                value["cases"][0]["values"] = [0.0]
+            elif mutation == "wrong_status":
+                value["status"] = "execution_failed"
+        return 0, PREFIX + json.dumps(value) + "\n", False, False
+
+    result = execute(tmp_path, True, benchmark=False, runner=fake_runner)
+    assert result["status"] in {"correctness_failed", "candidate_execution_failed"}
+    assert result["correctness"] is False
+    assert result["performance"] is None
+    assert result["training_eligible"] is False
+    assert audit(tmp_path, require_success=False) == result
