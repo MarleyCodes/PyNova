@@ -147,6 +147,8 @@ def execute(run, acknowledged=False, timeout=300, benchmark=False, runner=_run_b
     if (run/"native_result.json").exists():
         raise ValueError("One evaluation per run; preserve failures and create a new run")
     spec = contract(approval["task"])
+    if benchmark and spec["benchmark"].get("enabled") is False:
+        raise ValueError("Task benchmark is disabled pending reviewed performance fixtures")
     evidence = dict(approval=approval, status="infrastructure_failure", correctness=False,
                     performance=None, rounds=[], training_eligible=False)
     with tempfile.TemporaryDirectory(prefix="ak-native-") as temp:
