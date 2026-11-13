@@ -1,0 +1,223 @@
+{
+  "schema_version": "pynova_polynomial_gpu_experiment_summary_v1",
+  "study_id": "2026-11-13-polynomial-validation-and-benchmark",
+  "report_date": "2026-11-13",
+  "evidence_source": "Local WSL operator-reported stdout, manually transcribed into repository. Raw JSONL/approved source are not yet committed; all numerical fields provisional until raw-data reconciliation.",
+  "markdown_report": "docs/research/2026-11-13-polynomial-validation-and-benchmark.md",
+  "same_candidate_sha256": "11b08710a6928c2330ad9883fa00dd3652414c037f6fac8d5b0865dfdd68f3da",
+  "task": {
+    "id": "polynomial",
+    "expression": "x*x + 2*x + 1"
+  },
+  "environment": {
+    "gpu": "NVIDIA GeForce RTX 5080",
+    "compute_capability": "12.0",
+    "docker_tag": "pytorch/pytorch:2.15.0-cuda13.2-cudnn9-runtime",
+    "torch": "2.15.0+cu132",
+    "triton": "3.9.0",
+    "cuda": "13.2",
+    "image_digest": "See local prior_approval.json/docker_image_id.txt; not supplied"
+  },
+  "static_review": {
+    "score_0_100": 91,
+    "rubric": "pynova_native_static_review_v1",
+    "review_file": "training/native-review-requests/poly-repair-9f6857/review.json",
+    "runtime_score": false
+  },
+  "native_correctness": {
+    "passed": 12,
+    "total": 12,
+    "observed_candidate_defined_triton_launches": 10,
+    "method": "independent bounded Docker candidate and reference, trusted host comparison and audited evidence",
+    "status": "correctness_passed"
+  },
+  "first_contended_run": {
+    "n": 257,
+    "dtype": "float32",
+    "eager_median_us": 63.28,
+    "torch_compile_median_us": 109.088,
+    "eager_range_us": [
+      8.288,
+      1913.248
+    ],
+    "torch_compile_range_us": [
+      2.048,
+      1498.112
+    ],
+    "confound": "MTG Arena was running; exact cause of all variance not isolated"
+  },
+  "clean_native_small_fixture": {
+    "n": 257,
+    "dtype": "float32",
+    "stride": 1,
+    "method": "3 rounds, 20 single-call CUDA-event timings per method",
+    "median_us": {
+      "candidate": 38.96,
+      "eager": 45.52,
+      "torch_compile": 46.608
+    },
+    "speedup_vs_eager": 1.168,
+    "speedup_vs_compile": 1.196,
+    "round_median_us": [
+      {
+        "candidate": 40.976,
+        "eager": 45.296,
+        "torch_compile": 51.648
+      },
+      {
+        "candidate": 37.504,
+        "eager": 46.16,
+        "torch_compile": 41.824
+      },
+      {
+        "candidate": 38.928,
+        "eager": 40.688,
+        "torch_compile": 47.2
+      }
+    ]
+  },
+  "overnight": {
+    "local_path": "experiments/pynova-night-poly-20261113T021408Z-2845",
+    "script": "training/native_overnight_bench.py",
+    "method": "20 CUDA-event-timed independent graph replays per profile and method; separately captured CUDA graphs; 3 warmups; amortized per-call latency",
+    "intervals_minutes": 0,
+    "max_cycles": 10000,
+    "hours_limit": 8,
+    "valid_three_way_comparisons": 95442,
+    "aggregate_median_speedup_vs_eager": 3.676,
+    "aggregate_median_speedup_vs_torch_compile": 0.993,
+    "percent_records_faster_vs_compile": 44.1,
+    "aggregation_note": "median of within-record latency ratios; not ratio of global medians; repeated measurements are correlated",
+    "profiles": [
+      {
+        "n": 257,
+        "stride": 1,
+        "dtype": "float16",
+        "median_speedup_vs_compile": 0.95,
+        "win_percent": 0.7,
+        "records": 7954
+      },
+      {
+        "n": 257,
+        "stride": 1,
+        "dtype": "float32",
+        "median_speedup_vs_compile": 0.976,
+        "win_percent": 2.1,
+        "records": 7953
+      },
+      {
+        "n": 257,
+        "stride": 2,
+        "dtype": "float32",
+        "median_speedup_vs_compile": 0.442,
+        "win_percent": 0,
+        "records": 7953
+      },
+      {
+        "n": 4096,
+        "stride": 1,
+        "dtype": "float32",
+        "median_speedup_vs_compile": 0.895,
+        "win_percent": 0.8,
+        "records": 7954
+      },
+      {
+        "n": 65536,
+        "stride": 1,
+        "dtype": "float16",
+        "median_speedup_vs_compile": 1.101,
+        "win_percent": 95.4,
+        "records": 7953
+      },
+      {
+        "n": 65536,
+        "stride": 1,
+        "dtype": "float32",
+        "median_speedup_vs_compile": 0.99,
+        "win_percent": 39.9,
+        "records": 7953
+      },
+      {
+        "n": 1048576,
+        "stride": 1,
+        "dtype": "float16",
+        "median_speedup_vs_compile": 1.566,
+        "win_percent": 93.2,
+        "records": 7953
+      },
+      {
+        "n": 1048576,
+        "stride": 1,
+        "dtype": "float32",
+        "median_speedup_vs_compile": 1.482,
+        "win_percent": 96.9,
+        "records": 7954
+      },
+      {
+        "n": 1048576,
+        "stride": 2,
+        "dtype": "float32",
+        "median_speedup_vs_compile": 0.595,
+        "win_percent": 1.2,
+        "records": 7953
+      },
+      {
+        "n": 4194304,
+        "stride": 1,
+        "dtype": "float16",
+        "median_speedup_vs_compile": 1.804,
+        "win_percent": 97.2,
+        "records": 7954
+      },
+      {
+        "n": 4194304,
+        "stride": 1,
+        "dtype": "float32",
+        "median_speedup_vs_compile": 1.675,
+        "win_percent": 98.1,
+        "records": 7954
+      },
+      {
+        "n": 16777216,
+        "stride": 1,
+        "dtype": "float32",
+        "median_speedup_vs_compile": 0.994,
+        "win_percent": 4,
+        "records": 7954
+      }
+    ],
+    "fuzz": {
+      "total": 190896,
+      "passed": 181303,
+      "failed": 9593,
+      "pass_percentage": 94.97,
+      "generated_cases_per_cycle": 24,
+      "cycles": 7954,
+      "exploratory_outside_original_contract": true,
+      "failures": [
+        {
+          "dtype": "bfloat16",
+          "stride": 3,
+          "pattern": "large",
+          "count": 9556
+        },
+        {
+          "dtype": "float16",
+          "stride": 2,
+          "pattern": "large",
+          "count": 37
+        }
+      ]
+    },
+    "training_eligible": false,
+    "limitations": [
+      "Single mathematical task and one candidate",
+      "One GPU and environment",
+      "No independent raw-data verification in GitHub",
+      "Correlated repeated samples",
+      "BF16/FP16 mismatch causes unresolved",
+      "Static code review is not RL reward",
+      "No model weight update occurred"
+    ]
+  }
+}
