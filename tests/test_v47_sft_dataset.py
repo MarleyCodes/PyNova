@@ -186,3 +186,33 @@ def test_sft_rejects_duplicate_curated_target():
     row = fake_verified_row()
     with pytest.raises(ValueError, match="Repeated curated target"):
         validate_sft_rows([row, row])
+
+
+def test_whitespace_only_ast_duplicate_across_splits_is_rejected(tmp_path):
+    refs, inv, _ = fixture_corpus(tmp_path)
+    original = [json.loads(line) for line in refs.read_text().splitlines()]
+    inventory = [json.loads(line) for line in inv.read_text().splitlines()]
+    # Copy a TRAIN architecture into a TEST record with only formatting
+    # changes: the raw SHA changes but the parsed Python AST is identical.
+    source = original[0]["python_reference_text"]
+    variant = "# innocuous extra comment\\n" + source.replace(
+        "return torch.relu", "return  torch.relu")
+    assert source != variant
+    original[-1]["python_reference_text"] = variant
+    original[-1]["source_reference_sha256"] = sha(variant)
+    inventory[-1]["reference_sha256"] = sha(variant)
+    ref_text = "".join(json.dumps(x) + "\\n" for x in original)
+    inv_text = "".join(json.dumps(x) + "\\n" for x in inventory)
+    refs.write_text(ref_text)
+    inv.write_text(inv_text)
+    (refs.parent / "manifest.json").write_text(json.dumps({
+        "reference_trust": "UNTRUSTED_UPSTREAM_PYTHON_TEXT_ONLY",
+        "records_recovered": 6,
+        "references_jsonl_sha256": sha(ref_text),
+    }))
+    (inv.parent / "summary.json").write_text(json.dumps({
+        "input_references_sha256": sha(ref_text),
+        "inventory_jsonl_sha256": sha(inv_text),
+    }))
+    with pytest.raises(ValueError, match="AST-equivalent source leakage"):
+        audit_drkernel(refs, inv)
