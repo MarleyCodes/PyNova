@@ -17,7 +17,8 @@ from training.pynova_reference_taxonomy import classify_reference
 FAMILIES = ("elementwise", "reduction", "softmax", "layout_indexing", "matrix",
             "normalization", "pooling", "convolution", "attention", "scan",
             "embedding", "unclassified")
-SUPPORTED_CONTRACTS = {"drkernel:7665": "drkernel_7665_nanmask"}
+SUPPORTED_CONTRACTS = {"drkernel:7665": "drkernel_7665_nanmask",
+                     "drkernel:5520": "drkernel_5520_topk_softplus"}
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 FIELD = re.compile(r'''(?<![A-Za-z_])["']?(correctness|speedup)["']?\s*[:=]\s*["']?([^"',;\s}]+)''', re.I)
 
