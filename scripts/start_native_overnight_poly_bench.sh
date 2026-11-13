@@ -8,6 +8,15 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 RUN="drkernel-runs/poly-clean-benchmark-20261113-v1"
 TAG="pytorch/pytorch:2.15.0-cuda13.2-cudnn9-runtime"
 EXPECTED="11b08710a6928c2330ad9883fa00dd3652414c037f6fac8d5b0865dfdd68f3da"
+HOURS="${PYNOVA_BENCH_HOURS:-8}"
+INTERVAL_MINUTES="${PYNOVA_BENCH_INTERVAL_MINUTES:-10}"
+MAX_CYCLES="${PYNOVA_BENCH_MAX_CYCLES:-48}"
+# Refuse competing experiments on the same GPU; their timing evidence would
+# be confounded. Results in stopped containers remain preserved.
+if docker ps --format '{{.Names}}' | grep -q '^pynova-night-poly-'; then
+  echo "Another PyNova overnight GPU benchmark is running. Stop it before starting a second one." >&2
+  exit 3
+fi
 if [[ ! -f "$RUN/candidate.py" || ! -f "$RUN/native_result.json" ]]; then
   echo "Missing previously audited native run: $RUN" >&2
   exit 2
@@ -49,7 +58,7 @@ printf '%s\n' "$EXPECTED" > "$OUT/approved_source_sha256.txt"
 printf '%s\n' "$IMAGE_ID" > "$OUT/docker_image_id.txt"
 printf '%s\n' "$(sha256sum training/native_overnight_bench.py)" > "$OUT/trusted_bench_sha256.txt"
 
-echo "Launching 8h experiment: 48 ten-minute time points;"
+echo "Launching up to ${HOURS}h; max ${MAX_CYCLES} cycles; interval ${INTERVAL_MINUTES} minutes."
 echo "12 benchmark profiles and 24 exploratory fuzz cases per point."
 echo "No new AI-generated source will be executed."
 echo "Logs/results: $OUT"
@@ -71,8 +80,8 @@ CID=$(docker run -d --pull=never --name "$NAME" \
   --workdir /tmp --entrypoint python "$IMAGE_ID" \
   -I -B /work/native_overnight_bench.py \
   --source /work/candidate.py --output /results \
-  --expected-sha "$EXPECTED" --hours 8 \
-  --interval-minutes 10 --max-cycles 48)
+  --expected-sha "$EXPECTED" --hours "$HOURS" \
+  --interval-minutes "$INTERVAL_MINUTES" --max-cycles "$MAX_CYCLES")
 printf '%s\n' "$CID" > "$OUT/container_id.txt"
 printf '%s\n' "$NAME" > "$OUT/container_name.txt"
 echo "Container: $NAME"
