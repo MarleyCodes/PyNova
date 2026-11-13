@@ -183,6 +183,68 @@ def evaluate_profile(torch, methods, profile, *, cycle, seed, candidate_module, 
     return record
 
 
+def fuzz_profiles(cycle, seed):
+    """Deterministic exploratory shape/dtype/stride coverage per time point.
+
+    Includes BF16, NaN and infinity outside the original 12-case contract.
+    Failures are annotated as exploratory, never retroactive contract failures.
+    """
+    rng = random.Random(seed + 913 * cycle)
+    lengths = [0, 1, 2, 3, 7, 31, 127, 255, 257, 1023,
+               1024, 4097, 65537, 131071]
+    lengths += [rng.randrange(1, 1_000_000) for _ in range(10)]
+    dtypes = ["float32", "float16", "bfloat16"]
+    patterns = ["random", "negative", "zeros", "large", "nan_inf"]
+    cases = []
+    for i, n in enumerate(lengths):
+        cases.append({"n": n, "stride": (1, 2, 3)[(i + cycle) % 3],
+                      "dtype": dtypes[(i + cycle) % len(dtypes)],
+                      "pattern": patterns[(i + cycle) % len(patterns)],
+                      "seed": seed + i})
+    return cases
+
+
+def fuzz_check(torch, candidate, case, trace):
+    result = dict(version=VERSION, kind="exploratory_fuzz",
+                  exploratory_outside_trusted_contract=True, **case)
+    n, stride, dtype, pattern = (case[k] for k in
+                                 ("n", "stride", "dtype", "pattern"))
+    try:
+        x = build_input(torch, n, stride, dtype, case["seed"])
+        if pattern == "zeros":
+            x.zero_()
+        elif pattern == "negative":
+            x.copy_(-x.abs()-0.1)
+        elif pattern == "large":
+            x.mul_(50)
+        elif pattern == "nan_inf" and n:
+            x[0] = float("nan")
+            if n > 1:
+                x[1] = float("inf")
+        atol, rtol = (0.05, 0.01) if dtype == "bfloat16" else (
+            (0.02, 0.002) if dtype == "float16" else (1e-5, 1e-5))
+        with torch.inference_mode():
+            expected = x*x+2*x+1
+            with trace() as launches:
+                observed = candidate(x)
+            if n and not launches:
+                raise ValueError("No successful candidate-defined Triton JIT launch")
+            if observed.shape != x.shape or observed.dtype != x.dtype or observed.device != x.device:
+                raise ValueError("Wrong output metadata")
+            torch.testing.assert_close(observed, expected, atol=atol, rtol=rtol,
+                                       equal_nan=True)
+        result.update(status="pass", triton_launches=len(launches))
+    except Exception as exc:
+        result.update(status="failed", error=type(exc).__name__ + ": " + str(exc)[:450])
+    finally:
+        try:
+            del x
+            torch.cuda.empty_cache()
+        except Exception:
+            pass
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path("/work/candidate.py"))
@@ -202,7 +264,8 @@ def main(argv=None):
     if args.output.is_symlink() or not args.output.is_dir():
         raise ValueError("Output directory missing or symlinked")
     records = args.output / "measurements.jsonl"
-    if records.exists() or records.is_symlink():
+    fuzz_path = args.output / "fuzz.jsonl"
+    if any(p.exists() or p.is_symlink() for p in (records, fuzz_path)):
         raise ValueError("Refusing to overwrite an earlier experiment")
     import torch
     import sys
@@ -225,7 +288,8 @@ def main(argv=None):
              "pytorch": torch.__version__, "triton": __import__("triton").__version__,
              "cuda": torch.version.cuda, "gpu": torch.cuda.get_device_name(0),
              "gpu_capability": torch.cuda.get_device_capability(0),
-             "profiles": PROFILES, "hours_limit": args.hours,
+             "profiles": PROFILES, "fuzz_cases_per_cycle": 24,
+             "fuzz_is_exploratory": True, "hours_limit": args.hours,
              "max_cycles": args.max_cycles, "interval_minutes": args.interval_minutes,
              "timing_method": "CUDA graph replay timed with CUDA events; per-operation amortization",
              "limitations": (
@@ -252,6 +316,15 @@ def main(argv=None):
             seed = 20261113 + 10007*cycle
             order = list(PROFILES)
             random.Random(seed).shuffle(order)
+            # Fuzz first, so an interrupted experiment retains correctness
+            # coverage even when long compile/graph setup uses the time budget.
+            for case in fuzz_profiles(cycle, seed):
+                if time.monotonic() >= deadline:
+                    break
+                outcome = fuzz_check(torch, candidate, case, trace_candidate_triton_launches)
+                write_jsonl(fuzz_path, outcome)
+                if outcome["status"] != "pass":
+                    errors += 1
             for index, profile in enumerate(order):
                 if time.monotonic() >= deadline:
                     break
