@@ -44,7 +44,9 @@ def test_topk_contract_has_real_semantics_and_diverse_cases():
     assert any(c["stride"] == 2 for c in spec["cases"])
     assert any(c["layout"] == "transpose" for c in spec["cases"])
     assert any(c["pattern"] == "near_ties" for c in spec["cases"])
-    assert spec["benchmark"]["enabled"] is False
+    assert spec["benchmark"]["method"] == "cuda_graph"
+    assert spec["benchmark"]["calls_per_replay"] == 32
+    assert len(spec["benchmark"]["matrix_cases"]) == 4
 
 
 def test_topk_honest_host_receipts_pass_and_empty_batches():
@@ -156,13 +158,13 @@ def test_topk_noncontiguous_input_layouts_cpu():
                 assert y.stride()[-1] == 2 or case["layout"] == "transpose"
 
 
-def test_topk_benchmark_disabled_before_gpu_or_logs(tmp_path):
-    (tmp_path / "candidate.py").write_text(SOURCE)
-    approve(tmp_path, TASK, IMAGE, digest(SOURCE.encode()), True)
-    with pytest.raises(ValueError, match="benchmark is disabled"):
-        execute(tmp_path, True, benchmark=True,
-                runner=lambda *args: pytest.fail("GPU attempted"))
-    assert not (tmp_path / "native_result.json").exists()
+def test_topk_benchmark_contract_gates_shape_and_selection():
+    b = contract(TASK)["benchmark"]
+    assert b["sizes"] == [x["n"] for x in b["matrix_cases"]]
+    assert len(set(b["sizes"])) == len(b["sizes"])
+    assert all(x["n"] == x["shape"][0]*x["shape"][1] for x in b["matrix_cases"])
+    assert all(1 <= x["k"] <= x["shape"][1] for x in b["matrix_cases"])
+    assert b["rtol"] <= 2e-5 and b["atol"] <= 2e-5
 
 
 def test_topk_staging_from_real_import_sha_group(tmp_path):
