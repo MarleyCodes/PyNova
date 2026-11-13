@@ -147,7 +147,7 @@ def test_trusted_contract_uses_real_import_parent_not_hashed_group(tmp_path):
     tasks = jsonl(tmp_path / "tasks.jsonl", [
         dict(canonical_parent_id="drkernel:7665", task_group_id=group_hash,
              split="train", python_reference_text=
-             "import torch\\nclass Model:\\n def forward(self,x):\\n  return torch.isnan(torch.ceil(x))\\n"),
+             "import torch\nclass Model:\n def forward(self,x):\n  return torch.isnan(torch.ceil(x))\n"),
     ])
     chosen = candidate("drkernel:7665", "drkernel:7665:turn3", 4.85)
     chosen["task_group_id"] = group_hash
