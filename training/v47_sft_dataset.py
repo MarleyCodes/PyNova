@@ -93,7 +93,7 @@ def audit_drkernel(references: Path, inventory: Path):
             raise ValueError("Duplicate or invalid inventory task ID")
         by_uid[uid] = row
 
-    seen, group_splits, source_splits = set(), {}, {}
+    seen, group_splits, source_splits, ast_splits = set(), {}, {}, {}
     split_counts = Counter()
     rejected = Counter()
     prompts = []
@@ -119,6 +119,19 @@ def audit_drkernel(references: Path, inventory: Path):
             raise ValueError("Task-group leakage across splits: " + group)
         if identity in source_splits and source_splits[identity] != split:
             raise ValueError("Identical source leakage across splits: " + identity)
+        # AST equivalence ignores comments, whitespace and formatting. This
+        # protects held-out data even when an otherwise identical task was
+        # lightly re-formatted and therefore escaped byte-hash matching.
+        # Do not execute or import upstream Python during this audit.
+        try:
+            parsed = ast.parse(source)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            parsed = None
+        if parsed is not None:
+            fingerprint = digest(ast.dump(parsed, include_attributes=False).encode())
+            if fingerprint in ast_splits and ast_splits[fingerprint] != split:
+                raise ValueError("AST-equivalent source leakage across splits: " + fingerprint)
+            ast_splits[fingerprint] = split
         group_splits[group] = split
         source_splits[identity] = split
         if split != "train":
@@ -126,11 +139,10 @@ def audit_drkernel(references: Path, inventory: Path):
         if not 100 <= len(source) <= 65000:
             rejected["source_length"] += 1
             continue
-        try:
-            tree = ast.parse(source)
-        except (SyntaxError, ValueError, RecursionError, MemoryError):
+        if parsed is None:
             rejected["unparseable_reference"] += 1
             continue
+        tree = parsed
         if not any(isinstance(n, ast.ClassDef) and n.name == "Model"
                    and any(isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))
                            and m.name == "forward" for m in n.body)
@@ -161,6 +173,8 @@ def audit_drkernel(references: Path, inventory: Path):
             "reference_sha256": source_digest, "inventory_sha256": inventory_digest
         },
         "cross_split_group_leakage": False, "cross_split_source_leakage": False,
+        "cross_split_ast_leakage": False,
+        "ast_fingerprint_policy": "exact_AST_dump_without_locations_only",
         "source_execution": False, "target_type": "none_unpaired_reference_only",
     }
     return prompts, result
