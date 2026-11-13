@@ -18,9 +18,14 @@ def reference_class(torch, task):
             if task == "stateful_affine":
                 self.weight = torch.nn.Parameter(torch.tensor(scale))
                 self.register_buffer("bias", torch.tensor(0.3))
+            if task == "drkernel_5520_topk_softplus":
+                self.k_value = scale
         def forward(self, x):
             if task == "drkernel_7665_nanmask":
                 return torch.isnan(torch.ceil(x))
+            if task == "drkernel_5520_topk_softplus":
+                values = torch.topk(x, self.k_value, dim=1, sorted=True).values
+                return torch.nn.functional.softplus(values, beta=1, threshold=20)
             return x*x + 2*x + 1 if task == "polynomial" else x*self.weight + self.bias
     return Model
 
@@ -36,6 +41,8 @@ def tensor(torch, case):
         storage *= 30
     elif case["pattern"] == "alternating":
         storage = torch.arange(storage.numel()).float().remainder(7)-3
+    elif case["pattern"] == "near_ties":
+        storage = 1.0 + torch.arange(storage.numel()).float().remainder(7) * 0.0001
     x = storage.to(device="cuda", dtype=getattr(torch, case["dtype"]))[::case["stride"]]
     if case["pattern"] == "nan_mix" and x.numel():
         x[0] = float("nan")
@@ -43,9 +50,21 @@ def tensor(torch, case):
             x[-1] = float("inf")
         if x.numel() > 2:
             x[1] = -float("inf")
-    if "shape" in case:
-        x = x.reshape(case["shape"])
-    return x
+    return reshape_input(x, case)
+
+
+def reshape_input(x, case):
+    """Preserve noncontiguous 2D row/column strides for independent fixtures."""
+    if "shape" not in case:
+        return x
+    shape = case["shape"]
+    if case.get("layout") == "transpose":
+        if len(shape) != 2:
+            raise ValueError("Transpose fixture needs a matrix")
+        return x.reshape([shape[1], shape[0]]).transpose(0, 1)
+    if case.get("layout", "strided") != "strided":
+        raise ValueError("Unknown trusted input layout")
+    return x.reshape(shape)
 
 def same_tensor_bits(torch, a, b):
     """Detect input mutation even when unchanged inputs contain NaNs."""
@@ -133,12 +152,13 @@ def run():
     with torch.inference_mode():
         for case in spec["cases"]:
             dtype = getattr(torch, case["dtype"])
-            reference = ref_class(*spec["constructor_args"], **spec["constructor_kwargs"]).to("cuda", dtype=dtype).eval()
+            args = case.get("constructor_args", spec["constructor_args"])
+            reference = ref_class(*args, **spec["constructor_kwargs"]).to("cuda", dtype=dtype).eval()
             # Nondefault state ensures constructor-only or dropped-state solutions fail.
             if task == "stateful_affine":
                 reference.weight.fill_(-0.75)
                 reference.bias.fill_(0.625)
-            model = instantiate(cls, reference, spec["constructor_args"],
+            model = instantiate(cls, reference, args,
                                 spec["constructor_kwargs"], "cuda", dtype)
             x = tensor(torch, case)
             original = x.clone()
@@ -150,8 +170,12 @@ def run():
             result["cases"].append(dict(shape=list(actual.shape), dtype=str(actual.dtype),
                 stride=list(x.stride()), values=serialize_output(actual),
                 input_unchanged=same_tensor_bits(torch, x, original),
-                state_unchanged=all(torch.equal(v, model.state_dict()[k]) for k,v in before.items())))
+                state_unchanged=(all(torch.equal(v, model.state_dict()[key]) for key,v in before.items())
+                    and (task != "drkernel_5520_topk_softplus"
+                         or getattr(model, "k_value", None) == case["k"]))))
         if os.environ.get("AK_BENCHMARK") == "1":
+            if spec["benchmark"].get("enabled") is False:
+                raise ValueError("Benchmark disabled until independently reviewed workload sizes are specified")
             if task == "drkernel_7665_nanmask":
                 result["benchmark_checks"] = []
                 for n in spec["benchmark"]["sizes"]:

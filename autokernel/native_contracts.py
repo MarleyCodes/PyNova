@@ -5,7 +5,7 @@ import json
 import math
 
 VERSION = "native_modelnew_v1"
-TASKS = ("polynomial", "stateful_affine", "drkernel_7665_nanmask")
+TASKS = ("polynomial", "stateful_affine", "drkernel_7665_nanmask", "drkernel_5520_topk_softplus")
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -16,6 +16,41 @@ def canonical(obj):
 def contract(task):
     if task not in TASKS:
         raise ValueError("No trusted native contract for task")
+    if task == "drkernel_5520_topk_softplus":
+        # Independently specified semantics: sorted top-k values across axis 1,
+        # followed by PyTorch Softplus(beta=1, threshold=20). No upstream imports.
+        # All inputs are finite; nonfinite-output comparisons require an
+        # explicit, independently reviewed serialization contract.
+        fixtures = (
+            (0, 1, "random", [0, 32], "strided", 5),
+            (5, 1, "zeros", [1, 5], "strided", 5),
+            (32, 1, "random", [1, 32], "strided", 1),
+            (64, 2, "negative", [2, 32], "strided", 5),
+            (128, 1, "alternating", [4, 32], "strided", 8),
+            (119, 1, "random", [7, 17], "transpose", 5),
+            (160, 2, "near_ties", [5, 32], "strided", 5),
+            (512, 1, "large", [4, 128], "transpose", 16),
+            (1024, 1, "random", [8, 128], "strided", 5),
+            (2048, 2, "random", [8, 256], "strided", 5),
+            (4096, 1, "alternating", [16, 256], "transpose", 5),
+            (16384, 1, "random", [64, 256], "strided", 5),
+        )
+        cases = []
+        for dtype in ("float32", "float16", "bfloat16"):
+            for n, stride, pattern, shape, layout, k in fixtures:
+                atol, rtol = (2e-5, 2e-5) if dtype == "float32" else (
+                    (0.02, 0.004) if dtype == "float16" else (0.04, 0.01))
+                cases.append(dict(n=n, stride=stride, pattern=pattern,
+                    shape=shape, layout=layout, dtype=dtype, seed=552000 + len(cases),
+                    k=k, constructor_args=[k],
+                    output_shape=[shape[0], k], output_n=shape[0]*k,
+                    atol=atol, rtol=rtol))
+        return dict(version=VERSION, task=task, task_group="drkernel:5520",
+            split="train", cases=cases, constructor_args=[5], constructor_kwargs={},
+            input_mutation=False, state_mutation=False,
+            output="sorted torch.Softplus(torch.topk(x,k,dim=1).values) CUDA tensor",
+            benchmark=dict(enabled=False, warmup=5, repeats=20, rounds=3,
+                scope="correctness-only calibration; no valid throughput benchmarks yet"))
     if task == "drkernel_7665_nanmask":
         # Independent deterministic inputs, never candidate-provided get_inputs().
         cases = []
@@ -120,14 +155,31 @@ def compare(candidate, reference, spec):
                 return False
         if actual.get("input_unchanged") is not True or actual.get("state_unchanged") is not True:
             return False
+        if spec["task"] == "drkernel_5520_topk_softplus":
+            for record in (actual, expected):
+                if (record["shape"] != case["output_shape"] or
+                        record["dtype"] != "torch." + case["dtype"]):
+                    return False
         av, bv = actual.get("values"), expected.get("values")
-        if not isinstance(av, list) or not isinstance(bv, list) or len(av) != case["n"] or len(bv) != case["n"]:
+        n_out = case.get("output_n", case["n"])
+        if not isinstance(av, list) or not isinstance(bv, list) or len(av) != n_out or len(bv) != n_out:
             return False
         for x, y in zip(av, bv):
             if type(x) not in (int, float) or type(y) not in (int, float):
                 return False
             if not math.isfinite(x) or not math.isfinite(y) or abs(x-y) > case["atol"] + case["rtol"]*abs(y):
                 return False
+        if spec["task"] == "drkernel_5520_topk_softplus":
+            # Softplus is positive and monotone: sorted top-k rows must stay sorted.
+            k = case["k"]
+            for values in (av, bv):
+                for start in range(0, len(values), k):
+                    row = values[start:start+k]
+                    if any(v < -case["atol"] for v in row):
+                        return False
+                    if any(row[j+1] > row[j] + case["atol"] + case["rtol"]*abs(row[j])
+                           for j in range(len(row)-1)):
+                        return False
 
     # Large benchmark fixtures use compact SHA-256 receipts instead of
     # multi-million-element JSON arrays, computed in separate GPU processes.
