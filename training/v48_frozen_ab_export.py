@@ -10,13 +10,23 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import random
+from collections import defaultdict
 
 from training.v47_generation_ab import (
     MARKER, dataset_rows, digest, schedule,
 )
 from training.v47_generation_ab_analysis import analyze
 
-SELECTION_SCHEMA = "pynova_dataset_ab_feasibility_selection_v1"
+# Dataset PR #44 owns this original selector and its local selection.json.
+# Its manifest has no schema_version key: do not invent or rewrite its freeze.
+SELECTION_SCHEMA = "dataset_pr44_seeded_four_pair_selection"
+SELECTION_SEED = 2026111401
+EXPECTED_INPUT_HASHES = {
+    "manifest.json": "d11dabe08e0613b95a2b0f98c3cbbab0d63ccfd62de979ee5bee9c77ac97ebc7",
+    "results.jsonl": "e61c79cdb7c4f56f898135ed7bc7b58a99b89cb1f6336afc47fb70351b5e53f6",
+    "summary.json": "c66c5d49044784aacfcb278c7b8c6616409a70d08be6ae8a566d0abbd2560281",
+}
 EXPORT_SCHEMA = "pynova_frozen_ab_inert_export_v1"
 INPUT_FILENAMES = ("manifest.json", "results.jsonl", "summary.json")
 
@@ -37,7 +47,8 @@ def _input_hashes(run: Path):
             for name in INPUT_FILENAMES}
 
 
-def prepare(run: Path, dataset: Path, selection: Path, output: Path):
+def prepare(run: Path, dataset: Path, selection: Path, output: Path, *,
+            expected_run_hashes=EXPECTED_INPUT_HASHES):
     """Validate everything before creating a new immutable export directory."""
     run, dataset, selection, output = map(
         Path, (run, dataset, selection, output)
@@ -55,21 +66,24 @@ def prepare(run: Path, dataset: Path, selection: Path, output: Path):
     manifest = _read_json(run / "manifest.json")
     source_hashes = _input_hashes(run)
     chosen = _read_json(selection)
-    if (chosen.get("schema_version") != SELECTION_SCHEMA
-            or chosen.get("selection_owner") != "Dataset"
-            or chosen.get("evaluation_role") != "development_feasibility"
-            or chosen.get("run_input_sha256") != source_hashes):
-        raise ValueError("Selection ownership, role or frozen run hashes differ")
+    # Dataset PR #44: do not select or generate a manifest here.
+    if source_hashes != expected_run_hashes:
+        raise ValueError("Frozen run SHA-256 differs from original experiment")
+    if (chosen.get("seed") != SELECTION_SEED
+            or chosen.get("training_eligible") is not False
+            or not isinstance(chosen.get("experiment"), str)
+            or Path(chosen["experiment"]) != run):
+        raise ValueError("Dataset selection seed, role or run path mismatch")
     selected = chosen.get("pairs")
     if (not isinstance(selected, list) or len(selected) != 4
             or any(not isinstance(x, dict) for x in selected)):
-        raise ValueError("Require four existing Dataset-selected task pairs")
-    bins = [x.get("prompt_length_quartile") for x in selected]
+        raise ValueError("Require exactly four existing Dataset-selected task pairs")
+    bins = [x.get("quartile") for x in selected]
     ids = [x.get("task_id") for x in selected]
-    if (sorted(bins) != [0, 1, 2, 3]
+    if (bins != [0, 1, 2, 3]
             or any(not isinstance(x, str) or not x for x in ids)
             or len(set(ids)) != 4):
-        raise ValueError("Selection needs one distinct task per quartile")
+        raise ValueError("Dataset selection must contain one distinct pair per quartile")
     rows, audited_dataset_sha = dataset_rows(dataset)
     if audited_dataset_sha != manifest.get("dataset_sha256"):
         raise ValueError("Audited dataset differs from frozen generation run")
@@ -95,6 +109,32 @@ def prepare(run: Path, dataset: Path, selection: Path, output: Path):
     grouped = {}
     for task in planned:
         grouped.setdefault(task["task_id"], {})[task["arm"]] = task
+    # Reconstruct Dataset's declared seeded choice to verify the freeze,
+    # not to create a new selection. Preserve all original response failures.
+    by_index = defaultdict(dict)
+    for task in planned:
+        index = int(task["key"].split("-")[0])
+        by_index[index][task["arm"]] = task
+    options = defaultdict(list)
+    for index, pair in by_index.items():
+        if set(pair) != {"A", "B"} or pair["A"]["bin"] != pair["B"]["bin"]:
+            raise ValueError("Original schedule contains an incomplete pair")
+        options[pair["A"]["bin"]].append(index)
+    rng = random.Random(SELECTION_SEED)
+    expected_indexes = [rng.choice(sorted(options[b])) for b in range(4)]
+    if [x.get("pair_index") for x in selected] != expected_indexes:
+        raise ValueError("Frozen selection differs from Dataset's seeded choice")
+    for item, index in zip(selected, expected_indexes):
+        for arm in ("A", "B"):
+            claim = item.get(arm)
+            task = by_index[index][arm]
+            row = by_key[task["key"]]
+            if (not isinstance(claim, dict)
+                    or any(claim.get(field) != row.get(field)
+                           for field in ("key", "status", "response_sha256"))):
+                raise ValueError("Frozen selection arm identity/status/hash mismatch")
+            if item["task_id"] != task["task_id"]:
+                raise ValueError("Frozen selection task ID mismatch")
     audited_by_id = {x["task_id"]: x for x in rows}
     files = {}
     out_records = []
@@ -104,7 +144,7 @@ def prepare(run: Path, dataset: Path, selection: Path, output: Path):
         arms = grouped.get(task_id)
         if (original is None or arms is None or set(arms) != {"A", "B"}
                 or original["reference_sha256"] != item.get("reference_sha256")
-                or arms["A"]["bin"] != item["prompt_length_quartile"]):
+                or arms["A"]["bin"] != item["quartile"]):
             raise ValueError("Selected task not in original paired run")
         prompt = original["prompt"]
         if prompt.count(MARKER) != 1:
@@ -158,7 +198,8 @@ def prepare(run: Path, dataset: Path, selection: Path, output: Path):
     report = {
         "schema_version": EXPORT_SCHEMA, "status": "inert_development_export_only",
         "selection_schema": SELECTION_SCHEMA,
-        "selection_owner": "Dataset",
+        "selection_owner": "Dataset_PR44",
+        "dataset_selection_seed": SELECTION_SEED,
         "selection_sha256": digest(_regular(selection).read_bytes()),
         "source_run_input_sha256": source_hashes,
         "audited_dataset_sha256": audited_dataset_sha,
@@ -186,7 +227,7 @@ def main(argv=None):
     p.add_argument("--run", type=Path, required=True)
     p.add_argument("--dataset", type=Path, required=True)
     p.add_argument("--selection", type=Path, required=True,
-                   help="Existing Dataset-owned, frozen four-pair manifest")
+                   help="Existing Dataset PR #44 original frozen selection.json")
     p.add_argument("--output", type=Path, required=True,
                    help="A NEW directory outside source run/dataset")
     args = p.parse_args(argv)
