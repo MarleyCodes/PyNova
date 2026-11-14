@@ -57,3 +57,30 @@ python -m autokernel.native_large_audit \
 ```
 
 The other PY//NOVA chat may consume this report read-only and coordinate any training-data promotion explicitly; it should not reimplement or change our independent verification contracts without consultation.
+
+## 2026-11-14: independent second local benchmark run (potential contention controlled)
+
+After the first benchmark, the operator disclosed that **MTG Arena had been running in the background**. The operator then carried out a second experiment as requested using a **fresh run directory** and explicit new approval; the intent was to run without the game. The available console transcript does *not* include independent contemporaneous GPU-utilization telemetry; we therefore cannot uniquely attribute the changed results to MTG Arena.
+
+- Run: `~/projects/pynova-evaluations/drkernel-5520-turn2-benchmark-v2`
+- Same candidate, contract and harness SHA-256 as v1; same pinned image ID `sha256:924707fa828f821c9a82d987b405675df6369eee5ce368aece6757b025ffcde5`
+- `evaluate --benchmark` exit 0; `native_large_audit` reported `audit: passed`, `status: correctness_passed`, `failure: null`, **4 rounds** and `training_eligible: false`.
+- Results transcribed from operator-provided terminal output, not independently downloaded raw files.
+
+| Input shape | k | v1 candidate (µs) | v1 compile (µs) | v1 speedup | v2 candidate (µs) | v2 eager (µs) | v2 compile (µs) | v2 speedup | v2 minimum per-round speedup |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 16×32 | 5 | 1.2910 | 6.4105 | 4.9655× | 1.3660 | 6.7630 | 6.4900 | **4.7511×** | 4.5473× |
+| 128×256 | 5 | 1.7955 | 7.9465 | 4.4258× | 1.8695 | 8.5890 | 8.0225 | **4.2913×** | 4.2600× |
+| 512×1,024 | 16 | 20.8420 | 81.2930 | 3.9004× | 19.8270 | 45.3145 | 44.7165 | **2.2553×** | 2.2536× |
+| 2,048×2,048 | 5 | 29.8715 | 239.5795 | 8.0203× | 22.9405 | 100.6505 | 100.0575 | **4.3616×** | 4.3560× |
+
+The compiled baseline latencies are much lower in v2 for the larger shapes (81.293→44.7165 µs; 239.5795→100.0575 µs). The candidate is also faster in both cases, although by less. This is **consistent with** a first-run GPU-contention effect; it does not establish its cause because concurrency, thermal/power and clock telemetry were not captured. The smallest two shape results agree reasonably closely across runs.
+
+**Reporting decision:** prefer v2 as the currently best-controlled estimate for the exact four CUDA-Graph workloads *if* the game and other GPU applications were indeed closed for that run. Preserve v1 without altering its measurements or audit. Both runs show a substantial local advantage, and all four v2 minimum per-round ratios exceed 2.25×. The v2 values supersede earlier performance headline figures; do not claim an unconditional 8× advantage. Do not merge these GPU timing measurements with wall-clock Python timings, and do not mark the source training-eligible without separate curator approval.
+
+To re-audit the v2 original raw logs on the operator machine:
+
+```bash
+python -m autokernel.native_large_audit \
+  ~/projects/pynova-evaluations/drkernel-5520-turn2-benchmark-v2
+```
