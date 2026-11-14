@@ -1,0 +1,72 @@
+{
+  "experiment": "/home/marley/projects/pynova-sft39/experiments/drkernel-generation-ab-20261113T235127Z",
+  "seed": 2026111401,
+  "purpose": "independent GPU verification feasibility",
+  "training_eligible": false,
+  "pairs": [
+    {
+      "pair_index": 127,
+      "quartile": 0,
+      "task_id": "drkernel:5026",
+      "reference_sha256": "57b4386296ca9ee4854087adb1e287e2b7ddbb1926c8325ff91c4cb100dfff45",
+      "A": {
+        "key": "0127-A",
+        "status": "missing_unique_ModelNew",
+        "response_sha256": "d2ffdeb080b451d63f2b4e21e95cb2666f650a8e0c44a429f633c9cba4d7b7de"
+      },
+      "B": {
+        "key": "0127-B",
+        "status": "structural_pass",
+        "response_sha256": "9ddae1712de7aa4637ad74b491c8c8372abea213a2fbbbae6f9815f85a9bbfcd"
+      }
+    },
+    {
+      "pair_index": 232,
+      "quartile": 1,
+      "task_id": "drkernel:2605",
+      "reference_sha256": "7825e9383cc4d2f35388815b6d9686e3118de325bd64c293a8d09e523817c60f",
+      "A": {
+        "key": "0232-A",
+        "status": "python_syntax_error",
+        "response_sha256": "6ee1d1ebcc9f78c110e2e23b2d5e5462e8fc2a0ac030477d3a72978c1520736e"
+      },
+      "B": {
+        "key": "0232-B",
+        "status": "structural_pass",
+        "response_sha256": "955f0d475ef2ad924e3854a58ab1d8b7a7b76b9049aeafc1b9f859a45b3670d0"
+      }
+    },
+    {
+      "pair_index": 28,
+      "quartile": 2,
+      "task_id": "drkernel:1202",
+      "reference_sha256": "36e4070dee302e9d24473e8baa6a18e6dce14483b012a3bdb409042138dfb367",
+      "A": {
+        "key": "0028-A",
+        "status": "token_limit",
+        "response_sha256": "6ae7a31adbbe383648f0df7afbd47cdcbcf92ff2b1ada076f4cee1465af7374e"
+      },
+      "B": {
+        "key": "0028-B",
+        "status": "structural_pass",
+        "response_sha256": "8e5a87619d3db122ff671e7c1c100666e8b77a1b6302613427b6b9c54c8a3c1b"
+      }
+    },
+    {
+      "pair_index": 218,
+      "quartile": 3,
+      "task_id": "drkernel:7202",
+      "reference_sha256": "aa68a684b1a64022eaf7bef2c6a26828832330390948fa96f4d43229072ac668",
+      "A": {
+        "key": "0218-A",
+        "status": "structural_pass",
+        "response_sha256": "f1f38a6ae46a523a961846508160161ab84038a7f46392052f0a45442991bb1c"
+      },
+      "B": {
+        "key": "0218-B",
+        "status": "structural_pass",
+        "response_sha256": "7b50e0c089c3cc613fd31ffbeedba490a5ab6f90847582da8d2a974aac8dc104"
+      }
+    }
+  ]
+}

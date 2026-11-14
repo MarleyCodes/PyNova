@@ -1,0 +1,139 @@
+Here is a Triton-based implementation that mirrors the PyTorch reference while performing the heavy linear operation in Triton and keeping the rest in PyTorch. The Triton kernel computes the matrix multiplication and adds the linear layer’s bias, then applies remainder, ReLU, and finally adds the extra bias. This preserves the original semantics, shapes, dtype, and parameter state. The forward method is compatible with the provided get_init_inputs and get_inputs.
+
+Notes:
+- The Triton kernel uses float32 for numerical stability and casts back to the input dtype if needed. The provided example uses float32 inputs, so this is consistent.
+- The Triton implementation focuses on the linear layer (GEMM) and leaves the elementwise ops in PyTorch for simplicity and correctness. You can further fuse elementwise ops into Triton if desired.
+- This code does not install any additional dependencies beyond Triton and PyTorch.
+
+Code:
+
+```python
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+try:
+    import triton
+    import triton.language as tl
+    TRITON_AVAILABLE = True
+except Exception:
+    TRITON_AVAILABLE = False
+
+
+# Triton kernel: C = A @ B + bias, where A is [M, K], B is [K, N], bias is [N]
+# We compute in float32 for stability; inputs/outputs are expected to be float32 in this example.
+if TRITON_AVAILABLE:
+    @triton.jit
+    def _linear_matmul_bias_kernel(
+        A_ptr, B_ptr, Bias_ptr, C_ptr,
+        M, N, K,
+        stride_am, stride_ak,
+        stride_bk, stride_bn,
+        stride_cm, stride_cn,
+        BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr
+    ):
+        # Tile indices
+        pid_m = tl.program_id(0)
+        pid_n = tl.program_id(1)
+
+        offs_m = pid_m * BLOCK_M + tl.arange(0, BLOCK_M)
+        offs_n = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
+        offs_k = tl.arange(0, BLOCK_K)
+
+        # Pointers for the current tile
+        a_ptrs = A_ptr + (offs_m[:, None] * stride_am + offs_k[None, :] * stride_ak)
+        b_ptrs = B_ptr + (offs_k[:, None] * stride_bk + offs_n[None, :] * stride_bn)
+
+        # Accumulator
+        acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
+
+        # Loop over K dimension
+        for k in range(0, K, BLOCK_K):
+            a = tl.load(a_ptrs, mask=(offs_m[:, None] < M) & (offs_k[None, :] + k < K), other=0.0)
+            b = tl.load(b_ptrs, mask=(offs_k[:, None] + k < K) & (offs_n[None, :] < N), other=0.0)
+            acc += tl.dot(a, b)
+            a_ptrs += BLOCK_K * stride_ak
+            b_ptrs += BLOCK_K * stride_bk
+
+        # Add bias (broadcast over rows)
+        bias = tl.load(Bias_ptr + offs_n, mask=(offs_n < N), other=0.0)
+        acc += bias[None, :]
+
+        # Write back
+        c_ptrs = C_ptr + (offs_m[:, None] * stride_cm + offs_n[None, :] * stride_cn)
+        tl.store(c_ptrs, acc, mask=(offs_m[:, None] < M) & (offs_n[None, :] < N))
+
+
+class ModelNew(nn.Module):
+    def __init__(self, in_features, out_features, divisor, bias_shape):
+        super().__init__()
+        # Keep nn.Linear for parameter management and initialization
+        self.linear = nn.Linear(in_features, out_features)
+        # Extra bias parameter as in the original
+        self.bias = nn.Parameter(torch.randn(bias_shape))
+        self.divisor = float(divisor)  # ensure float for remainder
+
+    def forward(self, x):
+        # Compute linear using Triton if available; else fallback to PyTorch
+        if TRITON_AVAILABLE and x.is_cuda and x.dtype == torch.float32:
+            # Ensure parameters are on the same device/dtype
+            weight = self.linear.weight
+            bias_linear = self.linear.bias
+            # Shapes: x [M, K], weight [N, K] -> need [K, N] for B
+            M, K = x.shape
+            N = weight.shape[0]
+            # Allocate output
+            y = torch.empty((M, N), device=x.device, dtype=torch.float32)
+            # Strides
+            stride_am, stride_ak = x.stride(0), x.stride(1)
+            stride_bk, stride_bn = weight.t().stride(0), weight.t().stride(1)  # B = weight.T
+            stride_cm, stride_cn = y.stride(0), y.stride(1)
+
+            # Choose tile sizes; these are reasonable defaults for fp32
+            BLOCK_M = 64
+            BLOCK_N = 64
+            BLOCK_K = 32
+
+            grid = (triton.cdiv(M, BLOCK_M), triton.cdiv(N, BLOCK_N))
+
+            _linear_matmul_bias_kernel(
+                x, weight.t(), bias_linear, y,
+                M, N, K,
+                stride_am, stride_ak,
+                stride_bk, stride_bn,
+                stride_cm, stride_cn,
+                BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N, BLOCK_K=BLOCK_K,
+                grid=grid
+            )
+        else:
+            # Fallback: use PyTorch for the linear
+            y = F.linear(x, self.linear.weight, self.linear.bias)
+
+        # Elementwise ops in PyTorch (preserves original semantics)
+        y = torch.remainder(y, self.divisor)
+        y = F.relu(y)
+        y = y + self.bias  # bias has shape (out_features,), broadcast over batch
+
+        return y
+
+
+# Example usage consistent with the provided helpers
+if __name__ == "__main__":
+    batch_size = 128
+    in_features = 1024
+    out_features = 512
+    height, width = 1, 1
+    divisor = 5
+    bias_shape = (out_features,)
+
+    model = ModelNew(in_features, out_features, divisor, bias_shape).cuda()
+    x = torch.randn(batch_size, in_features, device='cuda', dtype=torch.float32)
+    y = model(x)
+    print(y.shape, y.dtype, y.device)
+```
+
+What this does:
+- Implements the same Model interface with __init__(in_features, out_features, divisor, bias_shape) and forward(x).
+- Uses Triton to compute the linear layer (matrix multiplication + bias) when running on CUDA with float32 inputs. Otherwise, it falls back to PyTorch’s F.linear.
+- Applies remainder, ReLU, and adds the extra bias in PyTorch to preserve exact semantics.
+- Keeps parameter management identical to the original (nn.Linear and an extra nn.Parameter bias).

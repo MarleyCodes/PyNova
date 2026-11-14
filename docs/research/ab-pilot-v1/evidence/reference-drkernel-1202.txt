@@ -1,0 +1,27 @@
+import torch
+import torch.nn as nn
+
+
+class Model(nn.Module):
+    def __init__(self, num_features, eps=1e-5, momentum=0.1, affine=True, track_running_stats=True):
+        super(Model, self).__init__()
+        self.instance_norm = nn.InstanceNorm3d(
+            num_features, eps=eps, momentum=momentum, affine=affine, track_running_stats=track_running_stats
+        )
+        self.mish = nn.Mish()
+
+    def forward(self, x):
+        x = self.instance_norm(x)
+        x = self.mish(x)
+        return x
+
+
+num_features = 16
+
+
+def get_inputs():
+    return [torch.randn(2, num_features, 5, 5, 5)]
+
+
+def get_init_inputs():
+    return [num_features]

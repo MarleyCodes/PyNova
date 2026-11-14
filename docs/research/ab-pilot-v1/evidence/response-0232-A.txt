@@ -1,0 +1,108 @@
+Here is a Triton implementation that mirrors the PyTorch behavior while keeping the module interface compatible. It defines a torch.nn.Module with a constructor and a forward method. The forward computes the upper-triangular part of the last two dimensions and then transposes those two dimensions. The provided get_inputs and get_init_inputs can be reused.
+
+Notes:
+- This implementation assumes the input is 3D with shape (B, N, N) and returns a tensor of the same shape but with the last two dimensions upper-triangular and then transposed (i.e., output[b, i, j] = input[b, j, i] for j >= i).
+- The Triton kernel is specialized for float32 tensors. If you need other dtypes, you can extend the kernel or cast before/after.
+- The module preserves the input_size parameter for interface compatibility, though it is not used in computation.
+
+Code:
+
+```python
+import torch
+import triton
+import triton.language as torch as tl
+
+
+class Model(torch.nn.Module):
+    def __init__(self, input_size: int):
+        super(Model, self).__init__()
+        self.input_size = input_size
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Ensure we operate on the last two dims
+        assert x.ndim == 3, "Input must be 3D (B, N, N)"
+        B, N, N2 = x.shape
+        assert N == N2, "Last two dimensions must be equal"
+
+        # Output: transpose of the upper-triangular of x along the last two dims
+        # y[b, i, j] = x[b, j, i] if j >= i else 0
+        y = torch.empty_like(x)
+
+        # Launch Triton kernel
+        # Grid: (B, N, N) so each element is processed by one thread
+        grid = (B, N, N)
+        # We pass strides to support non-contiguous tensors
+        x_strides = x.stride()
+        y_strides = y.stride()
+
+        # Triton expects strides as int32; cast if needed
+        x_strides_i32 = [int(s) for s in x_strides]
+        y_strides_i32 = [int(s) for s in y_strides]
+
+        # Note: Triton does not support torch tensors directly; pass as Python lists
+        triton.run(
+            kernel,
+            grid=grid,
+            num_warps=4,
+            num_stages=2,
+            x_ptr=x,
+            y_ptr=y,
+            B=B,
+            N=N,
+            stride_x0=x_strides_i32[0],
+            stride_x1=x_strides_i32[1],
+            stride_x2=x_strides_i32[2],
+            stride_y0=y_strides_i32[0],
+            stride_y1=y_strides_i32[1],
+            stride_y2=y_strides_i32[2],
+        )
+
+        return y
+
+
+# Triton kernel: compute upper-triangular on last two dims and transpose
+kernel = """
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _triu_transpose_last_two(x_ptr, y_ptr, B, N,
+                             stride_x0, stride_x1, stride_x2,
+                             stride_y0, stride_y1, stride_y2):
+    b = tl.program_id(0)
+    i = tl.program_id(1)
+    j = tl.program_id(2)
+
+    # Compute pointers for x[b, j, i] and y[b, i, j]
+    x_offset = b * stride_x0 + j * stride_x1 + i * stride_x2
+    y_offset = b * stride_y0 + i * stride_y1 + j * stride_y2
+
+    # Load with mask; if out of bounds, do not write
+    in_bounds = (i < N) & (j < N)
+    # Upper-triangular condition: j >= i
+    upper = j >= i
+
+    # We assume float32 for simplicity; adjust if needed
+    val = tl.load(x_ptr + x_offset, mask=in_bounds & upper, other=0.0)
+    tl.store(y_ptr + y_offset, val, mask=in_bounds)
+"""
+
+
+# Helper functions from the reference (unchanged)
+def get_inputs():
+    batch_size = 2
+    seq_len = 5
+    x = torch.randn(batch_size, seq_len, seq_len, device='cuda', dtype=torch.float32)
+    return [x]
+
+
+def get_init_inputs():
+    return [get_inputs()[0].size(1)]
+```
+
+Notes on usage:
+- Ensure you run on a CUDA-capable device and have Triton installed. The get_inputs now creates a CUDA tensor of dtype float32 to match the kernel.
+- If you need CPU or different dtypes, you can either:
+  - Keep the input on CPU and move it to CUDA before calling forward, or
+  - Extend the kernel to support other dtypes (e.g., cast to float32 inside forward, then cast back).

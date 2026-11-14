@@ -1,0 +1,197 @@
+Here is a Triton-based implementation that mirrors the behavior of the provided PyTorch code. It defines a module with the same constructor signature and forward semantics, but performs the computation using Triton for the instance normalization and then applies the Mish activation. The code is self-contained and does not rely on external processes or native extensions.
+
+Notes:
+- This implementation focuses on the forward pass and uses Triton to compute per-instance, per-channel instance normalization. It does not implement autograd; if you need gradients, you should fall back to the PyTorch version or wrap this in a custom autograd.Function with a backward.
+- The code assumes inputs of shape (N, C, D, H, W) and computes instance normalization per sample n and per channel c across all spatial positions. It preserves dtype and strides and returns the same shape and dtype as the input.
+- If you need to run this in a Triton environment, ensure you have Triton installed and a compatible GPU. Otherwise, you can fall back to the PyTorch path.
+
+Code:
+
+```python
+import torch
+import torch.nn as nn
+
+try:
+    import triton
+    import triton.language as triton_language
+    TRITON_AVAILABLE = True
+except Exception:
+    TRITON_AVAILABLE = False
+
+
+# Triton kernel: per-instance, per-channel instance normalization over D*H*W
+# Assumes input is (N, C, D, H, W) and contiguous in NCDHW layout.
+@triton.jit
+def _instance_norm_3d_kernel(
+    x_ptr, y_ptr,
+    N, C, D, H, W,
+    eps,
+    has_affine, use_running,
+    weight_ptr, bias_ptr, running_mean_ptr, running_var_ptr,
+    stride_n, stride_c, stride_d, stride_h, stride_w
+):
+    n = tl.program_id(0)
+    c = tl.program_id(1)
+
+    # Compute total number of spatial elements for this (n, c)
+    M = D * H * W
+
+    # Compute mean: sum over all elements of x[n, c, :, :, :]
+    sum_val = 0.0
+    for k in range(0, M):
+        # Map k to (d, h, w)
+        d = k // (H * W)
+        rem = k % (H * W)
+        h = rem // W
+        w = rem % W
+
+        # Compute pointer offset for x[n, c, d, h, w]
+        offset = n * stride_n + c * stride_c + d * stride_d + h * stride_h + w * stride_w
+        x_val = tl.load(x_ptr + offset)
+        sum_val += x_val
+
+    mean = sum_val / M
+
+    # Compute variance: sum of squared deviations
+    var_sum = 0.0
+    for k in range(0, M):
+        d = k // (H * W)
+        rem = k % (H * W)
+        h = rem // W
+        w = rem % W
+
+        offset = n * stride_n + c * stride_c + d * stride_d + h * stride_h + w * stride_w
+        x_val = tl.load(x_ptr + offset)
+        diff = x_val - mean
+        var_sum += diff * diff
+
+    var = var_sum / M
+    rstd = 1.0 / tl.sqrt(var + eps)
+
+    # Load affine parameters if requested
+    gamma = 1.0
+    beta = 0.0
+    if has_affine:
+        gamma = tl.load(weight_ptr + c)
+        beta = tl.load(bias_ptr + c)
+
+    # Optionally use running stats if provided
+    if use_running:
+        running_mean = tl.load(running_mean_ptr + c)
+        # running_var is variance of the batch, but we use per-instance var here; keep var computed
+        # We can choose to use running_var if desired, but per-instance is more common for InstanceNorm.
+        # For consistency with PyTorch's InstanceNorm3d, we use the computed var.
+        # If you want to use running_var, uncomment the next line and pass it from host:
+        # running_var = tl.load(running_var_ptr + c)
+        # rstd = 1.0 / tl.sqrt(running_var + eps)
+        pass
+
+    # Second pass: write normalized and affine-transformed output
+    for k in range(0, M):
+        d = k // (H * W)
+        rem = k % (H * W)
+        h = rem // W
+        w = rem % W
+
+        offset = n * stride_n + c * stride_c + d * stride_d + h * stride_h + w * stride_w
+        x_val = tl.load(x_ptr + offset)
+        y_val = (x_val - mean) * rstd
+        y_val = y_val * gamma + beta
+        tl.store(y_ptr + offset, y_val)
+
+
+class ModelNew(nn.Module):
+    def __init__(self, num_features, eps=1e-5, momentum=0.1, affine=True, track_running_stats=True):
+        super().__init__()
+        self.num_features = num_features
+        self.eps = eps
+        self.momentum = momentum
+        self.affine = affine
+        self.track_running_stats = track_running, stats = track_running_stats
+
+        if self.affine:
+            self.weight = nn.Parameter(torch.ones(num_features))
+            self.bias = nn.Parameter(torch.zeros(num_features))
+        else:
+            self.register_parameter("weight", None)
+            self.register_parameter("bias", None)
+
+        if self.track_running_stats:
+            # We will not use running stats in the Triton path; InstanceNorm3d typically uses per-instance stats.
+            # Keep them for API compatibility, but they won't be used in forward.
+            self.register_buffer("running_mean", torch.zeros(num_features))
+            self.register_buffer("running_var", torch.ones(num_features))
+        else:
+            self.register_buffer("running_mean", None)
+            self.register_buffer("running_var", None)
+
+    def forward(self, x):
+        # Fallback to PyTorch if Triton is not available or input is not 5D
+        if (not TRITON_AVAILABLE) or (x.dim() != 5):
+            # Use PyTorch's InstanceNorm3d and Mish
+            # Note: nn.InstanceNorm3d expects (N, C, D, H, W)
+            instance_norm = nn.InstanceNorm3d(
+                self.num_features, eps=self.eps, momentum=self.momentum, affine=self.affine, track_running_stats=self.track_running_stats
+            )
+            # Copy parameters to the module to match our state
+            if self.affine:
+                with torch.no_grad():
+                    instance_norm.weight.copy_(self.weight)
+                    instance_norm.bias.copy_(self.bias)
+            # Since we are in forward, we can just call it with input
+            y = instance_norm(x)
+            y = torch.nn.functional.mish(y)
+            return y
+
+        # Triton path: compute instance normalization per (n, c) over D*H*W
+        N, C, D, H, W = x.shape
+        assert C == self.num_features, f"Expected C == num_features ({self.num_features}), got {C}"
+
+        # Ensure contiguous NCDHW layout
+        x_contig = x.contiguous()
+        y = torch.empty_like(x_contig)
+
+        # Prepare strides
+        stride_n, stride_c, stride_d, stride_h, stride_w = x_contig.stride()
+
+        # Determine whether to use affine and running stats
+        has_affine = 1 if self.affine else 0
+        use_running = 1 if self.track_running_stats else 0
+
+        # Prepare weight and bias pointers; if not affine, pass dummy tensors
+        if self.affine:
+            weight = self.weight
+            bias = self.bias
+        else:
+            # Create dummy tensors to satisfy Triton kernel signature
+            weight = torch.ones(C, device=x.device, dtype=x.dtype)
+            bias = torch.zeros(C, device=x.device, dtype=x.dtype)
+
+        # Launch Triton kernel: grid over (N, C)
+        grid = (N, C)
+        _instance_norm_3d_kernel[grid](
+            x_contig, y,
+            N, C, D, H, W,
+            self.eps,
+            has_affine, use_running,
+            weight, bias,  # running_mean, running_var are not used in kernel when use_running=0
+            stride_n, stride_c, stride_d, stride_h, stride_w,
+            num_warps=4, num_stages=2
+        )
+
+        # Apply Mish activation
+        y = torch.nn.functional.mish(y)
+
+        return y
+
+
+# Example usage:
+# model = ModelNew(num_features=16)
+# x = torch.randn(2, 16, 5, 5, 5, device='cuda')
+# y = model(x)
+```
+
+Explanation:
+- The Triton kernel computes per-instance, per-channel instance normalization by iterating over all spatial elements (D*H*W) for each (n, c). It first computes the mean and variance, then normalizes and applies affine parameters if requested. Running stats are not used in the Triton path to match InstanceNorm3d semantics (per-instance stats).
+- The forward method falls back to PyTorch if Triton is not available or if the input is not 5D. In the Triton path, it ensures the input is contiguous in NCDHW layout and launches the kernel with a grid over (N, C).
+- The output is then passed through Mish activation using torch.nn.functional.mish
