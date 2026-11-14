@@ -85,3 +85,66 @@ For `drkernel:5520:turn2`, the second local RTX 5080 run is the best current est
 - [SFT recovered-reference audit, PR #39](https://github.com/MarleyCodes/PyNova/blob/feat/v47-sft-dataset-preparation/docs/research/2026-11-13-v47-sft-corpus-audit.md)
 - [Dr. Kernel-8B paired generation A/B, PR #39](https://github.com/MarleyCodes/PyNova/blob/feat/v47-sft-dataset-preparation/docs/research/2026-11-14-drkernel-generation-ab-results.md)
 - [RTX 5080 top-k verification v1/v2, PR #43](2026-11-14-drkernel-5520-rtx5080-benchmark.md)
+
+
+## GitHub source-review handoff (operator command, 2026-11-14)
+
+The WSL-local four-pair pilot has now been materialized and checked by the
+`autokernel.ab_pilot_intake` validator. Its **pinned selection SHA-256** is:
+
+`7faddc88ceee7fdb640bcdcea34b1d5bc1ad202d8a699ced1629d9aa78f2aef9`
+
+Selected pairs: `drkernel:5026` (A delivery failure, B structural),
+`drkernel:2605` (A syntax error, B structural),
+`drkernel:1202` (A token limit, B structural),
+`drkernel:7202` (both structural).
+This is **3 original delivery failures and 5 manually reviewable outputs**, not
+0/3 proven GPU failures or 5 correct kernels.
+
+The new `autokernel.ab_pilot_export` module rechecks the pinned selection,
+original corpus/experiment hashes, all response bytes and the previously
+generated receipt **before** writing any files. It exports raw reference text
+and raw, unmodified A/B response text as `.txt` (never executable `.py`),
+plus exact byte-hash manifest, selection and receipt. It refuses overwrites,
+records no GPU execution, and adds local `.gitattributes` to prevent Git
+line-ending normalization. No other 508 generation responses or full
+reference corpus are published.
+
+**Prerequisite:** use only the **private** `MarleyCodes/PyNova` repository.
+The operator must review the export's destination before pushing; these
+original upstream/LLM texts are intentionally untrusted.
+
+```bash
+cd ~/projects/pynova-gpu-pilot-7665
+git status --short
+git fetch origin feat/pynova-ab-pilot-readonly-intake
+git switch --detach FETCH_HEAD
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+python -m pytest -q tests/test_ab_pilot_intake.py
+
+python -m autokernel.ab_pilot_export \
+  --selection ~/projects/pynova-evaluations/ab-prompt-pilot-v1/selection.json \
+  --receipt ~/projects/pynova-evaluations/ab-prompt-pilot-v1/intake-receipt-v1.json \
+  --experiment ~/projects/pynova-sft39/experiments/drkernel-generation-ab-20261113T235127Z \
+  --references ~/projects/autokernel-v40/training/v40-references/recovered-20261111/references.jsonl \
+  --output docs/research/ab-pilot-v1/evidence
+
+git status --short
+git add -- docs/research/ab-pilot-v1/evidence
+git diff --cached --stat
+git commit -m "Publish frozen four-pair A/B source review evidence (inert text)"
+git push origin HEAD:refs/heads/feat/pynova-ab-pilot-readonly-intake
+```
+
+`git switch --detach` is intentional: verification operator keeps an
+isolated worktree and pushes a **fast-forward commit to the same review PR**.
+On any status/hash/git conflict stop; do not force push, delete or regenerate
+the already-exported directory.
+
+Once pushed, the GPU verification reviewer reads the 4 reference `.txt`
+and all 8 `response-xxxx-A/B.txt` files **directly through the GitHub
+connector**. Contract drafting must take each independent reference first,
+preferably before looking at either answer. Contract changes are separately
+versioned with justification. The selected A/B originals are never repaired
+in-place, promoted based on source appearance, or run before fresh exact-code
+manual approval and container checks.
