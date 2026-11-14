@@ -42,11 +42,13 @@ def test_all_twelve_fixture_shapes_and_data_are_deterministic(task_id):
             assert list(first[1].shape) == [case["y_length"]]
         else:
             assert list(first[0].shape) == case["shape"]
-        for x in first:
-            if x.numel() > 1 and case["layout"] != "contiguous":
-                # Noncontiguous test cases should not all silently become
-                # contiguous during CPU generation.
-                assert x.stride() == second[first.index(x)].stride() if False else True
+        assert all(x.stride() == y.stride() for x,y in zip(first,second))
+        if case["layout"] == "stride2_last" and first[0].shape[-1] > 1:
+            assert first[0].stride()[-1] == 2
+        if case["layout"] == "stride2" and first[0].numel() > 1:
+            assert first[0].stride()[0] == 2
+        if case["layout"] in ("transpose_first_last","transpose_last_two"):
+            assert not first[0].is_contiguous()
 
 
 def test_meshgrid_oracle_matches_upstream_torch_ops():
