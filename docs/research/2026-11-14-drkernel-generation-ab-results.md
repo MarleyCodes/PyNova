@@ -91,6 +91,64 @@ Source artifacts remain locally under `experiments/drkernel-generation-ab-202611
 
 **Research decision:** Keep **prompt B as the preferred generation-structure prompt** for the next controlled evaluation, while preserving A as the frozen comparator. This does not imply B kernels are numerically correct, performant, safe to execute, or eligible for positive SFT labels; those conclusions require separately approved independent verification. This experiment **changed prompting, not Dr. Kernel weights**.
 
+## Professor review alignment — 2026-11-14 (training-side decision)
+
+**Evidence categories:** The paired generation counts, confidence interval and p-value above are **operator-reported local analyzer outputs**, not an independent reanalysis of the raw dataset. The A/B model weights were frozen. The earlier `drkernel:5520:turn2` candidate has reported local correctness/timing evidence owned by Dataset's PR #42/#43; it is **historical-candidate evidence, not a generator A/B result or verified SFT promotion**. A/B GPU correctness remains **unmeasured**; positive Dr. Kernel SFT labels remain **zero**.
+
+**Selection ownership:** The Dataset chat owns the proposed **four matched A/B pairs, one per source-prompt character-length quartile**, for a feasibility-only development diagnostic. Training must **not** independently create the previously suggested 20-pair pilot. As of this GitHub review, **no published four-pair selection manifest or IDs were found** on PR #39 or Dataset PRs #40–#43; an uncommitted local manifest may still exist. Preserve an existing Dataset freeze if found and coordinate a **single shared manifest**, rather than selecting replacement tasks. The new [read-only v48 exporter](../../training/v48_frozen_ab_export.py) does not perform task selection; it requires a Dataset-owned manifest and fails closed without one.
+
+### Proposed shared selection manifest (not yet an agreed Dataset schema)
+
+Proposed JSON schema name: `pynova_dataset_ab_feasibility_selection_v1`. The Dataset owner must confirm/adapt the fields **without changing frozen task IDs**; this is an integration proposal, not a claim that Dataset has already adopted it. Required top-level keys: `schema_version`, `selection_owner: "Dataset"`, `evaluation_role: "development_feasibility"`, `run_input_sha256` (SHA-256 values for the original `manifest.json`, `results.jsonl`, `summary.json`), and `pairs`. The `pairs` array contains **exactly four** objects, each with `task_id`, `prompt_length_quartile` (0–3, once each), and `reference_sha256`. It must identify tasks **already** in the frozen 256-pair run.
+
+This proposed adapter is deliberately strict to avoid accidental new selections, changed source code, or fake input lineage. It reconstructs the original deterministic schedule for verification **only** (not resampling), validates all original response SHA-256 values using the existing paired analyzer, verifies the audited input-prompt dataset hash, and checks every stored A/B prompt and reference hash. It exports exact UTF-8 source, original A/B prompts and **raw response bytes** as inert `.txt` files, an 8-row metadata JSONL, and a SHA-256 manifest under a **new** output directory. Inputs are read-only and generated code is never imported or run. Fields include source/task/group/arm IDs, original generation key, prompt/reference/response hashes, model and revision, original experiment version, greedy decoding and token limits, termination/status and dataset/selection lineage. Quantization NF4 is documented in the generation protocol above; the original experimental manifest does **not** independently attest the actual runtime quantization setting. The output's `training_eligible=false`, `verified_correctness=false` and `execution_rl_reward=null` are mandatory.
+
+**Evaluation role:** The exported four pairs are **development feasibility** data, from recovered *training* references and a previously observed model; they are neither held-out final-generalization tasks nor independent evidence of specialist generalization.
+
+### Final generalization evaluation set — separate proposal, NOT yet assembled
+
+Do not reassign or rewrite the historical 8,076/405/439 split or 256 A/B selections. Build a **new versioned final-evaluation manifest** with freshly authored, independently specified workloads or audited sources **outside known Dr. Kernel, cudaLLM and related specialist-training ancestry**. Capture source, author/date, derivation/license, operator family, tested input contract, task-group/family identity and independent reference hash. Quarantine conflicts and unresolved lineage to a separately versioned exclusion set.
+
+Before freezing the final protocol, audit exact SHA, AST-normalized source, identifier-normalized structure, operation graphs/template ancestry, input signatures and near-duplicate family relationships against all recovered references, cold-start trajectories, known Dr. Kernel/cudaLLM source families, local generated/repair traces and all evaluation exposures. Cross-check upstream IDs/repositories and document **known vs uncertain** checkpoint exposure. A negative exact-AST check **does not** rule out semantic duplication, and the released Dr. Kernel checkpoint cannot be made clean by locally resplitting tasks. Final-test tasks, outputs, repairs and feedback must be unavailable to SFT, RL, retrieval, prompt tuning and model selection; evaluate **once after the protocol is frozen**. No independent final set, sample size or generalization result is claimed yet.
+
+### Versioned verifier → training evidence handoff — proposal pending agreement
+
+Propose a verifier-owned, non-executable receipt `pynova_verifier_training_evidence_v1` with a stable record ID, task/group/split/exposure classification, reference and candidate hashes, model/generation ancestry, contract/harness/container hashes, environment and CUDA/timing policy, independent input-suite identifiers and tolerances, approved exact-source snapshot, explicit approval status, raw-evidence digest(s), evaluator status, and separate nullable fields below. The Dataset owner defines and signs off on the authoritative receipt; this training branch must not modify PRs #40–#43 or reinterpret their raw formats.
+
+| Independent evidence class | Required evidence | Permitted training claim |
+|---|---|---|
+| **Verified implementation** | Approved complete `ModelNew`, admissible train partition, independent configured correctness suite, provenance, reviewer/curation decision | Correctness-only SFT target; **need not beat `torch.compile`** |
+| **Verified repair** | Same task/contract, identified earlier failed proposal, approved new proposal that passes independent tests, linked before/after receipts | Repair SFT target; not automatically an optimization gain |
+| **Measured optimization improvement** | Both alternatives correct; matched paired measurements against a declared strong baseline, uncertainty, fresh finalist test and scope | Performance-positive optimization label only when improvement is supported |
+| **Unverified / failed / infrastructure error** | Failure stage, identity and raw evidence; preserve unknown vs false | Diagnostics or repair context only; **not** a positive target |
+
+The verifier must own `correctness_verified`, `performance_measured`, `performance_improvement_verified`, the approval decision and immutable receipts. Training consumes **read-only, versioned, independently audited** evidence and then applies provenance, licence, partition and explicit curator gates; it does not promote a label from a source-level static score or a local candidate's historical speedup metadata.
+
+**Go/no-go:** No Dr. Kernel-8B SFT or execution-reward RL until there are valid curated targets and a meaningful separate evaluation set. The first training study, when ready, will compare a **small reversible SFT adapter** against the **frozen Dr. Kernel-8B checkpoint** on executable task correctness and measured speed coverage, with matched task contracts, generation/search budgets and explicit non-regression requirements. Continue using the native `ModelNew` interface consistently for training and inference.
+
+### Reproducible next operator step (no GPU execution)
+
+First locate Dataset's existing frozen selection, if any, and agree on the one shared JSON manifest. Do **not** generate or manually substitute four new IDs. Then from the PR #39 WSL worktree:
+
+```bash
+cd ~/projects/pynova-sft39 || exit 1
+git status --short
+git fetch origin feat/v47-sft-dataset-preparation || exit 1
+git switch --detach origin/feat/v47-sft-dataset-preparation || exit 1
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+python -m pytest -q tests/test_v48_frozen_ab_export.py tests/test_v47_generation_ab_analysis.py
+# Dataset provides SELECTION pointing at its *already frozen* manifest.
+RUN=experiments/drkernel-generation-ab-20261113T235127Z
+AUDIT=$(find datasets -maxdepth 1 -type d -name 'v47-sft-audit-*' \
+  -printf '%T@ %p\\n' | sort -nr | head -1 | cut -d' ' -f2-)
+test -n "$AUDIT" && test -f "$SELECTION" || { echo "Dataset selection/audit missing"; exit 1; }
+python -m training.v48_frozen_ab_export \
+  --run "$RUN" --dataset "$AUDIT" --selection "$SELECTION" \
+  --output "experiments/frozen-ab-export-$(date -u +%Y%m%dT%H%M%SZ)"
+```
+
+The exporter checks input hashes; choosing the wrong audited dataset or any changed experiment files fails rather than silently regenerating data.
+
 ## Interpretation and limitations
 
 1. Stronger, explicit prompt instructions were associated with **better AST-only output-interface adherence** in this paired experimental sample. The effect may reflect generic instruction reinforcement rather than specifically superior numerical reasoning.
