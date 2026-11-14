@@ -53,3 +53,48 @@ The next best verification-side controlled experiment is a **CPU-only trusted-re
 - PyTorch `remainder` uses floor / divisor-sign semantics: [official documentation](https://docs.pytorch.org/docs/stable/generated/torch.remainder.html)
 
 Do not interpret this report as a GPU execution receipt. Future source review changes must be append-only/versioned with independent rationale.
+
+## RTX 5080 trusted-oracle-only preflight command
+
+A reviewer may **separately** verify the 48 frozen fixture oracles on the
+operator's CUDA machine **without executing or even loading any original
+generated response**. This is not the A/B GPU comparison; it is the required
+fixture/domain calibration gate. Candidate approval is not needed because
+the module runs only handwritten trusted code.
+
+```bash
+cd ~/projects/pynova-gpu-pilot-7665
+git fetch origin feat/pynova-ab-pilot-readonly-intake
+git switch --detach FETCH_HEAD
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+python -m pytest -q tests/test_ab_pilot_intake.py \
+  tests/test_ab_pilot_semantics.py tests/test_ab_pilot_oracle_preflight.py
+
+python -m autokernel.ab_pilot_oracle_preflight \
+  --contracts docs/research/ab-pilot-v1/frozen-contracts-v1.json \
+  --device cuda \
+  --output docs/research/ab-pilot-v1/oracle-preflight-rtx5080-v1
+
+git diff --stat
+git status --short
+git add -- docs/research/ab-pilot-v1/oracle-preflight-rtx5080-v1
+git diff --cached --stat
+git commit -m "Record trusted-only four-task RTX 5080 oracle fixture preflight"
+git push origin HEAD:refs/heads/feat/pynova-ab-pilot-readonly-intake
+```
+
+The preflight records per-case input/output hashes, first 16 exact values,
+shape/dtype/stride, before/after parameter and buffer state hashes, and any
+reference-oracle errors, plus a pinned summary and PyTorch/GPU provenance.
+**No performance timings**, benchmark, correctness-of-candidate or eligible
+training labels are created.
+
+If even one trusted fixture fails, keep the failure exactly as recorded; do
+not silently remove it or reselect a different task. The frozen contract must
+be explicitly amended in a new revision if the intended input domain is
+unsupported, and a short justification retained. Upload the original output
+directory via this private PR. No generated source is staged for execution.
+
+The historical top-k performance headline remains **v2** (4.75×, 4.29×,
+2.26×, 4.36× versus `torch.compile`) on four finite FP32 CUDA Graph
+workloads. V1 remains a preserved, potentially contention-affected run.
