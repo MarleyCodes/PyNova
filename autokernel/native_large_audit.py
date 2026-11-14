@@ -40,9 +40,29 @@ def main(argv=None):
     p.add_argument("run", type=Path)
     p.add_argument("--allow-failed", action="store_true",
                    help="Audit recorded candidate correctness failures too")
+    p.add_argument("--full-json", action="store_true",
+                   help="Print full audited evidence rather than a bounded summary")
     args = p.parse_args(argv)
     result = audit_large(args.run, require_success=not args.allow_failed)
-    print(json.dumps(result, indent=2, allow_nan=False))
+    if args.full_json:
+        print(json.dumps(result, indent=2, allow_nan=False))
+    else:
+        perf = result.get("performance") or {}
+        by_size = perf.get("by_size", {})
+        summary = dict(audit="passed", status=result["status"],
+            correctness=result.get("correctness"),
+            source_sha256=result["approval"]["source_sha256"],
+            contract_sha256=result["approval"]["contract_sha256"],
+            harness_sha256=result["approval"]["harness_sha256"],
+            rounds=len(result["rounds"]),
+            training_eligible=result.get("training_eligible"),
+            performance_by_size={
+                n: {key: item[key] for key in (
+                    "input_shape", "k", "median_ms", "speedup_vs_library",
+                    "speedup_vs_compile", "min_round_speedup_vs_compile") if key in item}
+                for n, item in by_size.items()},
+            failure=result.get("failure"))
+        print(json.dumps(summary, indent=2, allow_nan=False))
     return 0
 
 
