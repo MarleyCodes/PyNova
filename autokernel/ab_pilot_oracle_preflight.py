@@ -22,9 +22,18 @@ def sha(data):
 
 
 def tensor_digest(torch, t):
-    # Reshape scalars (e.g. num_batches_tracked) before byte reinterpretation.
-    value = t.detach().contiguous().to(device="cpu").reshape(-1).view(torch.uint8)
-    return sha(bytes(value.reshape(-1).tolist()))
+    """Hash logical tensor values as native dtype bytes in row-major order.
+
+    PyTorch treats length-one strided views as contiguous even if their
+    element stride is not one; reshape(...).contiguous() may preserve that
+    stride. view(uint8) then fails for float16/bfloat16. Copy to new explicitly
+    packed 1-D CPU storage BEFORE reinterpreting bytes. No dtype conversion.
+    """
+    source = t.detach().reshape(-1)
+    packed = torch.empty((t.numel(),), dtype=t.dtype, device="cpu")
+    packed.copy_(source, non_blocking=False)
+    value = packed.view(torch.uint8)
+    return sha(bytes(value.tolist()))
 
 
 def tensor_brief(torch, t):
