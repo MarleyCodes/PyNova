@@ -12,10 +12,6 @@ from .native_contracts import contract, canonical, compare, digest, validate_sou
 
 SUPPORT = ("__init__.py", "native_contracts.py", "native_adapter.py", "_native_worker.py")
 PREFIX = "AK_NATIVE_JSON="
-# Raw per-worker logs are bounded to 1 MB by container_runner. Repacking
-# up to eight independently checked logs as indented JSON can exceed 4 MiB.
-# Keep this explicitly bounded; never read arbitrary-size evidence.
-MAX_NATIVE_RESULT_BYTES = 32 * 1024 * 1024
 
 def harness_hash():
     root = Path(__file__).parent
@@ -111,10 +107,7 @@ def performance(rounds, spec=None):
                     this_round[key] = statistics.median(values)
                 per_round.append(this_round)
             medians = {key: statistics.median(values) for key, values in samples.items()}
-            fixture = (next((c for c in spec["benchmark"].get("matrix_cases", ())
-                             if c["n"] == n), None))
             by_size[str(n)] = dict(
-                **({"input_shape": fixture["shape"], "k": fixture["k"]} if fixture else {}),
                 median_ms=medians, samples_ms=samples, per_round_median_ms=per_round,
                 speedup_vs_library=medians["library"]/medians["candidate"],
                 speedup_vs_compile=medians["torch_compile"]/medians["candidate"],
@@ -127,7 +120,7 @@ def performance(rounds, spec=None):
             for n in large_sizes)
         return dict(by_size=by_size, large_size_10pct_speedup_consistent=likely_speedup,
                     training_eligible=False,
-                    claim="RTX 5080 local CUDA-graph amortized timing only; not a generalized speedup claim")
+                    claim="RTX 5080 local CUDA-event timing only; not a generalized speedup claim")
     all_samples = {"candidate": [], "library": [], "torch_compile": []}
     for pair in rounds:
         for mode, keys in (("candidate", ("candidate",)), ("reference", ("library", "torch_compile"))):
@@ -209,7 +202,7 @@ def execute(run, acknowledged=False, timeout=300, benchmark=False, runner=_run_b
 def audit(run, require_success=True):
     """Recompute from raw independent logs; never accept a boolean reward as evidence."""
     approval = verify(run)
-    result = json.loads(regular(run/"native_result.json", MAX_NATIVE_RESULT_BYTES))
+    result = json.loads(regular(run/"native_result.json", 4194304))
     allowed = ("correctness_passed",) if require_success else ("correctness_passed", "correctness_failed", "candidate_execution_failed")
     if result.get("approval") != approval or result.get("status") not in allowed:
         raise ValueError("No complete verified correctness evidence")
