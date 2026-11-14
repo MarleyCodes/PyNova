@@ -12,6 +12,10 @@ from .native_contracts import contract, canonical, compare, digest, validate_sou
 
 SUPPORT = ("__init__.py", "native_contracts.py", "native_adapter.py", "_native_worker.py")
 PREFIX = "AK_NATIVE_JSON="
+# Raw per-worker logs are bounded to 1 MB by container_runner. Repacking
+# up to eight independently checked logs as indented JSON can exceed 4 MiB.
+# Keep this explicitly bounded; never read arbitrary-size evidence.
+MAX_NATIVE_RESULT_BYTES = 32 * 1024 * 1024
 
 def harness_hash():
     root = Path(__file__).parent
@@ -205,7 +209,7 @@ def execute(run, acknowledged=False, timeout=300, benchmark=False, runner=_run_b
 def audit(run, require_success=True):
     """Recompute from raw independent logs; never accept a boolean reward as evidence."""
     approval = verify(run)
-    result = json.loads(regular(run/"native_result.json", 4194304))
+    result = json.loads(regular(run/"native_result.json", MAX_NATIVE_RESULT_BYTES))
     allowed = ("correctness_passed",) if require_success else ("correctness_passed", "correctness_failed", "candidate_execution_failed")
     if result.get("approval") != approval or result.get("status") not in allowed:
         raise ValueError("No complete verified correctness evidence")
