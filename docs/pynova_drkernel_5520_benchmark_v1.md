@@ -86,9 +86,27 @@ python -m autokernel.native_runner evaluate "$RUN" \
   --acknowledge-gpu-container-risk \
   > "$RUN/evaluation-console.log" 2>&1
 
-python -m autokernel.native_runner audit "$RUN"
+python -m autokernel.native_large_audit "$RUN"
 ```
 
 Do not automatically promote any result to SFT/RL positive optimization data.
 Investigate GPU failures, compilation incompatibility, numerical instability
 or performance variance first. Keep unmodified immutable receipts.
+
+## 2026-11-14: verified large-result audit compatibility
+
+The operator reported a completed RTX 5080 benchmark with `correctness_passed`, but the historical `native_runner.audit` halted before checking the raw logs because the indented `native_result.json` exceeded its original **4 MiB** read cap. That is an infrastructure audit failure, not a candidate numerical failure or an independently audited speedup.
+
+The fixed benchmark **must not be rerun solely to fix this**. The exact approved evaluation-controller bytes are preserved, so the existing `harness_sha256` remains valid. Use the separate `autokernel.native_large_audit` module instead. It temporarily increases the read cap for **only** `native_result.json` to a bounded **32 MiB**, then invokes the original immutable raw-log, SHA, numerical and timing checks. It never alters a run, reapproves a candidate, or expands reads of source/approvals/logs. The old `native_runner.audit` command may still reject large reports by design.
+
+```bash
+RUN=~/projects/pynova-evaluations/drkernel-5520-turn2-benchmark-v1
+stat -c '%s bytes: %n' "$RUN/native_result.json"
+python -m autokernel.native_large_audit "$RUN" > "$RUN/audit-large-console.log"
+```
+
+If this audit completes successfully, only then extract and interpret `performance.by_size` from the **existing** `native_result.json`. For a result larger than 32 MiB, preserve it and investigate rather than silently increasing the cap further.
+
+## Separate training-track research
+
+The adjacent PyNova SFT research branch (PR #39) reported 8,071 safe, inert training prompts and **zero** verified optimization SFT targets; a paired 256-task Dr. Kernel-8B prompt A/B experiment improved *AST-only* ModelNew completion from 150/256 to 188/256 (14.84 percentage points). It did not test any GPU kernel. Those findings favor focused semantic validation of generated solutions, but do not change this benchmark's source approvals or justify any training promotion. Verification PRs #40–#43 exclusively own trusted GPU execution; PR #39 owns generation and SFT experiments.
