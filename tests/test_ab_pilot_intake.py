@@ -210,3 +210,76 @@ def test_existing_output_is_never_overwritten(tmp_path):
         main(["--selection", str(paths["selection"]), "--experiment", str(paths["run"]),
               "--references", str(paths["references"]), "--output", str(result)])
     assert result.read_text() == "do-not-overwrite"
+
+
+def test_pinned_github_export_preserves_every_original_byte(tmp_path):
+    """Export the four existing synthetic pairs without modifying source inputs."""
+    from autokernel.ab_pilot_export import export
+    from autokernel.ab_pilot_intake import concise
+    paths = fixture(tmp_path)
+    receipt = tmp_path / "intake.json"
+    receipt.write_text(json.dumps(concise(checked(paths)), indent=2) + "\n")
+    selection_before = paths["selection"].read_bytes()
+    results_before = (paths["run"] / "results.jsonl").read_bytes()
+    destination = tmp_path / "github-evidence"
+
+    report = export(paths["selection"], paths["run"], paths["references"],
+                    receipt, destination, expected_selection_sha=sha(selection_before))
+    assert report["n_selected_tasks"] == 4
+    assert report["n_generated_responses"] == 8
+    assert len(report["files"]) == 14
+    assert set(report["structural_counts"]) == {
+        "delivery_failure", "awaiting_manual_source_review"
+    }
+    assert (destination / ".gitattributes").read_bytes() == b"* -text\n"
+    assert (destination / "selection.json").read_bytes() == selection_before
+    assert (destination / "intake-receipt-v1.json").read_bytes() == receipt.read_bytes()
+    assert (paths["run"] / "results.jsonl").read_bytes() == results_before
+    for name, info in report["files"].items():
+        blob = (destination / name).read_bytes()
+        assert sha(blob) == info["sha256"]
+        assert len(blob) == info["bytes"]
+    for entry in report["tasks"]:
+        assert entry["contract_status"] == "awaiting_independent_specification"
+        assert (destination / entry["reference_file"]).is_file()
+        for arm in ("A", "B"):
+            candidate = entry["arms"][arm]
+            assert candidate["candidate_executed"] is False
+            assert candidate["gpu_correctness"] == "not_tested"
+            assert candidate["optimization_positive_eligible"] is False
+            original = paths["run"] / "responses" / (
+                f"{entry['pair_index']:04d}-{arm}.txt"
+            )
+            assert (destination / candidate["raw_file"]).read_bytes() == original.read_bytes()
+
+
+@pytest.mark.parametrize("failure", [
+    "different_selection", "tampered_receipt", "already_existing_export",
+    "altered_original_response"
+])
+def test_pinned_github_export_fails_before_writing(tmp_path, failure):
+    from autokernel.ab_pilot_export import export
+    from autokernel.ab_pilot_intake import concise
+    paths = fixture(tmp_path)
+    receipt = tmp_path / "intake.json"
+    receipt.write_text(json.dumps(concise(checked(paths)), indent=2) + "\n")
+    expected_hash = sha(paths["selection"].read_bytes())
+    target = tmp_path / "github-evidence"
+    if failure == "different_selection":
+        expected_hash = "f" * 64
+    elif failure == "tampered_receipt":
+        content = json.loads(receipt.read_text())
+        content["denominator_generated_arms"] = 3
+        receipt.write_text(json.dumps(content))
+    elif failure == "already_existing_export":
+        target.mkdir()
+        (target / "sentinel").write_text("not to be touched")
+    elif failure == "altered_original_response":
+        (paths["run"] / "responses" / "0000-A.txt").write_text("altered")
+    with pytest.raises(ValueError):
+        export(paths["selection"], paths["run"], paths["references"], receipt,
+               target, expected_selection_sha=expected_hash)
+    if failure == "already_existing_export":
+        assert (target / "sentinel").read_text() == "not to be touched"
+    else:
+        assert not target.exists()
