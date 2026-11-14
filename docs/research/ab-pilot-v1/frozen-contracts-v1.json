@@ -1,0 +1,837 @@
+{
+  "version": "pynova_ab_precomparison_contract_v1",
+  "freeze_stage": "derived_from_references_before_review_of_any_A_or_B_source",
+  "experiment_selection_sha256": "7faddc88ceee7fdb640bcdcea34b1d5bc1ad202d8a699ced1629d9aa78f2aef9",
+  "type": "machine-readable pre-execution semantic and fixture freeze; NOT yet authorized GPU evaluator",
+  "training_eligible": false,
+  "benchmark_enabled": false,
+  "frozen_inputs_preselected_response_review": true,
+  "hidden_seed_policy": "Seeds newly declared after the eight responses were frozen; do not change after inspecting generated source; exact test values must be retained with execution evidence.",
+  "source_exclusion": "Finite numerical domain only for v1; out-of-domain NaN/Inf, gradient, and unsupported shapes must be reported separately, not classified as numerical failures.",
+  "tasks": [
+    {
+      "task_id": "drkernel:5026",
+      "reference_sha256": "57b4386296ca9ee4854087adb1e287e2b7ddbb1926c8325ff91c4cb100dfff45",
+      "semantics": "Given 1-D x and y of identical floating dtype on CUDA, return the elementwise torch.max of coordinate meshgrids torch.meshgrid(x,y,indexing='ij'), shape [len(x),len(y)]; not a scalar reduction.",
+      "oracle": "torch.maximum(x[:,None].expand(-1,len(y)), y[None,:].expand(len(x),-1))",
+      "input_names": [
+        "x",
+        "y"
+      ],
+      "constructor_args": [],
+      "comparison": {
+        "finite_values_only": true,
+        "output_device": "cuda",
+        "output_dtype": "same_as_inputs",
+        "output_shape": "[len(x), len(y)]",
+        "output_stride": "not_constrained",
+        "atol": 0,
+        "rtol": 0,
+        "input_mutation": false,
+        "state_mutation": false
+      },
+      "cases": [
+        {
+          "case_id": "5026-01",
+          "x_length": 3,
+          "y_length": 3,
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "provided_original",
+          "seed": 520260
+        },
+        {
+          "case_id": "5026-02",
+          "x_length": 2,
+          "y_length": 5,
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 520261
+        },
+        {
+          "case_id": "5026-03",
+          "x_length": 5,
+          "y_length": 2,
+          "dtype": "float32",
+          "layout": "stride2",
+          "pattern": "negative",
+          "seed": 520262
+        },
+        {
+          "case_id": "5026-04",
+          "x_length": 1,
+          "y_length": 7,
+          "dtype": "float16",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 520263
+        },
+        {
+          "case_id": "5026-05",
+          "x_length": 7,
+          "y_length": 1,
+          "dtype": "float16",
+          "layout": "stride2",
+          "pattern": "near_ties",
+          "seed": 520264
+        },
+        {
+          "case_id": "5026-06",
+          "x_length": 4,
+          "y_length": 4,
+          "dtype": "bfloat16",
+          "layout": "contiguous",
+          "pattern": "negative",
+          "seed": 520265
+        },
+        {
+          "case_id": "5026-07",
+          "x_length": 3,
+          "y_length": 9,
+          "dtype": "bfloat16",
+          "layout": "stride2",
+          "pattern": "random",
+          "seed": 520266
+        },
+        {
+          "case_id": "5026-08",
+          "x_length": 0,
+          "y_length": 4,
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 520267
+        },
+        {
+          "case_id": "5026-09",
+          "x_length": 4,
+          "y_length": 0,
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 520268
+        },
+        {
+          "case_id": "5026-10",
+          "x_length": 31,
+          "y_length": 17,
+          "dtype": "float32",
+          "layout": "stride2",
+          "pattern": "large",
+          "seed": 520269
+        },
+        {
+          "case_id": "5026-11",
+          "x_length": 64,
+          "y_length": 65,
+          "dtype": "float16",
+          "layout": "contiguous",
+          "pattern": "alternating",
+          "seed": 520270
+        },
+        {
+          "case_id": "5026-12",
+          "x_length": 33,
+          "y_length": 47,
+          "dtype": "bfloat16",
+          "layout": "stride2",
+          "pattern": "near_ties",
+          "seed": 520271
+        }
+      ]
+    },
+    {
+      "task_id": "drkernel:2605",
+      "reference_sha256": "7825e9383cc4d2f35388815b6d9686e3118de325bd64c293a8d09e523817c60f",
+      "semantics": "For CUDA 3D x with shape [B,M,N], first torch.triu on its last two dims (elements where column < row become zero), then transpose dimensions 0 and 1. Return shape [M,B,N]. input_size constructor scalar is stored but not used in forward.",
+      "oracle": "torch.triu(x).transpose(0,1)",
+      "input_names": [
+        "x"
+      ],
+      "constructor_args": "[M]",
+      "comparison": {
+        "finite_values_only": true,
+        "output_device": "cuda",
+        "output_dtype": "same_as_input",
+        "output_shape": "[M,B,N]",
+        "output_stride": "not_constrained",
+        "atol": 0,
+        "rtol": 0,
+        "input_mutation": false,
+        "state_mutation": false
+      },
+      "cases": [
+        {
+          "case_id": "2605-01",
+          "shape": [
+            2,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 526050
+        },
+        {
+          "case_id": "2605-02",
+          "shape": [
+            1,
+            7,
+            9
+          ],
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 526051
+        },
+        {
+          "case_id": "2605-03",
+          "shape": [
+            3,
+            5,
+            2
+          ],
+          "dtype": "float32",
+          "layout": "stride2_last",
+          "pattern": "negative",
+          "seed": 526052
+        },
+        {
+          "case_id": "2605-04",
+          "shape": [
+            5,
+            1,
+            7
+          ],
+          "dtype": "float16",
+          "layout": "transpose_first_last",
+          "pattern": "random",
+          "seed": 526053
+        },
+        {
+          "case_id": "2605-05",
+          "shape": [
+            2,
+            33,
+            35
+          ],
+          "dtype": "float16",
+          "layout": "contiguous",
+          "pattern": "alternating",
+          "seed": 526054
+        },
+        {
+          "case_id": "2605-06",
+          "shape": [
+            0,
+            3,
+            7
+          ],
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 526055
+        },
+        {
+          "case_id": "2605-07",
+          "shape": [
+            3,
+            16,
+            16
+          ],
+          "dtype": "bfloat16",
+          "layout": "stride2_last",
+          "pattern": "random",
+          "seed": 526056
+        },
+        {
+          "case_id": "2605-08",
+          "shape": [
+            4,
+            8,
+            13
+          ],
+          "dtype": "bfloat16",
+          "layout": "transpose_first_last",
+          "pattern": "negative",
+          "seed": 526057
+        },
+        {
+          "case_id": "2605-09",
+          "shape": [
+            2,
+            64,
+            63
+          ],
+          "dtype": "float32",
+          "layout": "stride2_last",
+          "pattern": "large",
+          "seed": 526058
+        },
+        {
+          "case_id": "2605-10",
+          "shape": [
+            1,
+            3,
+            1
+          ],
+          "dtype": "float16",
+          "layout": "contiguous",
+          "pattern": "zeros",
+          "seed": 526059
+        },
+        {
+          "case_id": "2605-11",
+          "shape": [
+            1,
+            31,
+            33
+          ],
+          "dtype": "bfloat16",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 526060
+        },
+        {
+          "case_id": "2605-12",
+          "shape": [
+            2,
+            4,
+            6
+          ],
+          "dtype": "float32",
+          "layout": "transpose_first_last",
+          "pattern": "random",
+          "seed": 526061
+        }
+      ]
+    },
+    {
+      "task_id": "drkernel:1202",
+      "reference_sha256": "36e4070dee302e9d24473e8baa6a18e6dce14483b012a3bdb409042138dfb367",
+      "semantics": "InstanceNorm3d(C,eps,momentum,affine,track_running_stats) followed by nn.Mish(), with proper constructor state and explicit train/eval state-dependent behavior. Training with tracking updates running_mean/var and num_batches_tracked where present; evaluation with tracking uses existing running statistics. Evaluation without tracking uses instance statistics.",
+      "oracle": "fresh torch.nn.InstanceNorm3d then torch.nn.Mish; parameters/buffers initialized by trusted controller and loaded identically into separately instantiated candidate",
+      "input_names": [
+        "x"
+      ],
+      "constructor_args": "[C,eps,momentum,affine,track_running_stats]",
+      "comparison": {
+        "finite_values_only": true,
+        "output_device": "cuda",
+        "output_dtype": "same_as_input",
+        "output_shape": "same_as_input",
+        "output_stride": "not_constrained",
+        "atol_by_dtype": {
+          "float32": 0.0001,
+          "float16": 0.03,
+          "bfloat16": 0.09
+        },
+        "rtol_by_dtype": {
+          "float32": 0.0001,
+          "float16": 0.006,
+          "bfloat16": 0.02
+        },
+        "input_mutation": false,
+        "compare_parameter_and_buffer_keys": true,
+        "compare_postforward_state": true,
+        "mode_must_match": true
+      },
+      "cases": [
+        {
+          "case_id": "1202-01",
+          "shape": [
+            2,
+            16,
+            5,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "mode": "train",
+          "affine": true,
+          "track_running_stats": true,
+          "eps": 0.00001,
+          "momentum": 0.1,
+          "seed": 512020,
+          "state_seed": 612020
+        },
+        {
+          "case_id": "1202-02",
+          "shape": [
+            2,
+            16,
+            5,
+            5,
+            5
+          ],
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "mode": "eval",
+          "affine": true,
+          "track_running_stats": true,
+          "eps": 0.00001,
+          "momentum": 0.1,
+          "seed": 512021,
+          "state_seed": 612021
+        },
+        {
+          "case_id": "1202-03",
+          "shape": [
+            1,
+            16,
+            3,
+            4,
+            5
+          ],
+          "dtype": "float32",
+          "layout": "stride2_last",
+          "pattern": "random",
+          "mode": "train",
+          "affine": true,
+          "track_running_stats": true,
+          "eps": 0.00001,
+          "momentum": 0.1,
+          "seed": 512022,
+          "state_seed": 612022
+        },
+        {
+          "case_id": "1202-04",
+          "shape": [
+            1,
+            16,
+            3,
+            4,
+            5
+          ],
+          "dtype": "float32",
+          "layout": "stride2_last",
+          "pattern": "negative",
+          "mode": "eval",
+          "affine": true,
+          "track_running_stats": true,
+          "eps": 0.00001,
+          "momentum": 0.1,
+          "seed": 512023,
+          "state_seed": 612023
+        },
+        {
+          "case_id": "1202-05",
+          "shape": [
+            2,
+            3,
+            2,
+            3,
+            4
+          ],
+          "dtype": "float16",
+          "layout": "contiguous",
+          "pattern": "random",
+          "mode": "train",
+          "affine": true,
+          "track_running_stats": false,
+          "eps": 0.00001,
+          "momentum": 0.1,
+          "seed": 512024,
+          "state_seed": 612024
+        },
+        {
+          "case_id": "1202-06",
+          "shape": [
+            2,
+            3,
+            2,
+            3,
+            4
+          ],
+          "dtype": "float16",
+          "layout": "transpose_last_two",
+          "pattern": "random",
+          "mode": "eval",
+          "affine": true,
+          "track_running_stats": false,
+          "eps": 0.00001,
+          "momentum": 0.1,
+          "seed": 512025,
+          "state_seed": 612025
+        },
+        {
+          "case_id": "1202-07",
+          "shape": [
+            1,
+            3,
+            2,
+            2,
+            3
+          ],
+          "dtype": "bfloat16",
+          "layout": "contiguous",
+          "pattern": "constant",
+          "mode": "train",
+          "affine": false,
+          "track_running_stats": true,
+          "eps": 0.0001,
+          "momentum": 0.2,
+          "seed": 512026,
+          "state_seed": 612026
+        },
+        {
+          "case_id": "1202-08",
+          "shape": [
+            1,
+            3,
+            2,
+            2,
+            3
+          ],
+          "dtype": "bfloat16",
+          "layout": "stride2_last",
+          "pattern": "random",
+          "mode": "eval",
+          "affine": false,
+          "track_running_stats": true,
+          "eps": 0.0001,
+          "momentum": 0.2,
+          "seed": 512027,
+          "state_seed": 612027
+        },
+        {
+          "case_id": "1202-09",
+          "shape": [
+            3,
+            1,
+            3,
+            3,
+            3
+          ],
+          "dtype": "float32",
+          "layout": "transpose_last_two",
+          "pattern": "alternating",
+          "mode": "train",
+          "affine": true,
+          "track_running_stats": true,
+          "eps": 0.001,
+          "momentum": 0.5,
+          "seed": 512028,
+          "state_seed": 612028
+        },
+        {
+          "case_id": "1202-10",
+          "shape": [
+            3,
+            1,
+            3,
+            3,
+            3
+          ],
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "mode": "eval",
+          "affine": true,
+          "track_running_stats": true,
+          "eps": 0.001,
+          "momentum": 0.5,
+          "seed": 512029,
+          "state_seed": 612029
+        },
+        {
+          "case_id": "1202-11",
+          "shape": [
+            1,
+            16,
+            5,
+            3,
+            2
+          ],
+          "dtype": "float16",
+          "layout": "contiguous",
+          "pattern": "random",
+          "mode": "train",
+          "affine": false,
+          "track_running_stats": false,
+          "eps": 0.00001,
+          "momentum": 0.1,
+          "seed": 512030,
+          "state_seed": 612030
+        },
+        {
+          "case_id": "1202-12",
+          "shape": [
+            1,
+            16,
+            5,
+            3,
+            2
+          ],
+          "dtype": "bfloat16",
+          "layout": "transpose_last_two",
+          "pattern": "random",
+          "mode": "eval",
+          "affine": false,
+          "track_running_stats": false,
+          "eps": 0.00001,
+          "momentum": 0.1,
+          "seed": 512031,
+          "state_seed": 612031
+        }
+      ]
+    },
+    {
+      "task_id": "drkernel:7202",
+      "reference_sha256": "aa68a684b1a64022eaf7bef2c6a26828832330390948fa96f4d43229072ac668",
+      "semantics": "nn.Linear(in_features,out_features) with trusted copied weight and bias, then torch.remainder(result,divisor) with divisor-sign/floor semantics (NOT torch.fmod), then torch.relu, then addition of separate learnable bias of shape bias_shape. Preserve fp intermediate rounding and state.",
+      "oracle": "linear(x), torch.remainder(..., divisor), torch.relu(...), plus separate bias",
+      "input_names": [
+        "x"
+      ],
+      "constructor_args": "[in_features,out_features,divisor,bias_shape]",
+      "comparison": {
+        "finite_values_only": true,
+        "output_device": "cuda",
+        "output_dtype": "same_as_input",
+        "output_shape": "[*leading, out_features]",
+        "output_stride": "not_constrained",
+        "atol_by_dtype": {
+          "float32": 0.0002,
+          "float16": 0.02,
+          "bfloat16": 0.08
+        },
+        "rtol_by_dtype": {
+          "float32": 0.0001,
+          "float16": 0.005,
+          "bfloat16": 0.02
+        },
+        "input_mutation": false,
+        "state_mutation": false,
+        "compare_parameter_keys": true,
+        "compare_parameter_values": true,
+        "mode": "eval"
+      },
+      "cases": [
+        {
+          "case_id": "7202-01",
+          "shape": [
+            128,
+            1024
+          ],
+          "in_features": 1024,
+          "out_features": 512,
+          "divisor": 5,
+          "bias_shape": [
+            512
+          ],
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 572020,
+          "state_seed": 672020
+        },
+        {
+          "case_id": "7202-02",
+          "shape": [
+            1,
+            1024
+          ],
+          "in_features": 1024,
+          "out_features": 512,
+          "divisor": 5,
+          "bias_shape": [
+            512
+          ],
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "negative",
+          "seed": 572021,
+          "state_seed": 672021
+        },
+        {
+          "case_id": "7202-03",
+          "shape": [
+            7,
+            1024
+          ],
+          "in_features": 1024,
+          "out_features": 512,
+          "divisor": 5,
+          "bias_shape": [
+            512
+          ],
+          "dtype": "float32",
+          "layout": "stride2_last",
+          "pattern": "random",
+          "seed": 572022,
+          "state_seed": 672022
+        },
+        {
+          "case_id": "7202-04",
+          "shape": [
+            2,
+            3,
+            1024
+          ],
+          "in_features": 1024,
+          "out_features": 512,
+          "divisor": 5,
+          "bias_shape": [
+            512
+          ],
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 572023,
+          "state_seed": 672023
+        },
+        {
+          "case_id": "7202-05",
+          "shape": [
+            0,
+            1024
+          ],
+          "in_features": 1024,
+          "out_features": 512,
+          "divisor": 5,
+          "bias_shape": [
+            512
+          ],
+          "dtype": "float32",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 572024,
+          "state_seed": 672024
+        },
+        {
+          "case_id": "7202-06",
+          "shape": [
+            8,
+            64
+          ],
+          "in_features": 64,
+          "out_features": 32,
+          "divisor": 5,
+          "bias_shape": [
+            32
+          ],
+          "dtype": "float16",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 572025,
+          "state_seed": 672025
+        },
+        {
+          "case_id": "7202-07",
+          "shape": [
+            4,
+            64
+          ],
+          "in_features": 64,
+          "out_features": 32,
+          "divisor": -5,
+          "bias_shape": [
+            32
+          ],
+          "dtype": "float16",
+          "layout": "stride2_last",
+          "pattern": "negative",
+          "seed": 572026,
+          "state_seed": 672026
+        },
+        {
+          "case_id": "7202-08",
+          "shape": [
+            1,
+            16
+          ],
+          "in_features": 16,
+          "out_features": 7,
+          "divisor": 1.5,
+          "bias_shape": [
+            7
+          ],
+          "dtype": "bfloat16",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 572027,
+          "state_seed": 672027
+        },
+        {
+          "case_id": "7202-09",
+          "shape": [
+            3,
+            16
+          ],
+          "in_features": 16,
+          "out_features": 7,
+          "divisor": -2,
+          "bias_shape": [
+            7
+          ],
+          "dtype": "bfloat16",
+          "layout": "transpose_first_last",
+          "pattern": "large",
+          "seed": 572028,
+          "state_seed": 672028
+        },
+        {
+          "case_id": "7202-10",
+          "shape": [
+            16,
+            64
+          ],
+          "in_features": 64,
+          "out_features": 32,
+          "divisor": 5,
+          "bias_shape": [
+            32
+          ],
+          "dtype": "bfloat16",
+          "layout": "contiguous",
+          "pattern": "alternating",
+          "seed": 572029,
+          "state_seed": 672029
+        },
+        {
+          "case_id": "7202-11",
+          "shape": [
+            9,
+            1024
+          ],
+          "in_features": 1024,
+          "out_features": 512,
+          "divisor": -3,
+          "bias_shape": [
+            512
+          ],
+          "dtype": "float32",
+          "layout": "stride2_last",
+          "pattern": "random",
+          "seed": 572030,
+          "state_seed": 672030
+        },
+        {
+          "case_id": "7202-12",
+          "shape": [
+            3,
+            2,
+            64
+          ],
+          "in_features": 64,
+          "out_features": 32,
+          "divisor": 5,
+          "bias_shape": [
+            32
+          ],
+          "dtype": "float16",
+          "layout": "contiguous",
+          "pattern": "random",
+          "seed": 572031,
+          "state_seed": 672031
+        }
+      ]
+    }
+  ]
+}
