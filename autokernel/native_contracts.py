@@ -49,8 +49,17 @@ def contract(task):
             split="train", cases=cases, constructor_args=[5], constructor_kwargs={},
             input_mutation=False, state_mutation=False,
             output="sorted torch.Softplus(torch.topk(x,k,dim=1).values) CUDA tensor",
-            benchmark=dict(enabled=False, warmup=5, repeats=20, rounds=3,
-                scope="correctness-only calibration; no valid throughput benchmarks yet"))
+            benchmark=dict(warmup=5, repeats=20, rounds=3,
+                method="cuda_graph", calls_per_replay=32,
+                sizes=[512, 32768, 524288, 4194304],
+                matrix_cases=[
+                    dict(n=512, shape=[16, 32], k=5, seed=5520512),
+                    dict(n=32768, shape=[128, 256], k=5, seed=552032768),
+                    dict(n=524288, shape=[512, 1024], k=16, seed=5520524288),
+                    dict(n=4194304, shape=[2048, 2048], k=5, seed=55204194304),
+                ],
+                atol=2e-5, rtol=2e-5,
+                scope="float32 finite contiguous 2D top-k + Softplus; CUDA-graph amortized kernel latency, RTX 5080"))
     if task == "drkernel_7665_nanmask":
         # Independent deterministic inputs, never candidate-provided get_inputs().
         cases = []
@@ -195,18 +204,51 @@ def compare(candidate, reference, spec):
         if left is not None:
             if not isinstance(left, list) or not isinstance(right, list) or len(left) != len(sizes) or len(right) != len(sizes):
                 return False
-            for n, c, r in zip(sizes, left, right):
+            for index, (n, c, r) in enumerate(zip(sizes, left, right)):
                 if not isinstance(c, dict) or not isinstance(r, dict):
                     return False
-                for record in (c, r):
-                    if (record.get("n") != n or record.get("shape") != [n]
-                            or record.get("dtype") != "torch.bool"
-                            or record.get("input_unchanged") is not True
-                            or record.get("state_unchanged") is not True):
+                if spec["task"] == "drkernel_5520_topk_softplus":
+                    fixture = spec["benchmark"]["matrix_cases"][index]
+                    expected_output = [fixture["shape"][0], fixture["k"]]
+                    expected_n = expected_output[0] * expected_output[1]
+                    for record in (c, r):
+                        if (record.get("n") != n
+                                or record.get("input_shape") != fixture["shape"]
+                                or record.get("shape") != expected_output
+                                or record.get("k") != fixture["k"]
+                                or record.get("dtype") != "torch.float32"
+                                or record.get("input_unchanged") is not True
+                                or record.get("state_unchanged") is not True):
+                            return False
+                    cv, rv = c.get("values"), r.get("values")
+                    if (not isinstance(cv, list) or not isinstance(rv, list)
+                            or len(cv) != expected_n or len(rv) != expected_n):
                         return False
-                    h = record.get("output_sha256")
-                    if not isinstance(h, str) or len(h) != 64 or any(ch not in "0123456789abcdef" for ch in h):
+                    tol = spec["benchmark"]
+                    for x, y in zip(cv, rv):
+                        if (type(x) not in (int, float) or type(y) not in (int, float)
+                                or not math.isfinite(x) or not math.isfinite(y)
+                                or abs(x-y) > tol["atol"] + tol["rtol"]*abs(y)):
+                            return False
+                    # Independent top-k contract: Softplus is positive and ordered.
+                    k = fixture["k"]
+                    for values in (cv, rv):
+                        for start in range(0, expected_n, k):
+                            row = values[start:start+k]
+                            if (any(v < 0 for v in row)
+                                    or any(row[j+1] > row[j] + tol["atol"] + tol["rtol"]*abs(row[j])
+                                           for j in range(k-1))):
+                                return False
+                else:
+                    for record in (c, r):
+                        if (record.get("n") != n or record.get("shape") != [n]
+                                or record.get("dtype") != "torch.bool"
+                                or record.get("input_unchanged") is not True
+                                or record.get("state_unchanged") is not True):
+                            return False
+                        h = record.get("output_sha256")
+                        if not isinstance(h, str) or len(h) != 64 or any(ch not in "0123456789abcdef" for ch in h):
+                            return False
+                    if c["output_sha256"] != r["output_sha256"]:
                         return False
-                if c["output_sha256"] != r["output_sha256"]:
-                    return False
     return True

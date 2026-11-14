@@ -107,7 +107,10 @@ def performance(rounds, spec=None):
                     this_round[key] = statistics.median(values)
                 per_round.append(this_round)
             medians = {key: statistics.median(values) for key, values in samples.items()}
+            fixture = (next((c for c in spec["benchmark"].get("matrix_cases", ())
+                             if c["n"] == n), None))
             by_size[str(n)] = dict(
+                **({"input_shape": fixture["shape"], "k": fixture["k"]} if fixture else {}),
                 median_ms=medians, samples_ms=samples, per_round_median_ms=per_round,
                 speedup_vs_library=medians["library"]/medians["candidate"],
                 speedup_vs_compile=medians["torch_compile"]/medians["candidate"],
@@ -120,7 +123,7 @@ def performance(rounds, spec=None):
             for n in large_sizes)
         return dict(by_size=by_size, large_size_10pct_speedup_consistent=likely_speedup,
                     training_eligible=False,
-                    claim="RTX 5080 local CUDA-event timing only; not a generalized speedup claim")
+                    claim="RTX 5080 local CUDA-graph amortized timing only; not a generalized speedup claim")
     all_samples = {"candidate": [], "library": [], "torch_compile": []}
     for pair in rounds:
         for mode, keys in (("candidate", ("candidate",)), ("reference", ("library", "torch_compile"))):

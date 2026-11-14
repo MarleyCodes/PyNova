@@ -2,6 +2,7 @@
 import importlib.util
 import hashlib
 import json
+import math
 import os
 import statistics
 import sys
@@ -207,6 +208,49 @@ def run():
                         n=n, shape=[n], dtype=str(actual.dtype), output_sha256=receipt,
                         input_unchanged=same_tensor_bits(torch, x, original),
                         state_unchanged=all(torch.equal(v, model.state_dict()[k]) for k, v in before.items())))
+                    result["timings"][str(n)] = times
+            elif task == "drkernel_5520_topk_softplus":
+                result["benchmark_checks"] = []
+                for bench in spec["benchmark"]["matrix_cases"]:
+                    n, shape, k = bench["n"], bench["shape"], bench["k"]
+                    reference = ref_class(k).to("cuda", dtype=torch.float32).eval()
+                    model = instantiate(cls, reference, [k], {},
+                                        "cuda", torch.float32)
+                    case = dict(n=n, shape=shape, stride=1, pattern="random",
+                                dtype="float32", seed=bench["seed"])
+                    x = tensor(torch, case)
+                    original = x.clone()
+                    before = {key: v.clone() for key, v in model.state_dict().items()}
+                    actual = model(x)
+                    torch.cuda.synchronize()
+                    expected_shape = [shape[0], k]
+                    if (not isinstance(actual, torch.Tensor)
+                            or actual.device.type != "cuda"
+                            or actual.dtype != torch.float32
+                            or list(actual.shape) != expected_shape):
+                        raise ValueError("Top-k benchmark output shape/device/dtype mismatch")
+                    values = serialize_output(actual)
+                    if not all(math.isfinite(value) for value in values):
+                        raise ValueError("Nonfinite top-k benchmark output")
+                    if mode == "reference":
+                        compiled = torch.compile(model)
+                        torch.testing.assert_close(
+                            compiled(x), actual, rtol=spec["benchmark"]["rtol"],
+                            atol=spec["benchmark"]["atol"])
+                        times = dict(library=timing(torch, model, x, spec["benchmark"]),
+                                     torch_compile=timing(torch, compiled, x, spec["benchmark"]))
+                    else:
+                        times = dict(candidate=timing(torch, model, x, spec["benchmark"]))
+                    after = model(x)
+                    torch.cuda.synchronize()
+                    torch.testing.assert_close(after, actual, rtol=0, atol=0)
+                    result["benchmark_checks"].append(dict(
+                        n=n, input_shape=shape, shape=expected_shape, k=k,
+                        dtype=str(actual.dtype), values=values,
+                        input_unchanged=same_tensor_bits(torch, x, original),
+                        state_unchanged=(all(torch.equal(v, model.state_dict()[key])
+                                             for key, v in before.items())
+                                         and getattr(model, "k_value", None) == k)))
                     result["timings"][str(n)] = times
             else:
                 # Retain existing small-fixture latency for older native tasks.
