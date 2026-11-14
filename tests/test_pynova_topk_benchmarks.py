@@ -5,7 +5,7 @@ import json
 import pytest
 
 from autokernel.native_contracts import contract, compare, digest
-from autokernel.native_runner import PREFIX, approve, audit, execute, performance
+from autokernel.native_runner import PREFIX, MAX_NATIVE_RESULT_BYTES, approve, audit, execute, performance
 
 TASK = "drkernel_5520_topk_softplus"
 CODE = ("class ModelNew:\n"
@@ -147,10 +147,22 @@ def test_full_pipeline_recomputes_topk_benchmark_from_raw_logs(tmp_path):
     assert result["status"] == "correctness_passed"
     assert result["correctness"] is True
     assert result["training_eligible"] is False
-    assert audit(tmp_path) == result
     result_file = tmp_path / "native_result.json"
+    # Regression: a syntactically valid multi-round evidence file >4 MiB is
+    # still audited against immutable raw logs, not rejected before comparison.
+    old_limit = 4 * 1024 * 1024
+    with result_file.open("a", encoding="utf-8") as fh:
+        fh.write(" " * max(0, old_limit + 1024 - result_file.stat().st_size))
+    assert result_file.stat().st_size > old_limit
+    assert audit(tmp_path) == result
     tampered = json.loads(result_file.read_text())
     tampered["performance"]["by_size"]["524288"]["speedup_vs_compile"] = 999.
     result_file.write_text(json.dumps(tampered))
     with pytest.raises(ValueError, match="Timing evidence mismatch"):
+        audit(tmp_path)
+
+    # The larger cap is still a *hard* safety bound, checked before reading.
+    with result_file.open("ab") as fh:
+        fh.truncate(MAX_NATIVE_RESULT_BYTES + 1)
+    with pytest.raises(ValueError, match="oversized"):
         audit(tmp_path)
