@@ -64,6 +64,9 @@ def input_tensor(torch, shape, dtype, pattern, seed, layout, device):
                   .remainder(7) * 0.0001 + 1)
     elif pattern != "random":
         raise ValueError("Unknown frozen input pattern")
+    # Transfer/cast the *contiguous storage* first, then construct the
+    # requested view. Casting an already-strided tensor may silently pack it.
+    values = values.to(device=device, dtype=dtype_obj)
     if layout == "stride2_last":
         values = values[..., ::2]
     elif layout == "stride2":
@@ -78,7 +81,7 @@ def input_tensor(torch, shape, dtype, pattern, seed, layout, device):
         values = values.transpose(-1, -2).contiguous().transpose(-1, -2)
     if list(values.shape) != list(shape):
         raise ValueError("Frozen input shape construction mismatch")
-    return values.to(device=device, dtype=dtype_obj)
+    return values
 
 
 def make_inputs(torch, task_id, case, device="cpu"):
