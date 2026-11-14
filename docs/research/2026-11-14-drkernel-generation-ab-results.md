@@ -105,6 +105,21 @@ The Dataset-owned manifest uses `experiment` (exact local path), `seed: 20261114
 
 **Training-side integration change:** The [v48 inert exporter](../../training/v48_frozen_ab_export.py) has been aligned to this **existing** Dataset schema; it now checks the same original fixed experiment SHA-256 identities and verifies the recorded seed, four pair indexes and exact per-arm keys/statuses/hashes against the frozen 256-pair schedule. It does not write a replacement `selection.json`, sample a new pilot, regenerate outputs, run candidates or change verifier contracts. Tests use a synthetic four-pair fixture to verify the parser and rejection behavior; such tests do not prove the real local selection exists. The release is still blocked until the original local Dataset `selection.json` has been recovered and checked.
 
+### Completed operator-local four-pair inert export — 2026-11-14
+
+**Status: operator-reported local validation, NOT independent reproduction or GPU correctness.** The original Dataset `selection.json` was located at `/home/marley/projects/pynova-evaluations/ab-prompt-pilot-v1/selection.json`; the operator's local SHA-256 calculation was `7faddc88ceee7fdb640bcdcea34b1d5bc1ad202d8a699ced1629d9aa78f2aef9`, with selector seed `2026111401`. The manifest points to the preserved original A/B run `/home/marley/projects/pynova-sft39/experiments/drkernel-generation-ab-20261113T235127Z` and contains **four paired task IDs**.
+
+The operator ran `training.v48_frozen_ab_export.prepare` in the PR #39 WSL worktree after automatically locating an audited `drkernel_train_prompts.jsonl` whose SHA matched the generation-run manifest. The command reported:
+
+- `EXPORT VERIFIED`
+- Export: `experiments/frozen-ab-export-20261114T195123582628Z`
+- Pairs: **4**; original arm responses: **8**
+- `training_eligible: False`
+
+The exporter checks the original experiment input identities, all original response SHA-256 hashes, the audited prompt-dataset SHA, the deterministic schedule, Dataset's seed and selected pair indexes, original reference/prompt bytes and selected A/B arm records before creating the new inert files. The operator separately ran **15 passing local CPU tests** for the exporter plus A/B analyzer on PR #39 commit `f27dabe`; synthetic tests are not independent verification of real source quality.
+
+**No generated candidate was executed**, no trusted four-task contracts were established, no performance was measured and no SFT/RL target was promoted. This four-task cohort remains **development feasibility only**, not a clean generalization set. The selected task IDs and complete raw artifacts remain WSL-local; they have not been independently inspected or uploaded to GitHub. The immediate handoff is to Dataset PR #44 for exact-source inspection and independent contract specification before any approved isolated execution.
+
 ### Final generalization evaluation set — separate proposal, NOT yet assembled
 
 Do not reassign or rewrite the historical 8,076/405/439 split or 256 A/B selections. Build a **new versioned final-evaluation manifest** with freshly authored, independently specified workloads or audited sources **outside known Dr. Kernel, cudaLLM and related specialist-training ancestry**. Capture source, author/date, derivation/license, operator family, tested input contract, task-group/family identity and independent reference hash. Quarantine conflicts and unresolved lineage to a separately versioned exclusion set.
