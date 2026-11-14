@@ -143,10 +143,12 @@ def inspect(selection: Path, experiment: Path, references: Path,
     require(len(rows) == 2 * PAIRS and len(by_index) == PAIRS
             and all(set(pair) == {"A", "B"} for pair in by_index.values()),
             "Original experiment has incomplete/extra pairs")
-    actual_responses = {p.name for p in (experiment / "responses").iterdir()
-                        if p.is_file() and not p.is_symlink()}
+    response_entries = list((experiment / "responses").iterdir())
+    require(all(p.is_file() and not p.is_symlink() for p in response_entries),
+            "Nonregular or symlinked response entry")
+    actual_responses = {p.name for p in response_entries}
     require(actual_responses == {key + ".txt" for key in rows},
-            "Orphan, symlinked or missing responses")
+            "Orphan or missing responses")
 
     # Recover the exact *declared* selector, not a new random sample.
     bins = defaultdict(list)
