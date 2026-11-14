@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-import shutil
 
 from .ab_pilot_intake import check_file, concise, inspect, require, sha
 
@@ -133,6 +132,9 @@ def export(selection, experiment, references, receipt, output,
     with (output / "manifest.json").open("x", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2, allow_nan=False)
         f.write("\n")
+    # Avoid Git text/line-ending normalization when the raw response SHA-256
+    # is part of the frozen scientific identity.
+    (output / ".gitattributes").write_bytes(b"* -text\n")
     return manifest
 
 
@@ -153,7 +155,7 @@ def main(argv=None):
         "selection_sha256": manifest["selection_sha256"],
         "n_selected_tasks": manifest["n_selected_tasks"],
         "n_generated_responses": manifest["n_generated_responses"],
-        "files_exported_including_manifest": len(manifest["files"]) + 1,
+        "files_exported_including_manifest": len(manifest["files"]) + 2,
         "tasks": [
             {"task_id": x["task_id"],
              "A": x["arms"]["A"]["reported_structural_status"],
