@@ -22,7 +22,8 @@ def sha(data):
 
 
 def tensor_digest(torch, t):
-    value = t.detach().contiguous().to(device="cpu").view(torch.uint8)
+    # Reshape scalars (e.g. num_batches_tracked) before byte reinterpretation.
+    value = t.detach().contiguous().to(device="cpu").reshape(-1).view(torch.uint8)
     return sha(bytes(value.reshape(-1).tolist()))
 
 
