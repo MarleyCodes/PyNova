@@ -1,0 +1,21 @@
+import torch
+
+
+class Model(torch.nn.Module):
+    def __init__(self):
+        super(Model, self).__init__()
+
+    def forward(self, x, y):
+        xx, yy = torch.meshgrid(x, y)
+        max_val = torch.max(xx, yy)
+        return max_val
+
+
+def get_inputs():
+    x = torch.tensor([1, 2, 3], dtype=torch.float32)
+    y = torch.tensor([4, 5, 6], dtype=torch.float32)
+    return [x, y]
+
+
+def get_init_inputs():
+    return []

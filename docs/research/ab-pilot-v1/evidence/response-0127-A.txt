@@ -1,0 +1,69 @@
+Here is a Triton-based implementation that mirrors the semantics of the provided PyTorch code, while computing the elementwise maximum of two 1D tensors using a simple Triton kernel. It preserves output shape, dtype, and behavior. Note: This implementation assumes x and y are 1D tensors of the same length, as in the provided get_inputs. It falls back to PyTorch if Triton is not available.
+
+```python
+import torch
+
+try:
+    import triton
+    import triton.language as triton_lang
+    _TRITON_AVAILABLE = True
+except Exception:
+    _TRITON_AVAILABLE = False
+
+
+# Triton kernel: elementwise maximum of two 1D tensors
+if _TRITON_AVAILABLE:
+    @triton.jit
+    def _max1d_kernel(x_ptr, y_ptr, out_ptr, n, BLOCK: tl.constexpr):
+        pid = tl.program_id(axis=0)
+        offs = pid * BLOCK + tl.arange(0, BLOCK)
+        mask = offs < n
+
+        x = tl.load(x_ptr + offs, mask=mask, other=0.0)
+        y = tl.load(y_ptr + offs, mask=mask, other=0.0)
+
+        # Elementwise maximum; keep dtype as float32 (inputs are float32 in this example)
+        z = tl.maximum(x, y)
+
+        tl.store(out_ptr + offs, z, mask=mask)
+
+
+class Model(torch.nn.Module):
+    def __init__(self):
+        super(Model, self).__init__()
+
+    def forward(self, x, y):
+        # Ensure inputs are 1D and on the same device/dtype
+        if x.dim() != 1 or y.dim() != 1:
+            raise ValueError("Model.forward expects 1D tensors for x and y.")
+        if x.device != y.device:
+            raise ValueError("x and y must be on the same device.")
+        if x.dtype != y.dtype:
+            raise ValueError("x and y must have the same dtype.")
+
+        n = x.numel()
+        # Output is elementwise maximum of x and y
+        out = torch.empty_like(x)
+
+        if _TRITON_AVAILABLE and n > 0:
+            # Choose a block size; 1024 is a reasonable default for many GPUs
+            BLOCK = 1024
+            grid = (triton.cdiv(n, BLOCK),)
+            _max1d_kernel(x, y, out, n, BLOCK=BLOCK, num_warps=4, num_stages=2)
+        else:
+            # Fallback to PyTorch
+            out = torch.maximum(x, y)
+
+        return out
+
+
+# Original helper functions (unchanged)
+def get_inputs():
+    x = torch.tensor([1, 2, 3], dtype=torch.float32)
+    y = torch.tensor([4, 5, 6], dtype=torch.float32)
+    return [x, y]
+
+
+def get_init_inputs():
+    return []
+```

@@ -1,0 +1,23 @@
+import torch
+
+
+class Model(torch.nn.Module):
+    def __init__(self, input_size: int):
+        super(Model, self).__init__()
+        self.input_size = input_size
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = torch.triu(x)
+        x = torch.transpose(x, 0, 1)
+        return x
+
+
+def get_inputs():
+    batch_size = 2
+    seq_len = 5
+    x = torch.randn(batch_size, seq_len, seq_len)
+    return [x]
+
+
+def get_init_inputs():
+    return [get_inputs()[0].size(1)]

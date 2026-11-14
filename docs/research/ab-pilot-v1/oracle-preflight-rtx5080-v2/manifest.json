@@ -1,0 +1,17 @@
+{
+  "version": "pynova_ab_trusted_oracle_preflight_v1",
+  "contract_sha256": "301486bb71f0a4cb6737ab590de53f1fc1a3e559919ecb08210c41be79469578",
+  "selection_sha256": "7faddc88ceee7fdb640bcdcea34b1d5bc1ad202d8a699ced1629d9aa78f2aef9",
+  "torch_version": "2.7.1+cu128",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 5080",
+  "gpu_cc": [
+    12,
+    0
+  ],
+  "raw_untrusted_candidate_executed": false,
+  "model_generation": false,
+  "benchmark_executed": false,
+  "training_eligible": false,
+  "total_cases": 48
+}

@@ -1,0 +1,147 @@
+{
+  "version": "pynova_ab_pilot_static_review_v1",
+  "source": "frozen GitHub evidence; human static code inspection only",
+  "selection_sha256": "7faddc88ceee7fdb640bcdcea34b1d5bc1ad202d8a699ced1629d9aa78f2aef9",
+  "generator_model": "hkust-nlp/drkernel-8b",
+  "model_revision": "990fe42cd4970686b50d9e84f25043270618ed7f",
+  "contract_freeze_commit": "c2e304f649ade3c4d65cfde340d38baa26d98e82",
+  "contract_spec_file": "docs/research/ab-pilot-v1/frozen-contracts-v1.json",
+  "stage": "source review after independent contract freeze",
+  "input_domain_note": "Finite float32/float16/bfloat16 predeclared 12 cases per reference, including strided/empty/state where supported; no GPU execution",
+  "n_selected_tasks": 4,
+  "n_all_selected_responses": 8,
+  "static_structural_passes": {
+    "A": 1,
+    "B": 4
+  },
+  "delivered_structural_responses": 5,
+  "proven_correct_gpu": 0,
+  "proven_numerical_failures": 0,
+  "source_review_exclusions": 5,
+  "delivery_failures": 3,
+  "unsupported_contracts": 0,
+  "infrastructure_failures": 0,
+  "raw_results_sha256": null,
+  "raw_worker_logs_sha256": null,
+  "harness_sha256": null,
+  "image_id": null,
+  "timing_method": null,
+  "training_eligible": false,
+  "correctness_sft_eligible": false,
+  "repair_transition_eligible": false,
+  "optimization_positive_eligible": false,
+  "records": [
+    {
+      "task_id": "drkernel:5026",
+      "reference_sha256": "57b4386296ca9ee4854087adb1e287e2b7ddbb1926c8325ff91c4cb100dfff45",
+      "arms": {
+        "A": {
+          "raw_response_sha256": "d2ffdeb080b451d63f2b4e21e95cb2666f650a8e0c44a429f633c9cba4d7b7de",
+          "category": "delivery_failure",
+          "reason": "missing_unique_ModelNew",
+          "extracted_source_sha256": null,
+          "execution_status": "not_attempted",
+          "numerical_correctness": "not_tested",
+          "performance": "not_tested",
+          "original_code_modified": false,
+          "training_eligible": false
+        },
+        "B": {
+          "raw_response_sha256": "9ddae1712de7aa4637ad74b491c8c8372abea213a2fbbbae6f9815f85a9bbfcd",
+          "category": "review_exclusion",
+          "reason": "wrong_empty_shape; invalid_triton_run_api",
+          "extracted_source_sha256": "253095649af74095d5c24ac727158d1a9afbba8a0724f3557214ee74e4d36276",
+          "execution_status": "not_attempted",
+          "numerical_correctness": "not_tested",
+          "performance": "not_tested",
+          "original_code_modified": false,
+          "training_eligible": false
+        }
+      }
+    },
+    {
+      "task_id": "drkernel:2605",
+      "reference_sha256": "7825e9383cc4d2f35388815b6d9686e3118de325bd64c293a8d09e523817c60f",
+      "arms": {
+        "A": {
+          "raw_response_sha256": "6ee1d1ebcc9f78c110e2e23b2d5e5462e8fc2a0ac030477d3a72978c1520736e",
+          "category": "delivery_failure",
+          "reason": "python_syntax_error",
+          "extracted_source_sha256": null,
+          "execution_status": "not_attempted",
+          "numerical_correctness": "not_tested",
+          "performance": "not_tested",
+          "original_code_modified": false,
+          "training_eligible": false
+        },
+        "B": {
+          "raw_response_sha256": "955f0d475ef2ad924e3854a58ab1d8b7a7b76b9049aeafc1b9f859a45b3670d0",
+          "category": "review_exclusion",
+          "reason": "unbound_local_forward; wrong_triangular_indices; square_only",
+          "extracted_source_sha256": "3d4379b327c9ccf1668ce1aa9365c7984e2aaafb059c9f183b90e3a7b4ea422c",
+          "execution_status": "not_attempted",
+          "numerical_correctness": "not_tested",
+          "performance": "not_tested",
+          "original_code_modified": false,
+          "training_eligible": false
+        }
+      }
+    },
+    {
+      "task_id": "drkernel:1202",
+      "reference_sha256": "36e4070dee302e9d24473e8baa6a18e6dce14483b012a3bdb409042138dfb367",
+      "arms": {
+        "A": {
+          "raw_response_sha256": "6ae7a31adbbe383648f0df7afbd47cdcbcf92ff2b1ada076f4cee1465af7374e",
+          "category": "delivery_failure",
+          "reason": "token_limit",
+          "extracted_source_sha256": null,
+          "execution_status": "not_attempted",
+          "numerical_correctness": "not_tested",
+          "performance": "not_tested",
+          "original_code_modified": false,
+          "training_eligible": false
+        },
+        "B": {
+          "raw_response_sha256": "8e5a87619d3db122ff671e7c1c100666e8b77a1b6302613427b6b9c54c8a3c1b",
+          "category": "review_exclusion",
+          "reason": "wrong_normalization_axes; ignores_state_and_affine; invalid_triton_launch; potential_output_stride_memory_issue",
+          "extracted_source_sha256": "22cd81512842a10c8a4aed1c9db0cf528e7c70d4bfde9728edb6c127c3c49af3",
+          "execution_status": "not_attempted",
+          "numerical_correctness": "not_tested",
+          "performance": "not_tested",
+          "original_code_modified": false,
+          "training_eligible": false
+        }
+      }
+    },
+    {
+      "task_id": "drkernel:7202",
+      "reference_sha256": "aa68a684b1a64022eaf7bef2c6a26828832330390948fa96f4d43229072ac668",
+      "arms": {
+        "A": {
+          "raw_response_sha256": "f1f38a6ae46a523a961846508160161ab84038a7f46392052f0a45442991bb1c",
+          "category": "review_exclusion",
+          "reason": "invalid_direct_jit_kernel_launch",
+          "extracted_source_sha256": "7233ec2893fea0ece923ff5b0f34a43827ec357ccffb5aacdf98e31bfc3c102c",
+          "execution_status": "not_attempted",
+          "numerical_correctness": "not_tested",
+          "performance": "not_tested",
+          "original_code_modified": false,
+          "training_eligible": false
+        },
+        "B": {
+          "raw_response_sha256": "7b50e0c089c3cc613fd31ffbeedba490a5ab6f90847582da8d2a974aac8dc104",
+          "category": "review_exclusion",
+          "reason": "potential_out_of_bounds_weight_pointer; unsupported_3d_input; wrong_output_dtype",
+          "extracted_source_sha256": "8c325ff7aca12c36e366f5cf3a2c51683a1bff1c82b52ec1997c53581e2ea37a",
+          "execution_status": "not_attempted",
+          "numerical_correctness": "not_tested",
+          "performance": "not_tested",
+          "original_code_modified": false,
+          "training_eligible": false
+        }
+      }
+    }
+  ]
+}

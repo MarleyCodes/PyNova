@@ -1,0 +1,12 @@
+{
+  "version": "pynova_ab_trusted_oracle_preflight_v1",
+  "total_cases": 48,
+  "trusted_oracle_passed": 48,
+  "trusted_oracle_failed": 0,
+  "manifest_sha256": "3141faf33e09cbb16f247aabf13ac416bf92cc2bdd9255bd1906c1a6a01018f9",
+  "events_sha256": "04e20a05c27e052d5d02d319c7691cf140e1413d6215c7038cabf44a85bdd0f9",
+  "raw_candidate_executed": false,
+  "benchmark_executed": false,
+  "training_eligible": false,
+  "status": "trusted_only_passed"
+}
