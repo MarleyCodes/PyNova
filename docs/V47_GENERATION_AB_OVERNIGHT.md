@@ -14,6 +14,18 @@ The experiment uses the locally cached immutable Dr. Kernel-8B revision 990fe42c
 
 Each generated response is inert text stored as a distinct file. Append-only results.jsonl records model/dataset identity, task, arm, stratum, prompt and response SHA-256, exact token counts, EOS vs truncation, AST-only ModelNew/forward structural status and wall time. An experiment manifest and summary.json are also saved. An exclusive lock prevents concurrent writers and matching --resume skips completed outputs. There is no generated code import, candidate compilation, trusted evaluator, training step, reward or automatic label promotion.
 
+## Completed 2026-11-14 research result
+
+The operator finished all **512/512** generations in about **6.4 hours**.
+On 256 matched tasks, structural ModelNew passes were **150/256 (58.59%)**
+for the original prompt and **188/256 (73.44%)** for the numerical/layout
+prompt: **+14.84 percentage points** in the marginal pass rate. Missing-ModelNew
+outputs fell from **63 to 30**. Token limits were **34 vs 30**.
+The [permanent methods and results report](research/2026-11-14-drkernel-generation-ab-results.md)
+records source identity, uncertainty and the *lack of GPU correctness evidence*.
+The [read-only paired statistics script](../training/v47_generation_ab_analysis.py)
+must be run on original local results before making any paired hypothesis claim.
+
 ## Interpretation and next steps
 
 After the run, compare paired A vs B structural-pass and truncation counts within prompt-length quartiles. Do not treat the time-series as independent tasks or use static pass as correctness. Changing instructions also changes prompt length; these data cannot isolate a specific rule's effect. Actual numerical and performance effects require independently audited GPU evaluation owned by PR #40/#41.
