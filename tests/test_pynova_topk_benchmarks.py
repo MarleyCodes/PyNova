@@ -5,7 +5,8 @@ import json
 import pytest
 
 from autokernel.native_contracts import contract, compare, digest
-from autokernel.native_runner import PREFIX, MAX_NATIVE_RESULT_BYTES, approve, audit, execute, performance
+from autokernel.native_runner import PREFIX, approve, audit, execute, performance, harness_hash
+from autokernel.native_large_audit import MAX_NATIVE_RESULT_BYTES, audit_large
 
 TASK = "drkernel_5520_topk_softplus"
 CODE = ("class ModelNew:\n"
@@ -147,6 +148,7 @@ def test_full_pipeline_recomputes_topk_benchmark_from_raw_logs(tmp_path):
     assert result["status"] == "correctness_passed"
     assert result["correctness"] is True
     assert result["training_eligible"] is False
+    pinned_harness_hash = harness_hash()
     result_file = tmp_path / "native_result.json"
     # Regression: a syntactically valid multi-round evidence file >4 MiB is
     # still audited against immutable raw logs, not rejected before comparison.
@@ -154,15 +156,21 @@ def test_full_pipeline_recomputes_topk_benchmark_from_raw_logs(tmp_path):
     with result_file.open("a", encoding="utf-8") as fh:
         fh.write(" " * max(0, old_limit + 1024 - result_file.stat().st_size))
     assert result_file.stat().st_size > old_limit
-    assert audit(tmp_path) == result
+    # The old evaluator must still reject this file under its own 4 MiB cap;
+    # the companion must be able to audit without changing harness identity.
+    with pytest.raises(ValueError, match="oversized"):
+        audit(tmp_path)
+    assert audit_large(tmp_path) == result
+    assert harness_hash() == pinned_harness_hash
     tampered = json.loads(result_file.read_text())
     tampered["performance"]["by_size"]["524288"]["speedup_vs_compile"] = 999.
     result_file.write_text(json.dumps(tampered))
     with pytest.raises(ValueError, match="Timing evidence mismatch"):
-        audit(tmp_path)
+        audit_large(tmp_path)
 
     # The larger cap is still a *hard* safety bound, checked before reading.
     with result_file.open("ab") as fh:
         fh.truncate(MAX_NATIVE_RESULT_BYTES + 1)
     with pytest.raises(ValueError, match="oversized"):
-        audit(tmp_path)
+        audit_large(tmp_path)
+    assert harness_hash() == pinned_harness_hash
