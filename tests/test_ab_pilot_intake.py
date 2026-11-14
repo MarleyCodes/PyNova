@@ -212,7 +212,7 @@ def test_existing_output_is_never_overwritten(tmp_path):
     assert result.read_text() == "do-not-overwrite"
 
 
-def test_pinned_github_export_preserves_every_original_byte(tmp_path):
+def test_pinned_github_export_preserves_every_original_byte(tmp_path, monkeypatch):
     """Export the four existing synthetic pairs without modifying source inputs."""
     from autokernel.ab_pilot_export import export
     from autokernel.ab_pilot_intake import concise
@@ -222,6 +222,10 @@ def test_pinned_github_export_preserves_every_original_byte(tmp_path):
     selection_before = paths["selection"].read_bytes()
     results_before = (paths["run"] / "results.jsonl").read_bytes()
     destination = tmp_path / "github-evidence"
+    # Synthetic test inputs have different SHA pins from the real operator
+    # experiment; use the existing independent synthetic intake validator.
+    monkeypatch.setattr("autokernel.ab_pilot_export.inspect",
+                        lambda *args: checked(paths))
 
     report = export(paths["selection"], paths["run"], paths["references"],
                     receipt, destination, expected_selection_sha=sha(selection_before))
@@ -257,13 +261,15 @@ def test_pinned_github_export_preserves_every_original_byte(tmp_path):
     "different_selection", "tampered_receipt", "already_existing_export",
     "altered_original_response"
 ])
-def test_pinned_github_export_fails_before_writing(tmp_path, failure):
+def test_pinned_github_export_fails_before_writing(tmp_path, failure, monkeypatch):
     from autokernel.ab_pilot_export import export
     from autokernel.ab_pilot_intake import concise
     paths = fixture(tmp_path)
     receipt = tmp_path / "intake.json"
     receipt.write_text(json.dumps(concise(checked(paths)), indent=2) + "\n")
     expected_hash = sha(paths["selection"].read_bytes())
+    monkeypatch.setattr("autokernel.ab_pilot_export.inspect",
+                        lambda *args: checked(paths))
     target = tmp_path / "github-evidence"
     if failure == "different_selection":
         expected_hash = "f" * 64
