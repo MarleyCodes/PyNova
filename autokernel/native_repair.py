@@ -49,10 +49,11 @@ def prepare_repair(parent_run: Path, expected_task: str) -> dict:
     try:
         parent_source = source_bytes.decode("utf-8")
         feedback_text = evidence_bytes.decode("utf-8")
-        if json.loads(feedback_text) != result:
-            raise RepairContextError("Feedback bytes do not match audited receipt")
-    except (UnicodeError, ValueError) as exc:
+        parsed_feedback = json.loads(feedback_text)
+    except (UnicodeError, json.JSONDecodeError) as exc:
         raise RepairContextError("Invalid audited feedback or parent source encoding") from exc
+    if parsed_feedback != result:
+        raise RepairContextError("Feedback bytes do not match audited receipt")
 
     status = result["status"]
     if status not in ("correctness_failed", "candidate_execution_failed", "correctness_passed"):
