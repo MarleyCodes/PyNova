@@ -136,8 +136,10 @@ def main(argv=None):
     p.add_argument("--task", choices=TASKS, default="polynomial")
     p.add_argument("--output", type=Path, default=Path("drkernel-run"))
     p.add_argument("--max-new-tokens", type=int, default=2048)
-    p.add_argument("--parent", type=Path, help="previous source as inert repair context")
-    p.add_argument("--feedback", type=Path, help="audited evaluation feedback as inert context")
+    p.add_argument("--parent", type=Path, help="legacy: exactly <run>/candidate.py")
+    p.add_argument("--feedback", type=Path, help="legacy: exactly <run>/native_result.json")
+    p.add_argument("--parent-run", type=Path,
+                   help="reviewed native run with an independently audited GPU receipt")
     a = p.parse_args(argv)
     pin = profile()
     if a.action == "profile":
@@ -147,7 +149,14 @@ def main(argv=None):
     if not 1 <= a.max_new_tokens <= 4096:
         p.error("max-new-tokens must be 1..4096")
     if bool(a.parent) != bool(a.feedback):
-        p.error("repair requires both --parent and --feedback")
+        p.error("legacy repair requires both --parent and --feedback")
+    if a.parent_run and a.parent:
+        p.error("Use --parent-run OR the legacy pair, not both")
+    if a.parent:
+        if (a.parent.name != "candidate.py" or a.feedback.name != "native_result.json"
+                or a.parent.parent != a.feedback.parent):
+            p.error("legacy repair must reference candidate.py and native_result.json in the same run")
+        a.parent_run = a.parent.parent
     try:
         a.output.mkdir(parents=True, exist_ok=False)
     except OSError as error:
@@ -180,6 +189,12 @@ def download_snapshot(pin, *, local_files_only):
 
 
 def generate_response(a, pin, record):
+    # Fail closed *before* allocating GPU/model resources if the parent receipt
+    # is fabricated, stale, revoked, mismatched or merely an infrastructure error.
+    context = None
+    if getattr(a, "parent_run", None):
+        from .native_repair import prepare_repair
+        context = prepare_repair(a.parent_run, a.task)
     snapshot = download_snapshot(pin, local_files_only=True)
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
@@ -191,15 +206,8 @@ def generate_response(a, pin, record):
         trust_remote_code=False, device_map={"": 0}, torch_dtype=torch.bfloat16,
         quantization_config=BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
             bnb_4bit_use_double_quant=True, bnb_4bit_compute_dtype=torch.bfloat16))
-    messages = [{"role": "user", "content": prompt(a.task)}]
-    lineage = None
-    if a.parent:
-        parent = a.parent.read_text(encoding="utf-8")
-        feedback = a.feedback.read_text(encoding="utf-8")
-        lineage = dict(parent_sha256=digest(parent.encode()), feedback_sha256=digest(feedback.encode()),
-                       parent_run=str(a.parent.resolve().parent))
-        messages += [{"role": "assistant", "content": parent},
-                     {"role": "user", "content": repair_feedback(feedback)}]
+    messages = context["messages"] if context else [{"role": "user", "content": prompt(a.task)}]
+    lineage = context["lineage"] if context else None
     record.update(messages=messages, lineage=lineage, stage="generation")
     write_metadata(a.output, record)
     text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
