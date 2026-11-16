@@ -1,0 +1,77 @@
+{
+  "version": "pynova_historical_fuzz_selection_v1",
+  "source_sha256": "0cbdc0d34cf1212b0515ad2d7eb72885e0298e40d00cf44f926f5fc83dbe7d3e",
+  "source_record_count": 190896,
+  "selection_method": "first_three_failures_per_group_in_file_order",
+  "failure_counts": {
+    "bfloat16_stride3_large": 9556,
+    "float16_stride2_large": 37
+  },
+  "selected_raw_sha256": "669a3fe379db31e0171ecc483442ecd342ee45578b1d03ff38d43b1f65e90223",
+  "historical_candidate_sha256": "11b08710a6928c2330ad9883fa00dd3652414c037f6fac8d5b0865dfdd68f3da",
+  "selected": [
+    {
+      "line_number": 9,
+      "raw_line_sha256": "8549c1dca79b68769fea469729b108effea8c89f2802b01b070473002ccf6ecf",
+      "dtype": "bfloat16",
+      "stride": 3,
+      "pattern": "large",
+      "n": 257,
+      "seed": 20261121,
+      "error": "AssertionError: Tensor-likes are not close!\n\nMismatched elements: 3 / 257 (1.2%)\nGreatest absolute difference: 4.0 at index (6,) (up to 0.05 allowed)\nGreatest relative difference: 0.01318359375 at index (6,) (up to 0.01 allowed)"
+    },
+    {
+      "line_number": 24,
+      "raw_line_sha256": "ebf7300f01ab2a37dd6bd2dee9a5a88860e1d9a7f7839e08e7fcecf9fd3d8175",
+      "dtype": "bfloat16",
+      "stride": 3,
+      "pattern": "large",
+      "n": 480181,
+      "seed": 20261136,
+      "error": "AssertionError: Tensor-likes are not close!\n\nMismatched elements: 5240 / 480181 (1.1%)\nGreatest absolute difference: 4.0 at index (79,) (up to 0.05 allowed)\nGreatest relative difference: 0.01513671875 at index (3932,) (up to 0.01 allowed)"
+    },
+    {
+      "line_number": 32,
+      "raw_line_sha256": "1ce65a334304569332017f2433353c108a96d635af428d4d47532c54c54426ee",
+      "dtype": "bfloat16",
+      "stride": 3,
+      "pattern": "large",
+      "n": 255,
+      "seed": 20271127,
+      "error": "AssertionError: Tensor-likes are not close!\n\nMismatched elements: 2 / 255 (0.8%)\nGreatest absolute difference: 4.0 at index (68,) (up to 0.05 allowed)\nGreatest relative difference: 0.01495361328125 at index (68,) (up to 0.01 allowed)"
+    },
+    {
+      "line_number": 2465,
+      "raw_line_sha256": "cf9c8d298471937e5ac9dd64604ef77b78ef406f5d336e034446447de6a1aa94",
+      "dtype": "float16",
+      "stride": 2,
+      "pattern": "large",
+      "n": 508743,
+      "seed": 21281843,
+      "error": "AssertionError: Tensor-likes are not close!\n\nMismatched elements: 1 / 508743 (0.0%)\nGreatest absolute difference: inf at index (105966,) (up to 0.02 allowed)\nGreatest relative difference: nan at index (105966,) (up to 0.002 allowed)"
+    },
+    {
+      "line_number": 5927,
+      "raw_line_sha256": "d307e27cc35152ed2b98700caf653ddd4212dfbff604f2a0fa174432a7eab8a2",
+      "dtype": "float16",
+      "stride": 2,
+      "pattern": "large",
+      "n": 569840,
+      "seed": 22722857,
+      "error": "AssertionError: Tensor-likes are not close!\n\nMismatched elements: 1 / 569840 (0.0%)\nGreatest absolute difference: inf at index (154130,) (up to 0.02 allowed)\nGreatest relative difference: nan at index (154130,) (up to 0.002 allowed)"
+    },
+    {
+      "line_number": 6739,
+      "raw_line_sha256": "69318c861359b40c892c97030b35b385c96fb35cb80062082b49fae27bc8c487",
+      "dtype": "float16",
+      "stride": 2,
+      "pattern": "large",
+      "n": 184412,
+      "seed": 23063091,
+      "error": "AssertionError: Tensor-likes are not close!\n\nMismatched elements: 1 / 184412 (0.0%)\nGreatest absolute difference: inf at index (1897,) (up to 0.02 allowed)\nGreatest relative difference: nan at index (1897,) (up to 0.002 allowed)"
+    }
+  ],
+  "candidate_executed": false,
+  "numerical_mechanism_verified": false,
+  "training_eligible": false
+}

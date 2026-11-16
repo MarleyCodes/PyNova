@@ -1,0 +1,21 @@
+{
+  "version": "pynova_polynomial_crossed_numeric_probe_v1",
+  "design_cases": 81,
+  "completed": 81,
+  "infrastructure_failures": 0,
+  "total_proxy_mismatching_elements": 2853,
+  "categories": {
+    "finite_nonfinite_disagreement": 2853
+  },
+  "all_mismatching_values_saved": true,
+  "spec_sha256": "dcdfeee45427032f0b12955d2868f605c56ada7b7009bfb3229aedb2f65b786a",
+  "manifest_sha256": "03722b4445178a592beba3f83b347a2355c9c4eacaf29b4b553080c98a0f1ba6",
+  "events_sha256": "ede192654362ff31b3483efd2650316f4b68bc0eecbd3920b14455e048ad0a77",
+  "mismatches_sha256": "b1bbbfde8d8e54e9cbcfc8285268f5076475c32fed3ef3b3e6bfdf6cc2f19a9f",
+  "experiment_status": "trusted_probe_complete",
+  "historical_candidate_executed": false,
+  "proof_of_candidate_rounding_mechanism": false,
+  "benchmark_executed": false,
+  "optimization_eligible": false,
+  "training_eligible": false
+}

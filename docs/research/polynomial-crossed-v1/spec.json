@@ -1,0 +1,84 @@
+{
+  "version": "pynova_polynomial_crossed_numeric_probe_v1",
+  "purpose": "Reproduce possible low-precision operation-rounding differences in trusted arithmetic, NOT generated-candidate correctness",
+  "historical_reference_sha256": "46014b6ef1c9ceba679c0dfaddb427f01b08ab61217641ef9839b659d8b96f26",
+  "historical_candidate_sha256": "11b08710a6928c2330ad9883fa00dd3652414c037f6fac8d5b0865dfdd68f3da",
+  "historical_report": "docs/research/2026-11-13-polynomial-validation-and-benchmark.md on feat/v46-grouped-20-rl-pilot",
+  "historical_failure_groups": [
+    {
+      "dtype": "bfloat16",
+      "stride": 3,
+      "pattern": "large50",
+      "n_reported_failures": 9556
+    },
+    {
+      "dtype": "float16",
+      "stride": 2,
+      "pattern": "large50",
+      "n_reported_failures": 37
+    }
+  ],
+  "hypothesis": "Different intermediate rounding (or overflow) between elementwise PyTorch eager arithmetic and a single-float32-evaluation proxy may produce apparent numerical discrepancies. No candidate-code mechanism is assumed or established.",
+  "reference": "The eager CUDA PyTorch expression x*x + 2*x + 1, keeping the input dtype at each intermediate tensor operation.",
+  "proxy": "Convert x to float32 first, evaluate x*x + 2*x + 1 with float32 intermediates, then cast ONCE to original dtype.",
+  "strict_limitations": [
+    "Runs only trusted PyTorch operations; original generated candidate is never imported, loaded, benchmarked or approved",
+    "Proxy differences do not establish historical Triton candidate failures nor causal attribution",
+    "Strides must be crossed with dtypes and patterns; no silent case dropping",
+    "Nonfinite discrepancies are reported separately; finite tolerance uses recorded old exploratory fuzzer tolerances",
+    "Outputs are full numerical values for every discrepant element, with bit patterns and intermediate operands; no sampling of mismatches"
+  ],
+  "dtypes": [
+    "float32",
+    "float16",
+    "bfloat16"
+  ],
+  "strides": [
+    1,
+    2,
+    3
+  ],
+  "patterns": [
+    "random",
+    "large50",
+    "overflow_boundary"
+  ],
+  "sizes": [
+    257,
+    1023,
+    4097
+  ],
+  "seed_base": 2026111501,
+  "seed_rule": "seed_base + 10000*dtype_index + 1000*stride_index + 100*pattern_index + size_index, zero-based indices in declared array order",
+  "tolerances": {
+    "float32": {
+      "atol": 0.00001,
+      "rtol": 0.00001
+    },
+    "float16": {
+      "atol": 0.02,
+      "rtol": 0.002
+    },
+    "bfloat16": {
+      "atol": 0.05,
+      "rtol": 0.01
+    }
+  },
+  "nonfinite_policy": "equal_nan=True for comparison; both nonfinite, finite-to-nonfinite and sign changes logged as separate classification and exact values",
+  "input_generation": {
+    "random": "CPU torch.randn(n*stride, generator=Generator(device='cpu').manual_seed(seed)); cast to CUDA dtype; view [::stride]",
+    "large50": "Same random fixture, then in-place multiply by 50 in target dtype after slicing, matching historical exploratory fuzzer",
+    "overflow_boundary": "Same base storage/stride construction, then fill logical visible values with a fixed repeated float32 vector [-258,-256.5,-256.25,-256,-255.75,-255.5,-254.5,-1,0,1,254.5,255.5,255.75,256,256.25,256.5,258], rounded to target dtype"
+  },
+  "expected_case_count": 81,
+  "max_size": 4097,
+  "output": "new immutable directory containing spec copy, manifest, events.jsonl (81 case records), mismatches.jsonl (every mismatching index with actual x and operations), summary.json",
+  "source_execution_allowed": false,
+  "benchmark_enabled": false,
+  "promotion": {
+    "training_eligible": false,
+    "correctness_label_eligible": false,
+    "repair_label_eligible": false,
+    "optimization_label_eligible": false
+  }
+}

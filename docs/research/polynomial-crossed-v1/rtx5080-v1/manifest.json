@@ -1,0 +1,24 @@
+{
+  "version": "pynova_polynomial_crossed_numeric_probe_v1",
+  "study": "trusted_only_numerical_semantics",
+  "reference_sha256": "46014b6ef1c9ceba679c0dfaddb427f01b08ab61217641ef9839b659d8b96f26",
+  "historical_candidate_sha256": "11b08710a6928c2330ad9883fa00dd3652414c037f6fac8d5b0865dfdd68f3da",
+  "actual_candidate_executed": false,
+  "model_changed": false,
+  "run_module_sha256": "9bb4e92f9ae20ec6bd7cc910caabe94474443026a4a601be0936d8177f7354f5",
+  "spec_sha256": "dcdfeee45427032f0b12955d2868f605c56ada7b7009bfb3229aedb2f65b786a",
+  "device": "cuda",
+  "torch_version": "2.7.1+cu128",
+  "cuda_runtime_version": "12.8",
+  "gpu_name": "NVIDIA GeForce RTX 5080",
+  "gpu_cc": [
+    12,
+    0
+  ],
+  "design_count": 81,
+  "timing_method": null,
+  "hidden_input_scope": "new post-candidate-selection seeds; frozen in spec",
+  "inference_claim": false,
+  "training_eligible": false,
+  "comparison_scope": "staged eager reference vs trusted one-round proxy; not candidate correctness"
+}
