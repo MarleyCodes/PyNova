@@ -1,0 +1,32 @@
+{
+  "version": "pynova_historical_poly_input_reconstruction_v1",
+  "original_full_fuzzer_sha256": "0cbdc0d34cf1212b0515ad2d7eb72885e0298e40d00cf44f926f5fc83dbe7d3e",
+  "source_selected_sha256": "669a3fe379db31e0171ecc483442ecd342ee45578b1d03ff38d43b1f65e90223",
+  "selected_source_lines": [
+    9,
+    24,
+    32,
+    2465,
+    5927,
+    6739
+  ],
+  "selection_sha256": "113acc8990b239181c73658396eb47286bc5092d7c3ad9e5aeb4c0b4c60d0a0d",
+  "historical_fuzzer_source_git_blob": "7aad1e4dfd7c964d9ef9534690e93c25579a956e",
+  "historical_candidate_sha256": "11b08710a6928c2330ad9883fa00dd3652414c037f6fac8d5b0865dfdd68f3da",
+  "historical_candidate_executed": false,
+  "historical_original_input_bytes_available": false,
+  "reconstructed_input_bytes_match_original": null,
+  "comparison": "trusted eager versus trusted float32-rounding proxy only",
+  "torch_version": "2.7.1+cu128",
+  "torch_cuda_version": "12.8",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 5080",
+  "gpu_compute_capability": [
+    12,
+    0
+  ],
+  "runner_sha256": "a070bcfd7a0cb14569da4c85ecc7db57f3b3d8d4aeeb1fa04013ff2aaf54a9f1",
+  "cases": 6,
+  "training_eligible": false,
+  "benchmarked": false
+}

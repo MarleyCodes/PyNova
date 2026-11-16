@@ -1,0 +1,15 @@
+{
+  "version": "pynova_historical_poly_input_reconstruction_v1",
+  "selected_cases": 6,
+  "trusted_reconstructions_completed": 6,
+  "trusted_reconstruction_infrastructure_failures": 0,
+  "error_source_lines": [],
+  "trusted_proxy_above_tolerance_elements_total": 3,
+  "source_selection_sha256": "669a3fe379db31e0171ecc483442ecd342ee45578b1d03ff38d43b1f65e90223",
+  "manifest_sha256": "33beda324a9f08b7213c53acc2f8024d9848bb5f95940387b300fb1c78d3e51d",
+  "events_sha256": "6b1821c4f01ad55145f5d0c28ae8867330a4e8c4ecfe4bee0ebec2cb37ddca87",
+  "status": "trusted_six_input_reconstruction_completed",
+  "historical_candidate_executed": false,
+  "reproduction_of_historical_candidate_failures": false,
+  "training_eligible": false
+}
