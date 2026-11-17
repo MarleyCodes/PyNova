@@ -1,0 +1,32 @@
+{
+  "version": "pynova_historical_candidate_six_case_replay_v1",
+  "status": "prepared_not_approved",
+  "candidate_sha256": "11b08710a6928c2330ad9883fa00dd3652414c037f6fac8d5b0865dfdd68f3da",
+  "worker_sha256": "0d13ea9ea632a7de5407044e737ab757880d663de40a0aa168f063109a3a93d0",
+  "controller_sha256": "207fdf60c1bc97f5d344db09ed174e712d4e6e536519823ed6b6733fbe81a015",
+  "selection_sha256": "669a3fe379db31e0171ecc483442ecd342ee45578b1d03ff38d43b1f65e90223",
+  "pinned_image_id": "sha256:924707fa828f821c9a82d987b405675df6369eee5ce368aece6757b025ffcde5",
+  "selected_source_lines": [
+    9,
+    24,
+    32,
+    2465,
+    5927,
+    6739
+  ],
+  "historical_provenance": {
+    "original_manifest_sha256": "6bdc698bdbcf01a9f29ce163ac6d08bfb6a056f2d77752203d6e83859c24eb42",
+    "original_approval_sha256": "73f717db3b63a4265e3165e1a3e1c67513dc4a7c542cedd47ea997727e4031eb",
+    "original_benchmark_sha256": "1cce29e0b112fcc4543cf2835efcdb7d15344c68ad0a2294c587a041c15d779b",
+    "pinned_contract_sha256": "61296ca6e5c8b5ebf1f71d50b001e578b91f148ec5dd58c2689ec508b9d5ba8e",
+    "pinned_harness_sha256": "4d5541b871652d8aa9cd649dd108f19372b6ed5afc1d196fb40a4c20e080ac71",
+    "original_pytorch": "2.15.0+cu132",
+    "original_triton": "3.9.0",
+    "original_cuda": "13.2"
+  },
+  "fresh_approval_required": true,
+  "original_candidate_executed_in_preparation": false,
+  "training_eligible": false,
+  "benchmark_executed": false,
+  "warning": "Docker GPU isolation is not a VM security boundary"
+}

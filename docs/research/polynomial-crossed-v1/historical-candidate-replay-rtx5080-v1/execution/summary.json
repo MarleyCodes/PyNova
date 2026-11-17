@@ -1,0 +1,26 @@
+{
+  "version": "pynova_historical_candidate_six_case_replay_v1",
+  "scope": "six selected historical polynomial cases",
+  "status": "candidate_replay_evaluated",
+  "total_cases": 6,
+  "current_replay_failed_cases": 6,
+  "current_replay_failed_elements": 5248,
+  "original_failure_counts": [
+    3,
+    5240,
+    2,
+    1,
+    1,
+    1
+  ],
+  "original_input_bytes_identical_to_historical": null,
+  "historical_candidate_executed_now": true,
+  "correctness_against_reconstructed_inputs_verified": true,
+  "complete_mismatch_rows": 5248,
+  "event_sha256": "b97c2e35d287f53a59d63ec3362aafa46a093d88391cd4575e1ddcd8716acf31",
+  "mismatches_sha256": "921a47ac36bfd715a0a888b006b853ff7e33abb31857e5d01dd9804f756037b3",
+  "manifest_sha256": "9886d37332115b8dbac15d7d6a1ab3e1dc0f3fd1264114f313e0007658ae0c9a",
+  "training_eligible": false,
+  "optimization_positive_eligible": false,
+  "benchmark_executed": false
+}
