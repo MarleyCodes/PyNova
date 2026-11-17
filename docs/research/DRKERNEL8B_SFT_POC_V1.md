@@ -34,80 +34,59 @@ No RL, no performance benchmark, no polynomial/handwritten repair promotion.
   The official model card's 1-shot prompt is a separate possible future
   design, not an additional tuning arm for this one-configuration POC.
 
-## One shared Dataset manifest (proposed, awaiting Dataset signoff)
+## ONE shared Dataset manifest: actual PR #53 delivery
 
-Training's parser is `training/drkernel_poc_contract.py`, schema
-`pynova_drkernel_sft_poc_dataset_v1`. Dataset owns all source/target
-rows, grouping decisions, source hashes, correctness contracts and approvals.
-Do not quietly manufacture source-reported positives.
+**Dataset PR #53 is authoritative, not a new Training-selected split.**
+Training parses its existing files directly, using
+`training.drkernel_poc_dataset53.load_dataset53` and the
+`training.drkernel_poc_contract.load` dispatcher:
 
-A Dataset package directory contains `manifest.json`, `train.jsonl`,
-`dev.jsonl`, `final.jsonl`, plus `evidence/*.json` and
-`contracts/*.json`. The manifest is:
+- `datasets/drkernel-modelnew-poc-v1/manifest.json`:
+  `pynova_modelnew_correctness_sft_delivery_v1`, exact paths, SHA-256s
+  and counts **1 verified train, 1 development, 2 final**.
+- `train.jsonl` and byte-identical `train_verified_batch_001.jsonl`:
+  one two-message `user` → `assistant` SFT example, complete exact
+  handwritten Triton `ModelNew` source, source SHA
+  `d0a0467fd8bf4bcc11bc8c73ce3f77aae94fd63c9f1ed6f7cb065ce53c0e6484`,
+  87 approved GPU cases.
+- `development_tasks.jsonl`: one target-free DrKernel 7665 NaN-mask
+  parent; `final_tasks.jsonl`: target-free native stateful-affine and
+  DrKernel 5520 top-k/Softplus parents. Both use existing named
+  native `ModelNew` correctness contracts.
+- `parent_splits.json`: disjoint train/dev/final parent families,
+  unchanged. All polynomial variants remain TRAIN, never final.
+- `correctness_sft_curation_policy.json`: narrow, exact-source
+  correctness-only promotion. Original experiment records retain
+  historical `training_eligible=false`; Dataset's new SFT
+  curation record is distinct.
 
-```json
-{
-  "schema_version": "pynova_drkernel_sft_poc_dataset_v1",
-  "owner": "Dataset",
-  "checkpoint": {
-    "model": "hkust-nlp/drkernel-8b",
-    "revision": "990fe42cd4970686b50d9e84f25043270618ed7f"
-  },
-  "target_language_interface": "triton_python_ModelNew",
-  "prompt_policy": "v47_prompt_B",
-  "split_policy": "parent_and_template_group_disjoint",
-  "correctness_evidence_policy": "dataset_verified_gpu_only",
-  "splits": {
-    "train": {"file": "train.jsonl", "sha256": "<sha256>", "count": 100},
-    "dev": {"file": "dev.jsonl", "sha256": "<sha256>", "count": 20},
-    "final": {"file": "final.jsonl", "sha256": "<sha256>", "count": 50}
-  }
-}
-```
+Training reconstructs the identical tested **prompt B** from each
+reference (including the reference code block in Dataset's training
+user message) for supervised updates and both inference arms. That
+does not alter the frozen parent/task or GPU correctness contracts.
+Dataset's own `python -m training.drkernel_modelnew_poc audit` on
+the PR #53 worktree is the authoritative SHA and full raw-binary
+validation; Training additionally checks exact manifest/source
+identities and SHA binds to the native worker/contract source files.
+Neither audit imports candidate code.
 
-**Placeholders above are illustrative, not a real valid manifest.** Actual
-counts are read from the bytes and must be declared truthfully. A strict
-pilot accepts counts between 80–120 TRAIN, 15–25 DEV and 40–60 FINAL,
-never assumes those examples already exist. Group by **both** original
-`parent_task_id` and `template_group_id`; source bytes cannot cross
-splits either. Task IDs are unique and split-specific.
+**The current 1/1/2 cohort cannot establish generalizable improvement.**
+CLI flag `--feasibility` explicitly permits this tiny run while
+labeled as an exploratory data/plumbing diagnostic. The ordinary
+100/20/50 portfolio path still fails closed until Dataset supplies
+a larger verified, parent/template-group-disjoint cohort. No
+synthetic shape variants count as independent training or test tasks.
+Native CUDA C++ and polynomial performance benchmarking remain
+outside scope.
 
-All JSONL rows include:
-`task_id` (`drkernel:NNN` or `drkernel:NNN:turnN`),
-`parent_task_id`, `template_group_id`, `reference_source`, and
-`reference_sha256` for the exact UTF-8 bytes. Source must contain a
-parseable PyTorch `Model.forward`. TRAIN additionally includes
-`target_source` (complete **pure Python** Triton `ModelNew.forward`
-with a `triton.jit` kernel), `target_sha256`, and a `verification`
-object:
-
-```json
-{
-  "status": "gpu_correctness_passed",
-  "candidate_sha256": "<same sha as target_source>",
-  "receipt_file": "evidence/task-001.json",
-  "receipt_sha256": "<sha256>"
-}
-```
-
-A TRAIN receipt must have schema `pynova_dataset_gpu_target_receipt_v1`,
-the exact `task_id`, `reference_sha256`, `candidate_sha256`,
-`status="correctness_passed"`, `tested_cases>0`, `failed_cases=0`
-and SHA identities `trusted_contract_sha256`,
-`approved_source_sha256`, `worker_receipt_sha256`. **Dataset is
-responsible for independently auditing the worker output and approval**;
-Training checks receipt identities but does not claim to re-execute evidence.
-
-DEV and FINAL **must contain no assistant target, target hash or training
-verification object**. Each includes `evaluation_contract_file` and
-`evaluation_contract_sha256` for a Dataset-owned JSON contract with schema
-`pynova_dataset_gpu_eval_contract_v1`, matching `task_id`,
-`reference_sha256`, and `training_eligible=false`. Both evaluation
-arms use *the same* frozen task-specific test contract.
-
-Dataset must provide an actual GPU execution path for these 70 tasks.
-The existing native verifier supports only some named contracts, not
-automatically this entire held-out cohort; do not pretend otherwise.
+Evaluation receipt handoff has not yet been implemented by Dataset:
+after raw response generation, Dataset must use the three existing
+native test contracts to independently verify both arms with identical
+fixtures and return SHA-bound per-candidate statuses. Training's
+`pynova_dataset_candidate_evaluation_v1` receipt import format
+is a **proposed interchange**, not existing Dataset output; see
+below for required fields. Do not claim GPU correctness merely from
+structural source or SFT loss.
 
 ## One bounded, immutable training configuration
 
@@ -218,6 +197,73 @@ offline rather than silently downloading/migrating another checkpoint.
 If the Qwen3 chat template changes the assistant prefix or an example
 exceeds the full-token limit, it fails rather than dropping labels.
 This is **model plumbing only**, never capability evidence.
+
+## Immediate real 1/1/2 Dataset feasibility run
+
+Check out Dataset PR #53 in a separate clean worktree. Preserve
+existing worktrees and all polynomial benchmark artifacts:
+
+```bash
+cd ~/projects/pynova-sft39
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+git fetch origin feat/pynova-sft-dataset-poc-v1
+DATAREPO="$HOME/projects/pynova-dataset53"
+test ! -e "$DATAREPO" || { echo "Dataset worktree exists; inspect it instead"; exit 1; }
+git worktree add --detach "$DATAREPO" origin/feat/pynova-sft-dataset-poc-v1
+cd "$DATAREPO"
+python -m pytest -q tests/test_drkernel_modelnew_poc_v1.py
+python -m training.drkernel_modelnew_poc audit
+```
+
+Then use the separate Training POC checkout created in the setup
+above, and **this one actual Dataset-owned manifest**:
+
+```bash
+cd ~/projects/pynova-drkernel8b-poc
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+DATASET="$HOME/projects/pynova-dataset53/datasets/drkernel-modelnew-poc-v1"
+python -m training.drkernel_poc_train audit --dataset "$DATASET"
+mkdir -p experiments/drkernel-sft-poc
+SMOKE="experiments/drkernel-sft-poc/verified-smoke-$(date -u +%Y%m%dT%H%M%S%NZ)"
+python -m training.drkernel_poc_train smoke --dataset "$DATASET" \
+  --feasibility --output "$SMOKE"
+TRAIN="experiments/drkernel-sft-poc/verified-pilot-$(date -u +%Y%m%dT%H%M%S%NZ)"
+python -m training.drkernel_poc_train train --dataset "$DATASET" \
+  --feasibility --output "$TRAIN"
+cat "$TRAIN/report.json"
+```
+
+The real 1-example update/save/reload does not imply the adapter will
+improve performance on the three independent heldout parents.
+Use the following inert matched generation protocol:
+
+```bash
+cd ~/projects/pynova-drkernel8b-poc
+python -m training.drkernel_poc_eval generate --feasibility \
+  --dataset "$DATASET" --trained-run "$TRAIN" \
+  --split dev --arm base --output "$TRAIN/dev-base"
+python -m training.drkernel_poc_eval generate --feasibility \
+  --dataset "$DATASET" --trained-run "$TRAIN" \
+  --split dev --arm adapter --output "$TRAIN/dev-adapter"
+```
+
+After Dataset provides the actual SHA-linked DEV GPU verification
+receipts for the same native contract:
+
+```bash
+python -m training.drkernel_poc_eval analyze --feasibility \
+  --dataset "$DATASET" --trained-run "$TRAIN" --split dev \
+  --base "$TRAIN/dev-base" --adapter "$TRAIN/dev-adapter" \
+  --evidence "$HOME/projects/pynova-evaluations/REPLACE_WITH_DEV_RECEIPT_FOLDER" \
+  --output "$TRAIN/dev-comparison.json"
+```
+
+Only after DEV selection, generate both arms of FINAL with
+`--feasibility --dev-selection "$TRAIN/dev_selection.json"` and
+request Dataset's same-contract final GPU verdicts, then analyze
+with `--split final`. The complete target of ~100/20/50
+requires additional independent verified labels and contracts.
+No post-hoc upweighting from the observed final results is permitted.
 
 ## Once Dataset delivers a verified cohort
 
