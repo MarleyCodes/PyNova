@@ -1,0 +1,12 @@
+{
+  "version": "pynova_historical_candidate_six_case_replay_v1",
+  "plan_sha256": "b4266a31485b7816dac0abbe2010af7b6ad0a99142d067bbce7e5ab257ee918d",
+  "candidate_sha256": "11b08710a6928c2330ad9883fa00dd3652414c037f6fac8d5b0865dfdd68f3da",
+  "worker_sha256": "0d13ea9ea632a7de5407044e737ab757880d663de40a0aa168f063109a3a93d0",
+  "controller_sha256": "207fdf60c1bc97f5d344db09ed174e712d4e6e536519823ed6b6733fbe81a015",
+  "image_id": "sha256:924707fa828f821c9a82d987b405675df6369eee5ce368aece6757b025ffcde5",
+  "reviewed_exact_source": true,
+  "reviewed_trusted_harness": true,
+  "scope": "six fixed test cases; isolated execution; no benchmark",
+  "training_eligible": false
+}
