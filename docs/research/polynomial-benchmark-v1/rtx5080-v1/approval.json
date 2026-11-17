@@ -1,0 +1,13 @@
+{
+  "version": "pynova_polynomial_repair_benchmark_v1",
+  "plan_sha256": "0a9b65ed7bf7dc4455f321dd98805b9ebb7b7478b7d7a49feafaa4b288b476a6",
+  "source_sha256": "d0a0467fd8bf4bcc11bc8c73ce3f77aae94fd63c9f1ed6f7cb065ce53c0e6484",
+  "worker_sha256": "93e0be074061768500ba176aefd9cea4b0de1a66a4bb49e2516ac0aebdffc7e6",
+  "controller_sha256": "da48383cb6fef188de5b8bd8b37a1372f4d28b8cb6a118bcaa83bf362bb18a77",
+  "contract_sha256": "af9a35a831147cb20394435c22c389661451242df98b096b3db258e748d0a5a4",
+  "pinned_image_id": "sha256:924707fa828f821c9a82d987b405675df6369eee5ce368aece6757b025ffcde5",
+  "reviewed_candidate_source": true,
+  "reviewed_worker_controller": true,
+  "scope": "18 registered CUDA Graph profiles, correctness-before-timing",
+  "benchmark_for_training_eligible": false
+}

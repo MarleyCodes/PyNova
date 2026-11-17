@@ -1,0 +1,53 @@
+/usr/local/lib/python3.12/dist-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+W1117 15:48:21.573000 7 torch/_dynamo/convert_frame.py:2061] [0/8] torch._dynamo hit config.recompile_limit (8)
+W1117 15:48:21.573000 7 torch/_dynamo/convert_frame.py:2061] [0/8]    function: 'eager' (/work/worker.py:115)
+W1117 15:48:21.573000 7 torch/_dynamo/convert_frame.py:2061] [0/8]    last reason: 0/7: tensor 'x' size mismatch at index 0. expected 100000, actual 1000000
+W1117 15:48:21.573000 7 torch/_dynamo/convert_frame.py:2061] [0/8] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1117 15:48:21.573000 7 torch/_dynamo/convert_frame.py:2061] [0/8] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+W1117 15:48:21.657000 7 torch/_dynamo/convert_frame.py:2061] [0/9] torch._dynamo hit config.recompile_limit (8)
+W1117 15:48:21.657000 7 torch/_dynamo/convert_frame.py:2061] [0/9]    function: 'eager' (/work/worker.py:115)
+W1117 15:48:21.657000 7 torch/_dynamo/convert_frame.py:2061] [0/9]    last reason: 0/7: tensor 'x' size mismatch at index 0. expected 100000, actual 4194304
+W1117 15:48:21.657000 7 torch/_dynamo/convert_frame.py:2061] [0/9] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1117 15:48:21.657000 7 torch/_dynamo/convert_frame.py:2061] [0/9] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+W1117 15:48:21.716000 7 torch/_dynamo/convert_frame.py:2061] [0/10] torch._dynamo hit config.recompile_limit (8)
+W1117 15:48:21.716000 7 torch/_dynamo/convert_frame.py:2061] [0/10]    function: 'eager' (/work/worker.py:115)
+W1117 15:48:21.716000 7 torch/_dynamo/convert_frame.py:2061] [0/10]    last reason: 0/7: tensor 'x' size mismatch at index 0. expected 100000, actual 1000000
+W1117 15:48:21.716000 7 torch/_dynamo/convert_frame.py:2061] [0/10] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1117 15:48:21.716000 7 torch/_dynamo/convert_frame.py:2061] [0/10] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+W1117 15:48:21.838000 7 torch/_dynamo/convert_frame.py:2061] [0/11] torch._dynamo hit config.recompile_limit (8)
+W1117 15:48:21.838000 7 torch/_dynamo/convert_frame.py:2061] [0/11]    function: 'eager' (/work/worker.py:115)
+W1117 15:48:21.838000 7 torch/_dynamo/convert_frame.py:2061] [0/11]    last reason: 0/7: tensor 'x' size mismatch at index 0. expected 100000, actual 4194304
+W1117 15:48:21.838000 7 torch/_dynamo/convert_frame.py:2061] [0/11] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1117 15:48:21.838000 7 torch/_dynamo/convert_frame.py:2061] [0/11] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+W1117 15:48:21.928000 7 torch/_dynamo/convert_frame.py:2061] [0/12] torch._dynamo hit config.recompile_limit (8)
+W1117 15:48:21.928000 7 torch/_dynamo/convert_frame.py:2061] [0/12]    function: 'eager' (/work/worker.py:115)
+W1117 15:48:21.928000 7 torch/_dynamo/convert_frame.py:2061] [0/12]    last reason: 0/7: tensor 'x' dtype mismatch. expected Half, actual BFloat16
+W1117 15:48:21.928000 7 torch/_dynamo/convert_frame.py:2061] [0/12] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1117 15:48:21.928000 7 torch/_dynamo/convert_frame.py:2061] [0/12] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+W1117 15:48:22.002000 7 torch/_dynamo/convert_frame.py:2061] [0/13] torch._dynamo hit config.recompile_limit (8)
+W1117 15:48:22.002000 7 torch/_dynamo/convert_frame.py:2061] [0/13]    function: 'eager' (/work/worker.py:115)
+W1117 15:48:22.002000 7 torch/_dynamo/convert_frame.py:2061] [0/13]    last reason: 0/7: tensor 'x' dtype mismatch. expected Half, actual BFloat16
+W1117 15:48:22.002000 7 torch/_dynamo/convert_frame.py:2061] [0/13] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1117 15:48:22.002000 7 torch/_dynamo/convert_frame.py:2061] [0/13] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+W1117 15:48:22.047000 7 torch/_dynamo/convert_frame.py:2061] [0/14] torch._dynamo hit config.recompile_limit (8)
+W1117 15:48:22.047000 7 torch/_dynamo/convert_frame.py:2061] [0/14]    function: 'eager' (/work/worker.py:115)
+W1117 15:48:22.047000 7 torch/_dynamo/convert_frame.py:2061] [0/14]    last reason: 0/7: tensor 'x' dtype mismatch. expected Half, actual BFloat16
+W1117 15:48:22.047000 7 torch/_dynamo/convert_frame.py:2061] [0/14] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1117 15:48:22.047000 7 torch/_dynamo/convert_frame.py:2061] [0/14] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+W1117 15:48:22.122000 7 torch/_dynamo/convert_frame.py:2061] [0/15] torch._dynamo hit config.recompile_limit (8)
+W1117 15:48:22.122000 7 torch/_dynamo/convert_frame.py:2061] [0/15]    function: 'eager' (/work/worker.py:115)
+W1117 15:48:22.122000 7 torch/_dynamo/convert_frame.py:2061] [0/15]    last reason: 0/7: tensor 'x' dtype mismatch. expected Half, actual BFloat16
+W1117 15:48:22.122000 7 torch/_dynamo/convert_frame.py:2061] [0/15] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1117 15:48:22.122000 7 torch/_dynamo/convert_frame.py:2061] [0/15] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+W1117 15:48:22.177000 7 torch/_dynamo/convert_frame.py:2061] [0/16] torch._dynamo hit config.recompile_limit (8)
+W1117 15:48:22.177000 7 torch/_dynamo/convert_frame.py:2061] [0/16]    function: 'eager' (/work/worker.py:115)
+W1117 15:48:22.177000 7 torch/_dynamo/convert_frame.py:2061] [0/16]    last reason: 0/7: tensor 'x' dtype mismatch. expected Half, actual BFloat16
+W1117 15:48:22.177000 7 torch/_dynamo/convert_frame.py:2061] [0/16] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1117 15:48:22.177000 7 torch/_dynamo/convert_frame.py:2061] [0/16] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+W1117 15:48:22.286000 7 torch/_dynamo/convert_frame.py:2061] [0/17] torch._dynamo hit config.recompile_limit (8)
+W1117 15:48:22.286000 7 torch/_dynamo/convert_frame.py:2061] [0/17]    function: 'eager' (/work/worker.py:115)
+W1117 15:48:22.286000 7 torch/_dynamo/convert_frame.py:2061] [0/17]    last reason: 0/7: tensor 'x' dtype mismatch. expected Half, actual BFloat16
+W1117 15:48:22.286000 7 torch/_dynamo/convert_frame.py:2061] [0/17] To log all recompilation reasons, use TORCH_LOGS="recompiles".
+W1117 15:48:22.286000 7 torch/_dynamo/convert_frame.py:2061] [0/17] To diagnose recompilation issues, see https://docs.pytorch.org/docs/main/user_guide/torch_compiler/compile/programming_model.recompilation.html
+{"benchmark_for_training_eligible": false, "case_count": 18, "status": "completed"}

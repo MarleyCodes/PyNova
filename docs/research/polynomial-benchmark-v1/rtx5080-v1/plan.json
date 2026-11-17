@@ -1,0 +1,21 @@
+{
+  "version": "pynova_polynomial_repair_benchmark_v1",
+  "status": "prepared_not_approved",
+  "pinned_image_id": "sha256:924707fa828f821c9a82d987b405675df6369eee5ce368aece6757b025ffcde5",
+  "candidate_sha256": "d0a0467fd8bf4bcc11bc8c73ce3f77aae94fd63c9f1ed6f7cb065ce53c0e6484",
+  "prior_success_commit": "f992085ac22d0b9300a9a4acd4c8ee19a010cba8",
+  "previous_validation_summary_sha256": "a2a419404bc0c913e35ecb0e52b746345c312609d8c3e0003d2931df915a69a4",
+  "staged_sha256": {
+    "candidate.py": "d0a0467fd8bf4bcc11bc8c73ce3f77aae94fd63c9f1ed6f7cb065ce53c0e6484",
+    "worker.py": "93e0be074061768500ba176aefd9cea4b0de1a66a4bb49e2516ac0aebdffc7e6",
+    "contract.json": "af9a35a831147cb20394435c22c389661451242df98b096b3db258e748d0a5a4"
+  },
+  "controller_sha256": "da48383cb6fef188de5b8bd8b37a1372f4d28b8cb6a118bcaa83bf362bb18a77",
+  "case_count": 18,
+  "manual_source_review_required": true,
+  "manual_worker_controller_review_required": true,
+  "historical_candidate_executed": false,
+  "benchmark_executed": false,
+  "training_eligible": false,
+  "warning": "GPU Docker isolation is NOT a security VM; fresh benchmark approval required"
+}
