@@ -116,6 +116,29 @@ predeclared repeated generation seeds if desired). Report individual
 pass/fail trials, not inflated independent task counts or a generic
 percent improvement claim.
 
+## Preserve the locally completed v1 benchmark before changing checkout
+
+From the original WSL worktree, confirm the current HEAD is the original
+benchmark-v1 commit (`1063c6c`) before pushing its results onto
+`feat/pynova-repair-benchmark-v1`. If HEAD differs, do not blindly
+push a detached branch to the v1 remote.
+
+```bash
+cd ~/projects/pynova-gpu-pilot-7665
+git log -1 --format='%h %s'
+RUN_V1="docs/research/polynomial-benchmark-v1/rtx5080-v1"
+test -f "$RUN_V1/execution/summary.json" || { echo "No v1 evidence here"; exit 1; }
+git add -- "$RUN_V1"
+git diff --cached --stat
+git commit -m "Preserve exploratory benchmark v1 and Dynamo compiled-baseline limitation"
+git push origin HEAD:refs/heads/feat/pynova-repair-benchmark-v1
+```
+
+The last push is valid only from the intended v1 HEAD/history.
+Do not delete or reuse the v1 run directory. The dataset branch is
+stacked elsewhere and does not require rebasing for the raw evidence
+to exist on PR #51.
+
 ## User's WSL checkout — audit the first batch without GPU execution
 
 ```bash
@@ -168,8 +191,11 @@ performs no training run and **does not execute benchmark v2**.
 
 - Polynomial numerical failure replay: PR #48; 5,248 errors reproduced.
 - Polynomial repair: PR #50; full 87-case correctness evidence.
-- Benchmark v1: PR #51; 18 repair correctness passes, 8 eligible compiled
-  comparisons and 10 compiled-baseline failures with Dynamo
-  `recompile_limit` warnings. **Not a reliable 18-profile speed claim.**
+- Benchmark v1: PR #51 includes the protocol/runner. The user's WSL
+  execution reports 18 repair correctness passes, eight comparisons and
+  ten compiled-baseline failures with Dynamo `recompile_limit`
+  warnings. **The raw execution directory is not yet committed to
+  the remote branch** (verified 2026-11-17); preserve and commit it
+  separately before changing checkout. Not a reliable full speed claim.
 - Benchmark v2: PR #52; **execution paused**. Stride/performance
   optimization paused. Neither is a dependency of correctness-only SFT.
