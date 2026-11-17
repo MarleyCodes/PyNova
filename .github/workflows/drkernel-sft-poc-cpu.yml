@@ -44,6 +44,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Re-audit exact Dataset PR53 source and raw GPU evidence (CPU only)
+        working-directory: datasetrepo
+        run: python -m training.drkernel_modelnew_poc audit
       - name: Parse real frozen 1/1/2 Dataset manifest without executing code
         working-directory: trainingrepo
         run: |
