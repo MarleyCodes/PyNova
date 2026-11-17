@@ -1,0 +1,110 @@
+{
+  "version": "pynova_dataset_inventory_v1",
+  "inventory_date": "2026-11-17",
+  "repo_head_before_dataset": "ff3bfc40f9dc5bfaa7394d8c10aab462bde78886",
+  "categories": [
+    {
+      "category": "unpaired_upstream_references",
+      "committed_full_records": 0,
+      "local_recovery_status": "v40 recovery tools and historical WSL path known but references.jsonl absent from GitHub tree",
+      "independent_gpu_correctness": 0,
+      "sft_targets_eligible": 0,
+      "detail": "Original recovered DrKernel Python Model source is not a Triton target. Do not count references as prompt/solution pairs."
+    },
+    {
+      "category": "historical_upstream_solutions",
+      "source": "hkust-nlp/drkernel-coldstart-8k pinned upstream archive; only hashed/inert derived records available in project history",
+      "repository_raw_count": "not currently independently countable from GitHub",
+      "independent_gpu_correctness": 0,
+      "sft_targets_eligible": 0,
+      "detail": "Model response histories, if locally available, are historical teacher solutions not GPU-verified."
+    },
+    {
+      "category": "locally_tested_catalog_solutions",
+      "unique_task_parents": 8,
+      "source_path": "experiments/2026-11-08/training/qlora-smoke-0zb4zj7j/training_data.jsonl",
+      "n_rows": 8,
+      "source_format": "candidate(x) functional entry point, not DrKernel ModelNew",
+      "evidence": "Metadata says suite_passed true, 10 or 12 correctness cases and four benchmark workloads per record; repository does not contain full independent native worker receipts for these eight records",
+      "sft_targets_eligible": 0,
+      "reason": "Need exact source adapted to ModelNew and revalidated in the existing native verifier; previous smoke training means these parent tasks are TRAIN-only or excluded."
+    },
+    {
+      "category": "locally_tested_manual_ModelNew_repair",
+      "unique_parent_tasks": 1,
+      "source": "training/polynomial_repair_v1/candidate.py",
+      "source_sha256": "d0a0467fd8bf4bcc11bc8c73ce3f77aae94fd63c9f1ed6f7cb065ce53c0e6484",
+      "complete_verified_targets": 1,
+      "source_gpu_cases": 87,
+      "source_test_elements": 1888867,
+      "source_bitwise_differences": 0,
+      "original_evidence_training_eligible": false,
+      "new_offline_curation_approval_required": true,
+      "evidence_commit": "f992085ac22d0b9300a9a4acd4c8ee19a010cba8"
+    },
+    {
+      "category": "historical_reproducibly_incorrect_candidate",
+      "parents": 1,
+      "source": "docs/research/polynomial-crossed-v1/historical-candidate-replay-rtx5080-v1/",
+      "mismatching_elements": 5248,
+      "sft_targets_eligible": 0,
+      "detail": "Negative diagnostic only; all polynomial variants share TRAIN parent."
+    },
+    {
+      "category": "static_only_generated_candidates",
+      "candidate_files": 60,
+      "unique_upstream_task_ids": 32,
+      "source_dirs": [
+        "training/v43-review-batches/pilot-20-20261111/",
+        "training/v43-review-batches/policy20-20261111/",
+        "training/v43-review-batches/v46-group20-pilot1/"
+      ],
+      "syntax_valid": 41,
+      "syntax_invalid": 19,
+      "gpu_execution": 0,
+      "sft_targets_eligible": 0,
+      "detail": "Task IDs reused across files; static parse status not correctness evidence."
+    },
+    {
+      "category": "native_modelnew_verifier_contracts",
+      "contracts": 4,
+      "registered_tasks": [
+        "polynomial",
+        "stateful_affine",
+        "drkernel_7665_nanmask",
+        "drkernel_5520_topk_softplus"
+      ],
+      "gpu_verified_target_tasks": 1,
+      "development_task_definitions": 1,
+      "final_task_definitions": 2,
+      "detail": "All have an existing native correctness contract. The final and development targets remain hidden/absent."
+    },
+    {
+      "category": "catalog_tasks",
+      "total": 65,
+      "train": 57,
+      "validation": 4,
+      "test": 4,
+      "source": "autokernel/task_catalog.py",
+      "detail": "Most catalog tasks target candidate(x), not ModelNew; the four test matmul definitions are catalog-only, not supported by current GPU checker. Fixture variants do not increase task count."
+    }
+  ],
+  "target_budget": {
+    "training_examples": 100,
+    "development_parent_tasks": 20,
+    "final_parent_tasks": 50
+  },
+  "strictly_deliverable_now": {
+    "gpu_verified_ModelNew_train_examples": 1,
+    "development_native_contracts": 1,
+    "final_native_contracts": 2
+  },
+  "exposure_policy": "All DrKernel upstream references/solution trajectories potentially in derivative checkpoint pretraining; cannot assert upstream-unseen. Eight original smoke SFT parents have known prior local training exposure; no final-eval reuse.",
+  "non_goals": [
+    "speed measurements",
+    "cuda_cpp",
+    "benchmark_v2_execution",
+    "new_general_verifier",
+    "synthetic duplicates as independent tasks"
+  ]
+}
