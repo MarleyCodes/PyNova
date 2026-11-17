@@ -99,7 +99,7 @@ def test_isolated_docker_worker_command(mode,tmp_path):
     assert "--pull=never" in cmd
     assert "--timeout" not in cmd  # host-runner controls timeout
     assert ("/work/candidate.py" in " ".join(cmd))==(mode=="candidate")
-    assert "--mode" in cmd and cmd[-3]=="--candidate-sha256"
+    assert "--mode" in cmd and cmd[-2]=="--candidate-sha256"
 
 
 def test_docker_unknown_modes_fail(tmp_path):
