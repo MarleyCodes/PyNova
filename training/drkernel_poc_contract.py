@@ -183,9 +183,27 @@ def load(root: Path, *, require_budget=False) -> tuple[dict, dict]:
                                     "worker_receipt_sha256"))):
                     raise ValueError("Dataset receipt not hash-bound or inconsistent")
                 evidence_count += 1
-            elif ("target_source" in rec or "target_sha256" in rec
-                  or "verification" in rec):
-                raise ValueError("Held-out task must contain no assistant target or training evidence")
+            else:
+                if ("target_source" in rec or "target_sha256" in rec
+                        or "verification" in rec):
+                    raise ValueError("Held-out task must contain no assistant target or training evidence")
+                # Dataset owns the exact GPU test contract. Both model arms
+                # must be evaluated against this same byte-pinned contract.
+                name = rec.get("evaluation_contract_file")
+                expected_sha = rec.get("evaluation_contract_sha256")
+                if (not isinstance(expected_sha, str)
+                        or not HEX.fullmatch(expected_sha)):
+                    raise ValueError("Missing frozen held-out GPU contract SHA")
+                raw_contract = regular(relative_path(root, name), 2_000_000)
+                if sha(raw_contract) != expected_sha:
+                    raise ValueError("Held-out GPU contract bytes changed")
+                contract = json_object(raw_contract)
+                if (contract.get("task_id") != uid
+                        or contract.get("schema_version") !=
+                        "pynova_dataset_gpu_eval_contract_v1"
+                        or contract.get("reference_sha256") != hash_source
+                        or contract.get("training_eligible") is not False):
+                    raise ValueError("Wrong held-out task/correctness contract")
             split_rows.append(rec)
         if len(split_rows) != entry["count"]:
             raise ValueError(f"Manifest count mismatch: {split}")
