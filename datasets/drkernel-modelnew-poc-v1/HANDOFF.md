@@ -145,7 +145,7 @@ to exist on PR #51.
 cd ~/projects/pynova-gpu-pilot-7665
 source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
 git status --short
-git fetch origin feat/pynova-sft-dataset-poc-v1
+git fetch origin feat/pynova-sft-dataset-poc-v1-clean
 git switch --detach FETCH_HEAD
 
 python -m pytest -q tests/test_drkernel_modelnew_poc_v1.py
