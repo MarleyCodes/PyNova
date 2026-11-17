@@ -1,0 +1,27 @@
+{
+  "version": "pynova_correctness_only_sft_offline_curation_v1",
+  "scope": "One reviewed, handwritten, exact-source Triton ModelNew polynomial repair target. Does not generalize to upstream teacher responses, generated candidates, or unmatched native runs.",
+  "approved_source_sha256": "d0a0467fd8bf4bcc11bc8c73ce3f77aae94fd63c9f1ed6f7cb065ce53c0e6484",
+  "approved_task_parent": "native:polynomial",
+  "source_type": "handwritten_semantics_repair",
+  "reference_contract": "PyTorch eager x*x+2*x+1, 1-D float32/float16/bfloat16 contiguous and stride 2/3, deterministic random/overflow/large patterns",
+  "evidence_commit": "f992085ac22d0b9300a9a4acd4c8ee19a010cba8",
+  "candidate_vs_reference_binary_identical": true,
+  "passed_cases": 87,
+  "passed_output_elements": 1888867,
+  "correctness_promotion_basis": "Approved offline SFT label, after independently matching committed candidate/reference binary outputs and SHA-bound source; never infer training eligibility from timing or prior runtime flag.",
+  "benchmark_required_for_sft": false,
+  "speed_reward_allowed": false,
+  "may_reinterpret_historical_training_flag": false,
+  "existing_experiment_record_training_eligible": false,
+  "new_dataset_only_sft_eligible": true,
+  "approval_basis": "User-directed narrowed correctness-only supervised dataset: verifies exact source, ModelNew interface, frozen parent split, reference behavior and full binary hashes. No autonomous training, benchmark or GPU execution.",
+  "future_policy": "Require separate exact-source GPU correctness and human curation review before adding any different task. Do not modify or bypass training/native_dataset.py approval restrictions; this is a separate, strictly scoped offline export.",
+  "known_limitations": [
+    "One example is pipeline smoke only, not evidence of improved model quality",
+    "Repaired polynomial was post-selected from observed failures and belongs only to train, never final evaluation",
+    "No upstream-unseen assertion: DrKernel-8B has unknown exact pretraining corpus. Existing DrKernel coldstart source may overlap evaluation tasks",
+    "Prior benchmark v1 10/18 compiled baselines invalid; v2 paused and irrelevant for correctness-only SFT",
+    "Derivative DrKernel-8B model license must be checked by PyNova before any distributable derivative; this locally authored training target does not resolve checkpoint licensing"
+  ]
+}
