@@ -120,6 +120,24 @@ def audit():
             or policy.get("benchmark_required_for_sft") is not False
             or policy.get("speed_reward_allowed") is not False):
         raise ValueError("Curated SFT exception policy changed")
+    manifest=json_obj(DATA/"manifest.json")
+    if (manifest.get("version")!="pynova_modelnew_correctness_sft_delivery_v1"
+            or manifest.get("language")!="triton_python"
+            or manifest.get("native_cuda_cpp_in_scope") is not False
+            or manifest.get("counts",{}).get("verified_training_examples")!=1
+            or manifest.get("counts",{}).get("development_task_definitions")!=1
+            or manifest.get("counts",{}).get("final_task_definitions")!=2
+            or manifest.get("correctness",{}).get("training_source_sha256")!=EXPECTED_SOURCE_SHA
+            or manifest.get("correctness",{}).get("correctness_contract_sha256")!=EXPECTED_CONTRACT_SHA):
+        raise ValueError("Manifest is missing or changed")
+    registered=manifest["file_sha256"]
+    checks={"train": DATA/"train.jsonl",
+            "first_batch":DATA/"train_verified_batch_001.jsonl",
+            "development":DATA/"development_tasks.jsonl",
+            "final":DATA/"final_tasks.jsonl"}
+    for key,path in checks.items():
+        if sha(read(path,4*1024*1024))!=registered.get(key):
+            raise ValueError("Manifest SHA mismatch: "+key)
     parents=json_obj(DATA/"parent_splits.json")
     if parents.get("version")!="pynova_modelnew_poc_split_v1":
         raise ValueError("Parent split freeze differs")
