@@ -91,24 +91,18 @@ def load_trainable(root):
     return model
 
 
-def test_saved_adapter(root, adapter_path, trained_model):
+def test_saved_adapter(root, adapter_path, expected):
     """Fresh base + PEFT reload; verify *all* stored adapter tensors."""
     import torch
     from peft import PeftModel, get_peft_model_state_dict
     from safetensors.torch import load_file
 
-    expected = {k: t.detach().cpu().clone()
-                for k, t in get_peft_model_state_dict(trained_model).items()}
     serialized = load_file(str(adapter_path / "adapter_model.safetensors"))
     if set(expected) != set(serialized):
         raise ValueError("Saved adapter key set differs from trained adapter")
     if not all(torch.equal(expected[k], serialized[k])
                for k in expected):
         raise ValueError("Saved adapter tensor mismatch")
-
-    del trained_model
-    gc.collect()
-    torch.cuda.empty_cache()
 
     base = load_model(root)
     reloaded = PeftModel.from_pretrained(
@@ -243,7 +237,14 @@ def training_run(args):
     model.save_pretrained(adapter_path, safe_serialization=True)
     tok.save_pretrained(adapter_path)
     adapter_digest = sha((adapter_path / "adapter_model.safetensors").read_bytes())
-    adapter_tensor_count = test_saved_adapter(root, adapter_path, model)
+    # Free the entire trainable 8B model and optimizer before creating a
+    # fresh 4-bit base for save/reload; 16 GB cannot hold both copies.
+    state = {k: v.detach().cpu().clone()
+             for k, v in get_peft_model_state_dict(model).items()}
+    del model, optimizer, params, chosen, initial
+    gc.collect()
+    torch.cuda.empty_cache()
+    adapter_tensor_count = test_saved_adapter(root, adapter_path, state)
     report.update({
         "status": ("smoke_passed" if args.phase == "smoke" else
                    "trained_full_cohort" if len(seen) == len(rows["train"])
