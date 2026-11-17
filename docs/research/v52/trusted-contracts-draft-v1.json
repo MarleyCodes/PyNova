@@ -1,0 +1,820 @@
+{
+  "schema_version": "pynova_v52_trusted_source_contract_draft_v1",
+  "review_state": "draft_before_independent_gpu_preflight",
+  "task_selection_sha256": "1751ab45790a1eed6669011cb403433082c2fc28ce10e145b7f1ad0d0ffb2835",
+  "source_packet_manifest_sha256": "e01075ce958740ae517df664e4d7e009a8a756832d773e72d7435d4da10f76d1",
+  "source_packet_archive_sha256": "3be9450d01f10633d38d5b8ddadb0af6e60b2cdc0439476edc829a537352a70e",
+  "source_execution": false,
+  "candidate_execution": false,
+  "performance_benchmark": false,
+  "training_eligible": false,
+  "num_cases": 64,
+  "fixture_policy": {
+    "generator": "manual CPU torch.Generator seeded by case, transfer to target device",
+    "layout": "last_stride2 is made by slicing a backing tensor, not via .contiguous()",
+    "tensor_values": "pattern names interpreted ONLY by trusted fixture generator; case IDs/dtypes/shapes/seeds are immutable after freeze",
+    "nonfinite_included": true,
+    "empty_and_scalar_included": true,
+    "comparison": "provisional_per_dtype; final tolerances require review before candidate generation",
+    "input_mutation_allowed": false
+  },
+  "tasks": [
+    {
+      "task_id": "drkernel:6016",
+      "original_split": "train",
+      "source_reference_sha256": "a2bba6d09b34b8f7699a1595b5bd87c7def8113e4f411c5a08d476cabf7b76b9",
+      "constructor_args": [],
+      "semantics": "torch.tanh(torch.tanh(x))",
+      "output_dtype": "input",
+      "output_shape": "same_as_input",
+      "comparison_atol_rtol": {
+        "float32": [
+          2e-06,
+          2e-06
+        ],
+        "float16": [
+          0.002,
+          0.002
+        ],
+        "bfloat16": [
+          0.015625,
+          0.015625
+        ]
+      },
+      "cases": [
+        {
+          "case_id": "6016-01",
+          "dtype": "float32",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520261
+        },
+        {
+          "case_id": "6016-02",
+          "dtype": "float16",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520262
+        },
+        {
+          "case_id": "6016-03",
+          "dtype": "bfloat16",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520263
+        },
+        {
+          "case_id": "6016-04",
+          "dtype": "float32",
+          "shape": [
+            7
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520264
+        },
+        {
+          "case_id": "6016-05",
+          "dtype": "float16",
+          "shape": [
+            5,
+            7
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520265
+        },
+        {
+          "case_id": "6016-06",
+          "dtype": "bfloat16",
+          "shape": [
+            2,
+            3,
+            5
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520266
+        },
+        {
+          "case_id": "6016-07",
+          "dtype": "float32",
+          "shape": [
+            13
+          ],
+          "layout": "contiguous",
+          "pattern": "nonfinite",
+          "seed": 520267
+        },
+        {
+          "case_id": "6016-08",
+          "dtype": "float16",
+          "shape": [
+            4,
+            9
+          ],
+          "layout": "contiguous",
+          "pattern": "nonfinite",
+          "seed": 520268
+        },
+        {
+          "case_id": "6016-09",
+          "dtype": "bfloat16",
+          "shape": [
+            1,
+            17
+          ],
+          "layout": "last_stride2",
+          "pattern": "nonfinite",
+          "seed": 520269
+        },
+        {
+          "case_id": "6016-10",
+          "dtype": "float32",
+          "shape": [
+            0,
+            8
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520270
+        },
+        {
+          "case_id": "6016-11",
+          "dtype": "float16",
+          "shape": [],
+          "layout": "contiguous",
+          "pattern": "threshold_edges",
+          "seed": 520271
+        },
+        {
+          "case_id": "6016-12",
+          "dtype": "bfloat16",
+          "shape": [
+            1,
+            1
+          ],
+          "layout": "contiguous",
+          "pattern": "extreme",
+          "seed": 520272
+        },
+        {
+          "case_id": "6016-13",
+          "dtype": "float32",
+          "shape": [
+            2,
+            3,
+            4
+          ],
+          "layout": "contiguous",
+          "pattern": "extreme",
+          "seed": 520273
+        },
+        {
+          "case_id": "6016-14",
+          "dtype": "float16",
+          "shape": [
+            8,
+            0
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520274
+        },
+        {
+          "case_id": "6016-15",
+          "dtype": "bfloat16",
+          "shape": [
+            3,
+            0
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520275
+        },
+        {
+          "case_id": "6016-16",
+          "dtype": "float32",
+          "shape": [
+            1024
+          ],
+          "layout": "last_stride2",
+          "pattern": "normal",
+          "seed": 520276
+        }
+      ]
+    },
+    {
+      "task_id": "drkernel:8430",
+      "original_split": "train",
+      "source_reference_sha256": "8264bd9606002b4b86aeea5cba961121a877fdb5ea43ee616f37e73e7d50d793",
+      "constructor_args": [
+        0.5,
+        0.0
+      ],
+      "semantics": "z=torch.sub(x,0.5); torch.where(z>0.0,z,torch.zeros_like(z))",
+      "output_dtype": "input",
+      "output_shape": "same_as_input",
+      "comparison_atol_rtol": {
+        "float32": [
+          0,
+          0
+        ],
+        "float16": [
+          0,
+          0
+        ],
+        "bfloat16": [
+          0,
+          0
+        ]
+      },
+      "cases": [
+        {
+          "case_id": "8430-01",
+          "dtype": "float32",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520361
+        },
+        {
+          "case_id": "8430-02",
+          "dtype": "float16",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520362
+        },
+        {
+          "case_id": "8430-03",
+          "dtype": "bfloat16",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520363
+        },
+        {
+          "case_id": "8430-04",
+          "dtype": "float32",
+          "shape": [
+            7
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520364
+        },
+        {
+          "case_id": "8430-05",
+          "dtype": "float16",
+          "shape": [
+            5,
+            7
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520365
+        },
+        {
+          "case_id": "8430-06",
+          "dtype": "bfloat16",
+          "shape": [
+            2,
+            3,
+            5
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520366
+        },
+        {
+          "case_id": "8430-07",
+          "dtype": "float32",
+          "shape": [
+            13
+          ],
+          "layout": "contiguous",
+          "pattern": "nonfinite",
+          "seed": 520367
+        },
+        {
+          "case_id": "8430-08",
+          "dtype": "float16",
+          "shape": [
+            4,
+            9
+          ],
+          "layout": "contiguous",
+          "pattern": "nonfinite",
+          "seed": 520368
+        },
+        {
+          "case_id": "8430-09",
+          "dtype": "bfloat16",
+          "shape": [
+            1,
+            17
+          ],
+          "layout": "last_stride2",
+          "pattern": "nonfinite",
+          "seed": 520369
+        },
+        {
+          "case_id": "8430-10",
+          "dtype": "float32",
+          "shape": [
+            0,
+            8
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520370
+        },
+        {
+          "case_id": "8430-11",
+          "dtype": "float16",
+          "shape": [],
+          "layout": "contiguous",
+          "pattern": "threshold_edges",
+          "seed": 520371
+        },
+        {
+          "case_id": "8430-12",
+          "dtype": "bfloat16",
+          "shape": [
+            1,
+            1
+          ],
+          "layout": "contiguous",
+          "pattern": "extreme",
+          "seed": 520372
+        },
+        {
+          "case_id": "8430-13",
+          "dtype": "float32",
+          "shape": [
+            2,
+            3,
+            4
+          ],
+          "layout": "contiguous",
+          "pattern": "extreme",
+          "seed": 520373
+        },
+        {
+          "case_id": "8430-14",
+          "dtype": "float16",
+          "shape": [
+            8,
+            0
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520374
+        },
+        {
+          "case_id": "8430-15",
+          "dtype": "bfloat16",
+          "shape": [
+            3,
+            0
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520375
+        },
+        {
+          "case_id": "8430-16",
+          "dtype": "float32",
+          "shape": [
+            1024
+          ],
+          "layout": "last_stride2",
+          "pattern": "normal",
+          "seed": 520376
+        }
+      ]
+    },
+    {
+      "task_id": "drkernel:7968",
+      "original_split": "train",
+      "source_reference_sha256": "81e4b52d4eeece4c8616029c5ca6c7512d2e6afcef3824856b1a68ba35f4689f",
+      "constructor_args": [
+        128,
+        0.5,
+        0.8
+      ],
+      "semantics": "z=torch.clamp_min(x,0.5); torch.logical_and(z>0.5,z<0.8)",
+      "output_dtype": "bool",
+      "output_shape": "same_as_input",
+      "comparison_atol_rtol": {
+        "float32": [
+          0,
+          0
+        ],
+        "float16": [
+          0,
+          0
+        ],
+        "bfloat16": [
+          0,
+          0
+        ]
+      },
+      "cases": [
+        {
+          "case_id": "7968-01",
+          "dtype": "float32",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520461
+        },
+        {
+          "case_id": "7968-02",
+          "dtype": "float16",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520462
+        },
+        {
+          "case_id": "7968-03",
+          "dtype": "bfloat16",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520463
+        },
+        {
+          "case_id": "7968-04",
+          "dtype": "float32",
+          "shape": [
+            7
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520464
+        },
+        {
+          "case_id": "7968-05",
+          "dtype": "float16",
+          "shape": [
+            5,
+            7
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520465
+        },
+        {
+          "case_id": "7968-06",
+          "dtype": "bfloat16",
+          "shape": [
+            2,
+            3,
+            5
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520466
+        },
+        {
+          "case_id": "7968-07",
+          "dtype": "float32",
+          "shape": [
+            13
+          ],
+          "layout": "contiguous",
+          "pattern": "nonfinite",
+          "seed": 520467
+        },
+        {
+          "case_id": "7968-08",
+          "dtype": "float16",
+          "shape": [
+            4,
+            9
+          ],
+          "layout": "contiguous",
+          "pattern": "nonfinite",
+          "seed": 520468
+        },
+        {
+          "case_id": "7968-09",
+          "dtype": "bfloat16",
+          "shape": [
+            1,
+            17
+          ],
+          "layout": "last_stride2",
+          "pattern": "nonfinite",
+          "seed": 520469
+        },
+        {
+          "case_id": "7968-10",
+          "dtype": "float32",
+          "shape": [
+            0,
+            8
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520470
+        },
+        {
+          "case_id": "7968-11",
+          "dtype": "float16",
+          "shape": [],
+          "layout": "contiguous",
+          "pattern": "threshold_edges",
+          "seed": 520471
+        },
+        {
+          "case_id": "7968-12",
+          "dtype": "bfloat16",
+          "shape": [
+            1,
+            1
+          ],
+          "layout": "contiguous",
+          "pattern": "extreme",
+          "seed": 520472
+        },
+        {
+          "case_id": "7968-13",
+          "dtype": "float32",
+          "shape": [
+            2,
+            3,
+            4
+          ],
+          "layout": "contiguous",
+          "pattern": "extreme",
+          "seed": 520473
+        },
+        {
+          "case_id": "7968-14",
+          "dtype": "float16",
+          "shape": [
+            8,
+            0
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520474
+        },
+        {
+          "case_id": "7968-15",
+          "dtype": "bfloat16",
+          "shape": [
+            3,
+            0
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520475
+        },
+        {
+          "case_id": "7968-16",
+          "dtype": "float32",
+          "shape": [
+            1024
+          ],
+          "layout": "last_stride2",
+          "pattern": "normal",
+          "seed": 520476
+        }
+      ]
+    },
+    {
+      "task_id": "drkernel:270",
+      "original_split": "train",
+      "source_reference_sha256": "f52f050f2cec2dab7260d1da2119766010f47b3c72b6fd8b75ab79a64d78799f",
+      "constructor_args": [
+        128
+      ],
+      "semantics": "torch.relu(torch.nn.functional.gelu(x,approximate='none'))",
+      "output_dtype": "input",
+      "output_shape": "same_as_input",
+      "comparison_atol_rtol": {
+        "float32": [
+          3e-06,
+          3e-06
+        ],
+        "float16": [
+          0.002,
+          0.002
+        ],
+        "bfloat16": [
+          0.015625,
+          0.015625
+        ]
+      },
+      "cases": [
+        {
+          "case_id": "270-01",
+          "dtype": "float32",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520561
+        },
+        {
+          "case_id": "270-02",
+          "dtype": "float16",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520562
+        },
+        {
+          "case_id": "270-03",
+          "dtype": "bfloat16",
+          "shape": [
+            64,
+            128
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520563
+        },
+        {
+          "case_id": "270-04",
+          "dtype": "float32",
+          "shape": [
+            7
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520564
+        },
+        {
+          "case_id": "270-05",
+          "dtype": "float16",
+          "shape": [
+            5,
+            7
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520565
+        },
+        {
+          "case_id": "270-06",
+          "dtype": "bfloat16",
+          "shape": [
+            2,
+            3,
+            5
+          ],
+          "layout": "last_stride2",
+          "pattern": "threshold_edges",
+          "seed": 520566
+        },
+        {
+          "case_id": "270-07",
+          "dtype": "float32",
+          "shape": [
+            13
+          ],
+          "layout": "contiguous",
+          "pattern": "nonfinite",
+          "seed": 520567
+        },
+        {
+          "case_id": "270-08",
+          "dtype": "float16",
+          "shape": [
+            4,
+            9
+          ],
+          "layout": "contiguous",
+          "pattern": "nonfinite",
+          "seed": 520568
+        },
+        {
+          "case_id": "270-09",
+          "dtype": "bfloat16",
+          "shape": [
+            1,
+            17
+          ],
+          "layout": "last_stride2",
+          "pattern": "nonfinite",
+          "seed": 520569
+        },
+        {
+          "case_id": "270-10",
+          "dtype": "float32",
+          "shape": [
+            0,
+            8
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520570
+        },
+        {
+          "case_id": "270-11",
+          "dtype": "float16",
+          "shape": [],
+          "layout": "contiguous",
+          "pattern": "threshold_edges",
+          "seed": 520571
+        },
+        {
+          "case_id": "270-12",
+          "dtype": "bfloat16",
+          "shape": [
+            1,
+            1
+          ],
+          "layout": "contiguous",
+          "pattern": "extreme",
+          "seed": 520572
+        },
+        {
+          "case_id": "270-13",
+          "dtype": "float32",
+          "shape": [
+            2,
+            3,
+            4
+          ],
+          "layout": "contiguous",
+          "pattern": "extreme",
+          "seed": 520573
+        },
+        {
+          "case_id": "270-14",
+          "dtype": "float16",
+          "shape": [
+            8,
+            0
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520574
+        },
+        {
+          "case_id": "270-15",
+          "dtype": "bfloat16",
+          "shape": [
+            3,
+            0
+          ],
+          "layout": "contiguous",
+          "pattern": "normal",
+          "seed": 520575
+        },
+        {
+          "case_id": "270-16",
+          "dtype": "float32",
+          "shape": [
+            1024
+          ],
+          "layout": "last_stride2",
+          "pattern": "normal",
+          "seed": 520576
+        }
+      ]
+    }
+  ]
+}
