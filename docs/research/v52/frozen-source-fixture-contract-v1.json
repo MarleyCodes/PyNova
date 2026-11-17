@@ -1,0 +1,221 @@
+{
+  "benchmark_executed": false,
+  "candidate_executed": false,
+  "candidate_execution_authorized": false,
+  "candidate_generated": false,
+  "cases_per_task": 16,
+  "comparison_policy": {
+    "bool": "exact logical equality",
+    "floating": "finite abs(actual-reference) <= atol + rtol*abs(reference)",
+    "floating_atol_rtol": {
+      "drkernel:270": {
+        "bfloat16": [
+          0.015625,
+          0.015625
+        ],
+        "float16": [
+          0.002,
+          0.002
+        ],
+        "float32": [
+          3e-06,
+          3e-06
+        ]
+      },
+      "drkernel:6016": {
+        "bfloat16": [
+          0.015625,
+          0.015625
+        ],
+        "float16": [
+          0.002,
+          0.002
+        ],
+        "float32": [
+          2e-06,
+          2e-06
+        ]
+      },
+      "drkernel:7968": {
+        "bfloat16": [
+          0,
+          0
+        ],
+        "float16": [
+          0,
+          0
+        ],
+        "float32": [
+          0,
+          0
+        ]
+      },
+      "drkernel:8430": {
+        "bfloat16": [
+          0,
+          0
+        ],
+        "float16": [
+          0,
+          0
+        ],
+        "float32": [
+          0,
+          0
+        ]
+      }
+    },
+    "nan_mask": "exact equality",
+    "negative_inf_mask": "exact equality",
+    "nonfinite_checks_not_relaxed_by_tolerance": true,
+    "positive_inf_mask": "exact equality",
+    "reference": "same-device CUDA trusted PyTorch output",
+    "require_exact_output_structure_dtype_shape_device": true,
+    "require_no_input_mutation": true,
+    "signed_zero": "sign bit not constrained by this v1 comparator"
+  },
+  "constructor_args_by_task": {
+    "drkernel:270": [
+      128
+    ],
+    "drkernel:6016": [],
+    "drkernel:7968": [
+      128,
+      0.5,
+      0.8
+    ],
+    "drkernel:8430": [
+      0.5,
+      0.0
+    ]
+  },
+  "contract_frozen": true,
+  "draft_spec_unchanged": true,
+  "evaluator_implementation_and_isolated_approval_separate": true,
+  "fixed_case_ids": [
+    "6016-01",
+    "6016-02",
+    "6016-03",
+    "6016-04",
+    "6016-05",
+    "6016-06",
+    "6016-07",
+    "6016-08",
+    "6016-09",
+    "6016-10",
+    "6016-11",
+    "6016-12",
+    "6016-13",
+    "6016-14",
+    "6016-15",
+    "6016-16",
+    "8430-01",
+    "8430-02",
+    "8430-03",
+    "8430-04",
+    "8430-05",
+    "8430-06",
+    "8430-07",
+    "8430-08",
+    "8430-09",
+    "8430-10",
+    "8430-11",
+    "8430-12",
+    "8430-13",
+    "8430-14",
+    "8430-15",
+    "8430-16",
+    "7968-01",
+    "7968-02",
+    "7968-03",
+    "7968-04",
+    "7968-05",
+    "7968-06",
+    "7968-07",
+    "7968-08",
+    "7968-09",
+    "7968-10",
+    "7968-11",
+    "7968-12",
+    "7968-13",
+    "7968-14",
+    "7968-15",
+    "7968-16",
+    "270-01",
+    "270-02",
+    "270-03",
+    "270-04",
+    "270-05",
+    "270-06",
+    "270-07",
+    "270-08",
+    "270-09",
+    "270-10",
+    "270-11",
+    "270-12",
+    "270-13",
+    "270-14",
+    "270-15",
+    "270-16"
+  ],
+  "n_fixed_cases": 64,
+  "negative_control_evidence": {
+    "drkernel:270": {
+      "approximate_tanh_gelu": 4,
+      "gelu_omitted": 10
+    },
+    "drkernel:6016": {
+      "single_tanh": 13
+    },
+    "drkernel:7968": {
+      "inclusive_thresholds": 8
+    },
+    "drkernel:8430": {
+      "subtraction_omitted": 10
+    }
+  },
+  "negative_controls_are_not_completeness_proof": true,
+  "numerical_sensitivity_report_sha256": "7edd6f317859e7a91b7d14b6314f3ed8169ded68632d4bcf5f6845eea4d93d6d",
+  "oracle": {
+    "authoritative_device": "cuda",
+    "compute_capability": [
+      12,
+      0
+    ],
+    "exception_case": {
+      "case_id": "270-07",
+      "cpu_cuda_divergence_is_not_candidate_failure": true,
+      "diagnostic_cpu_output": "nan",
+      "expected_cuda_output": "+inf",
+      "input": "positive_inf_float32"
+    },
+    "framework": "torch",
+    "gpu": "NVIDIA GeForce RTX 5080",
+    "implementation": "trusted handwritten PyTorch operations only",
+    "source_code_imported_or_executed": false,
+    "torch_build": "2.7.1+cu128"
+  },
+  "original_draft_contract_sha256": "8921d89088b88b5a17c5d8488febbb1d53f6bae653df08d1bb4b0d5dc04e1ec8",
+  "reference_source_executed": false,
+  "schema_version": "pynova_v52_frozen_cuda_source_fixture_contract_v1",
+  "selection_origin": "train_only_v52_twelve_task_cohort",
+  "sft_training_eligible": false,
+  "source_packet_sha256": "3be9450d01f10633d38d5b8ddadb0af6e60b2cdc0439476edc829a537352a70e",
+  "source_sha256_by_task": {
+    "drkernel:270": "f52f050f2cec2dab7260d1da2119766010f47b3c72b6fd8b75ab79a64d78799f",
+    "drkernel:6016": "a2bba6d09b34b8f7699a1595b5bd87c7def8113e4f411c5a08d476cabf7b76b9",
+    "drkernel:7968": "81e4b52d4eeece4c8616029c5ca6c7512d2e6afcef3824856b1a68ba35f4689f",
+    "drkernel:8430": "8264bd9606002b4b86aeea5cba961121a877fdb5ea43ee616f37e73e7d50d793"
+  },
+  "status": "source_fixture_and_comparator_policy_frozen",
+  "task_ids": [
+    "drkernel:6016",
+    "drkernel:8430",
+    "drkernel:7968",
+    "drkernel:270"
+  ],
+  "trusted_gpu_replay_events_reconciled": 64,
+  "trusted_oracle_gpu_events_sha256": "86001445c634bb5f3f297aabe844ce6306aae7c5ef1ce0a23e0ce1ab77fa0683",
+  "trusted_oracle_gpu_manifest_sha256": "a9c1e9f5a77820c0ae57acc7a7023f10db6dd438d297a4ed4f882f15fac84aeb",
+  "trusted_oracle_gpu_summary_sha256": "a1294ed93fc8fac5d1c3827cd1b1311380df95bf6547619491f800799ecdcc80"
+}
