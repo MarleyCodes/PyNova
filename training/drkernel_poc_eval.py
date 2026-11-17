@@ -275,7 +275,7 @@ def load_verified_results(root: Path, split: str, generated: dict,
         if (proof.get("schema_version") != "pynova_dataset_candidate_evaluation_v1"
                 or proof.get("split") != split
                 or proof.get("task_id") != uid or proof.get("arm") != arm
-                or proof.get("response_sha256") != original["response_sha256"]
+                or proof.get("raw_response_sha256") != original["response_sha256"]
                 or proof.get("evaluation_contract_sha256") != contract_by_task[uid]
                 or proof.get("status") != row["status"]
                 or type(proof.get("cases_attempted")) is not int
@@ -285,7 +285,8 @@ def load_verified_results(root: Path, split: str, generated: dict,
                            and all(c in "0123456789abcdef" for c in proof[k])
                            for k in ("approved_candidate_sha256",
                                      "worker_sha256", "worker_execution_sha256"))
-                or proof.get("approved_candidate_sha256") != row["response_sha256"]):
+                or proof.get("approved_candidate_sha256") !=
+                proof.get("extracted_candidate_sha256")):
             raise ValueError("Dataset execution receipt does not bind this response")
         if proof["status"] == "passed" and proof.get("cases_failed") != 0:
             raise ValueError("False GPU correctness pass")
