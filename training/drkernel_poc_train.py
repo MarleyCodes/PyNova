@@ -245,7 +245,7 @@ def training_run(args):
     # fresh 4-bit base for save/reload; 16 GB cannot hold both copies.
     state = {k: v.detach().cpu().clone()
              for k, v in get_peft_model_state_dict(model).items()}
-    del model, optimizer, params, chosen, initial
+    del model, optimizer, params, chosen, initial, value, ids, labels
     gc.collect()
     torch.cuda.empty_cache()
     adapter_tensor_count = test_saved_adapter(root, adapter_path, state)
