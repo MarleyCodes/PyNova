@@ -6,12 +6,16 @@ on:
       - 'autokernel/v52_trusted_oracle_preflight.py'
       - 'docs/research/v52/**'
       - 'tests/test_v52_trusted_oracle_preflight.py'
+      - 'tests/test_v52_preflight_receipt_audit.py'
+      - 'autokernel/v52_preflight_receipt_audit.py'
       - '.github/workflows/v52-trusted-contracts-cpu.yml'
   pull_request:
     paths:
       - 'autokernel/v52_trusted_oracle_preflight.py'
       - 'docs/research/v52/**'
       - 'tests/test_v52_trusted_oracle_preflight.py'
+      - 'tests/test_v52_preflight_receipt_audit.py'
+      - 'autokernel/v52_preflight_receipt_audit.py'
       - '.github/workflows/v52-trusted-contracts-cpu.yml'
 
 jobs:
@@ -27,6 +31,6 @@ jobs:
       - name: Install lightweight CPU-only test dependencies
         run: python -m pip install pytest
       - name: Validate trusted draft metadata, provenance, and fail-closed behavior
-        run: python -m pytest -q tests/test_v52_trusted_oracle_preflight.py
+        run: python -m pytest -q tests/test_v52_trusted_oracle_preflight.py tests/test_v52_preflight_receipt_audit.py
       - name: Check Python compilation
-        run: python -m py_compile autokernel/v52_trusted_oracle_preflight.py tests/test_v52_trusted_oracle_preflight.py
+        run: python -m py_compile autokernel/v52_trusted_oracle_preflight.py autokernel/v52_preflight_receipt_audit.py tests/test_v52_trusted_oracle_preflight.py tests/test_v52_preflight_receipt_audit.py
