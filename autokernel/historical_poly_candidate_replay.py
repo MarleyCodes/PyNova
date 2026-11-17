@@ -385,8 +385,7 @@ def execute(output, acknowledge=False, timeout=180):
     confirm_image()
     if (output/"execution").exists() or (output/"execution").is_symlink():
         raise ValueError("Replay already attempted; preserve existing evidence")
-    selected,_,_=load_selection(output/"staged") if False else (
-        load_staged_selection(output/"staged"/"selected-raw.jsonl"))
+    selected, _, _ = load_staged_selection(output/"staged"/"selected-raw.jsonl")
     result_dir=output/"execution"
     result_dir.mkdir()
     manifest=dict(version=VERSION,plan_sha256=sha(regular(output/"plan.json")),
@@ -458,9 +457,9 @@ def load_staged_selection(path):
         raise ValueError("Staged historical source selection changed")
     from .historical_poly_inputs import EXACT_ROWS, error_anchors
     records=[]
-    for line_no, (expected_line,dtype,stride,n,seed) in enumerate(EXACT_ROWS):
-        pass
     rows=raw.splitlines(keepends=True)
+    if len(rows) != 6:
+        raise ValueError("Unexpected historical row count")
     for i,(line_no,dtype,stride,n,seed) in enumerate(EXACT_ROWS):
         row=json.loads(rows[i])
         if (row["dtype"],row["stride"],row["n"],row["seed"],row["pattern"])!=(
