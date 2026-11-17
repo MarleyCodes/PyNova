@@ -1,0 +1,17 @@
+{
+  "version": "pynova_poly_staged_rounding_repair_validation_v1",
+  "scope": "87 prespecified diagnostic cases",
+  "cases_completed": 87,
+  "failed_cases": 0,
+  "above_tolerance_elements": 0,
+  "bitwise_different_elements": 0,
+  "status": "correctness_passed",
+  "candidate_executed_in_pinned_image": true,
+  "historical_replay_first_six_count": 6,
+  "contract_sha256": "f92fae84a4335748491ae4939adb4c4b74403c22128ba94b78cd95f94c251707",
+  "events_sha256": "0a8af90ba982c53e7c842ff6f66c92bfe4ce0b07f2ffed6974d84c2b430ffbe0",
+  "mismatches_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "manifest_sha256": "a8f6a7b4c272ec2a4fff2b165a2149d23e98628a448585000eb282a573a9b832",
+  "benchmark_executed": false,
+  "training_eligible": false
+}

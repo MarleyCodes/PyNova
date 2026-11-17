@@ -1,0 +1,76 @@
+{
+  "version": "pynova_poly_staged_rounding_repair_contract_v1",
+  "purpose": "Test handwritten semantics-preserving Triton repair versus eager PyTorch without benchmarking or training",
+  "source_reference": "x*x+2*x+1 evaluated as four target-dtype tensor operations (square, 2*x, subtotal, +1)",
+  "source_repair_hypothesis": "tl.float32 arithmetic with explicit target-dtype rounding after each eager node; CUDA launch enable_fp_fusion=False",
+  "historical_candidate_sha256": "11b08710a6928c2330ad9883fa00dd3652414c037f6fac8d5b0865dfdd68f3da",
+  "historical_replay_commit": "3a79645cc8de74ca16254503f697fce74e275953",
+  "historical_replay_failures": [
+    3,
+    5240,
+    2,
+    1,
+    1,
+    1
+  ],
+  "historical_replay_input_sha256": [
+    "f43d68727846bdc3bc0e9d7bd7dff6225dc2832dabde7b7b81a235ccb33ac8d8",
+    "583c70ff11c35635e6acf5f5a436df33b9f54a06fd4dc757c628af48668b655f",
+    "e8f30fa095d997b6354de8ee7d77110d346d44cba44bea078c21c3ab59239a0f",
+    "aa0cb6dd8e633cad70ff35ef9752a6edfadc87078ef2d013299a6003ecddbe74",
+    "c5b1eea1518bea28d33a4c9399fe58d6642eab147616ec61964f649a4a03f835",
+    "db6779136c00542b46a874271a3634570a318c88c6b807eec809ba25f4ce5131"
+  ],
+  "historical_selected_raw_sha256": "669a3fe379db31e0171ecc483442ecd342ee45578b1d03ff38d43b1f65e90223",
+  "crossed_spec_sha256": "dcdfeee45427032f0b12955d2868f605c56ada7b7009bfb3229aedb2f65b786a",
+  "crossed_cases": 81,
+  "historical_cases": 6,
+  "total_cases": 87,
+  "dtypes": [
+    "float32",
+    "float16",
+    "bfloat16"
+  ],
+  "strides": [
+    1,
+    2,
+    3
+  ],
+  "patterns": [
+    "random",
+    "large50",
+    "overflow_boundary",
+    "historical_large"
+  ],
+  "crossed_sizes": [
+    257,
+    1023,
+    4097
+  ],
+  "tolerances": {
+    "float32": {
+      "atol": 0.00001,
+      "rtol": 0.00001
+    },
+    "float16": {
+      "atol": 0.02,
+      "rtol": 0.002
+    },
+    "bfloat16": {
+      "atol": 0.05,
+      "rtol": 0.01
+    }
+  },
+  "execution": "independent, bounded, pinned Docker reference and repair containers with identical input SHA evidence",
+  "success": "All 87 cases complete, every input agrees between workers, no input mutation, verified Triton launches, zero above-tolerance discrepancies, no infrastructure failures",
+  "strict_bitwise_policy": "Report bitwise mismatches separately; do not substitute bitwise equality for tolerance unless explicitly designated",
+  "approval": "Fresh personal exact-source and exact-worker/controller approval required after preparation; no automatic candidate execution",
+  "benchmark_enabled": false,
+  "training_eligible": false,
+  "limitations": [
+    "This is a diagnostic post-selection suite, not an unbiased holdout",
+    "No benchmark before full correctness acceptance",
+    "Docker GPU containers are not hostile-code security VMs",
+    "Source-level explicit casts do not by themselves prove actual GPU rounding until validation"
+  ]
+}
