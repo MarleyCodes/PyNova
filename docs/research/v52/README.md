@@ -91,6 +91,53 @@ python -m autokernel.v52_preflight_receipt_audit \
 
 **Before freezing a candidate-verification contract:** explicitly inspect per-case numerical outputs and tolerance specifications, particularly FP16/BF16 repeated `tanh`, default-`gelu`, and exact threshold boundary behavior. The current trusted preflight re-executes the **same handwritten reference** twice; this detects nondeterminism, *not* reference-implementation errors. Contract freeze must be separately versioned and signed off after reviewing these limitations; no candidate evaluation is authorized merely by a passing preflight.
 
+## v52 CUDA-specific source-fixture freeze gate
+
+The 2026-11-17 numerical sensitivity review on RTX 5080 identified one
+CPU-vs-CUDA exception only: case \`270-07\` contains float32 \`+inf\`; the
+handwritten PyTorch GELU→ReLU oracle outputs \`NaN\` on CPU, and \`+inf\` on CUDA.
+Both results were reproduced with PyTorch \`2.7.1+cu128\`. Finite numerical
+CPU/CUDA comparisons remained within the draft's per-dtype tolerances. This
+does **not** indicate an incorrect generated GPU kernel. The CUDA PyTorch
+output is authoritative for the GPU-specific contract; CPU is advisory.
+
+The sensitivity review also showed per-suite detection of the five handwritten
+mutants, with respectively \`13/16\` (omit second tanh), \`10/16\` (omit subtraction),
+\`8/16\` (inclusive threshold), \`10/16\` (omit GELU), \`4/16\` (approximate tanh GELU)
+cases detecting differences. These are not general correctness coverage rates.
+
+Original sensitivity report remains operator-local; it is pinned by SHA-256:
+\`7edd6f317859e7a91b7d14b6314f3ed8169ded68632d4bcf5f6845eea4d93d6d\`.
+The new fail-closed \`autokernel.v52_contract_freeze_gate\` audits the original
+GPU preflight receipt, validates all 64 case identities and sensitivity results,
+re-executes the *handwritten trusted* CUDA oracle for 64/64 stored input/output
+SHA-256 matches, and explicitly rechecks GELU \`+inf\`. It writes a
+**new versioned freeze attestation**, leaving the original draft and all 64
+fixtures byte-identical.
+
+After fast-forwarding the v52 worktree, run:
+
+\`\`\`bash
+cd ~/projects/pynova-v52-contracts
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+python -m pytest -q tests/test_v52_trusted_oracle_preflight.py \
+  tests/test_v52_preflight_receipt_audit.py tests/test_v52_contract_freeze_gate.py
+python -m autokernel.v52_contract_freeze_gate \
+  --contracts docs/research/v52/trusted-contracts-draft-v1.json \
+  --packet ~/projects/pynova-evaluations/v52-dataset-contract-handoff.zip \
+  --evidence ~/projects/pynova-evaluations/v52-preflight-evidence/rtx5080-20261117T120532144824852Z \
+  --sensitivity ~/projects/pynova-evaluations/v52-preflight-evidence/numerical-sensitivity-20261117T141847217697Z.json \
+  --output docs/research/v52/frozen-source-fixture-contract-v1.json
+\`\`\`
+
+**This attestation freezes *source fixtures and GPU comparison policy* only.**
+The generated-candidate evaluation path remains a separate security boundary:
+nothing in this work authorizes executing generated code, benchmarks, or SFT
+positives. Before approving a future candidate, a strict isolated GPU verifier
+must read the frozen attestation and independently check the exact submitted
+candidate hash with explicit manual approval. The freeze does not replace
+that verifier. Future corrections require a v2, never rewriting v1.
+
 ## Safety / evidence boundaries
 
 - **No original untrusted Python code or generated candidate code executed**.
