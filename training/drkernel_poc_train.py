@@ -146,7 +146,9 @@ def training_run(args):
     if args.output.exists() or args.output.is_symlink() or not args.output.parent.is_dir():
         raise ValueError("Output must be a new immutable run directory")
 
-    audit, rows = load(args.dataset, require_budget=True)
+    audit, rows = load(args.dataset, require_budget=not args.feasibility)
+    if args.feasibility and audit["schema_version"] != "pynova_modelnew_correctness_sft_delivery_v1":
+        raise ValueError("--feasibility is only for Dataset PR53's fixed 1/1/2 cohort")
     root, config = snapshot_path()
     tok = tokenizer_for(root)
     encoded = prepare_examples(tok, rows["train"], args.max_tokens)
@@ -168,6 +170,8 @@ def training_run(args):
         "model_architecture": config.model_type,
         "dataset_manifest_sha256": audit["manifest_sha256"],
         "dataset_splits_sha256": audit["split_sha256"],
+        "feasibility_only": bool(args.feasibility),
+        "not_evidence_of_generalizable_improvement": bool(args.feasibility),
         "data_verified_train_receipt_count": audit["verified_train_receipts_recorded"],
         "configured_optimizer_steps": steps,
         "accumulation": accumulation,
@@ -284,6 +288,8 @@ def main(argv=None):
     p.add_argument("--steps", type=int, default=50)
     p.add_argument("--accum", type=int, default=2)
     p.add_argument("--lr", type=float, default=1e-4)
+    p.add_argument("--feasibility", action="store_true",
+                   help="Allow only Dataset PR53 fixed 1/1/2 diagnostic, never the full POC claim")
     a = p.parse_args(argv)
     if a.phase == "audit":
         info, _ = load(a.dataset, require_budget=False)
