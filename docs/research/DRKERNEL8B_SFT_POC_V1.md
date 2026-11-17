@@ -191,6 +191,34 @@ python -m py_compile training/drkernel_poc_contract.py \
 python -m pip check
 ```
 
+## Real model smoke possible before Dataset examples exist
+
+`training.drkernel_poc_smoke` uses a deliberately synthetic, handwritten
+Triton/PyTorch **text-only** training pair to exercise the **actual pinned
+DrKernel-8B checkpoint** and exact prompt-B Qwen3 chat template. It verifies
+full assistant-target masking, complete tokenization, a real 1-step QLoRA
+update, adapter safetensors save and **fresh** 4-bit base + adapter reload.
+The Python snippet is never executed; **no Dataset example is claimed**
+and its adapter is unsuitable for the before/after POC comparison.
+
+After setting up the separate worktree and passing CPU tests:
+
+```bash
+cd ~/projects/pynova-drkernel8b-poc
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+python -m training.drkernel_poc_smoke \
+  --check-only --output /tmp/pynova-drkernel-smoke-check
+mkdir -p experiments/drkernel-sft-poc
+python -m training.drkernel_poc_smoke \
+  --output "experiments/drkernel-sft-poc/synthetic-smoke-$(date -u +%Y%m%dT%H%M%S%NZ)"
+```
+
+If the checkpoint is not present locally at pinned revision, this refuses
+offline rather than silently downloading/migrating another checkpoint.
+If the Qwen3 chat template changes the assistant prefix or an example
+exceeds the full-token limit, it fails rather than dropping labels.
+This is **model plumbing only**, never capability evidence.
+
 ## Once Dataset delivers a verified cohort
 
 Set `DATASET` to the **actual** local Dataset-owned package directory.
