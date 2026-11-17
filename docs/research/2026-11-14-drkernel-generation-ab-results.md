@@ -260,3 +260,50 @@ From the PR #39 worktree after fetching the latest branch:
 The analyzer checks output hashes, per-task identities, manifest model/revision and summary totals; computes counts of both-pass/A-only/B-only/neither, exact two-sided paired McNemar/binomial p, and paired task bootstrap CI for the B-A structural-pass percentage-point difference, including quartile and randomized first-arm stratification. It never imports a generated candidate or produces a training reward.
 
 **Next research step:** With prompt B frozen as the stronger *structural* generator, use verified evidence from the separate GPU Verification PR #40/#41 track to determine whether its outputs actually preserve semantics and improve performance. Do not import these AST-only outputs as SFT positives or use the structural rate as an RL reward. Preserve A as a matched, frozen comparator and never bypass independent source approval or evidence contracts.
+
+
+## v52 frozen four-source generation-only milestone (2026-11-17)
+
+The independent Dataset source-fixture freeze is published on PR #49 (commit
+`98e43ce`), covering train-only sources `drkernel:6016`, `8430`, `7968`,
+and `270`. Its immutable frozen source-fixture receipt SHA-256 is
+`33b85b8b314c74b8237010c039cc29c36b7e5d6d7f99578c5f263ed4613c1e2a`.
+The 64-case trusted CUDA fixture replay passed, including explicitly accepted
+CPU/CUDA GELU exceptional-case divergence at `270-07` for `+Inf`. **This
+freeze does not approve GPU candidate execution, benchmark results or SFT.**
+
+Training provides `training/v52_frozen_four_generate.py`: a new
+**generation-only, inert-text** four-task pilot, separate from the original
+v47 256-pair A/B study and from Dataset's original four-pair pilot. It verifies
+the exact frozen receipt, twelve-source handoff ZIP, all four train-only source
+byte hashes and the previous prompt B text before loading
+`hkust-nlp/drkernel-8b` at pinned revision
+`990fe42cd4970686b50d9e84f25043270618ed7f`, using the original NF4,
+bfloat16 compute and greedy decoding. It emits a fresh hash-identified
+`manifest.json`, four original `prompts/*.txt`, inert
+`responses/*.txt`, `results.jsonl` and a summary, without importing or
+running the original source or candidate code. The AST-only status is
+**structural, not correctness**.
+
+Operator WSL procedure (once the frozen receipt is visible locally):
+
+```bash
+cd ~/projects/pynova-sft39
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+git pull --ff-only
+python -m pytest -q tests/test_v52_frozen_four_generate.py
+python -m training.v52_frozen_four_generate \
+  --freeze ~/projects/pynova-v52-contracts/docs/research/v52/frozen-source-fixture-contract-v1.json \
+  --packet ~/projects/pynova-evaluations/v52-dataset-contract-handoff.zip \
+  --check-only
+
+mkdir -p experiments/v52-frozen-four-generations
+python -m training.v52_frozen_four_generate \
+  --freeze ~/projects/pynova-v52-contracts/docs/research/v52/frozen-source-fixture-contract-v1.json \
+  --packet ~/projects/pynova-evaluations/v52-dataset-contract-handoff.zip \
+  --output experiments/v52-frozen-four-generations/run-$(date -u +%Y%m%dT%H%M%S%NZ)
+```
+
+No generated Python is permitted to execute here. After review, the exact
+candidate text hashes can be proposed for separate Dataset isolated GPU
+verification and manual approval. Zero SFT labels exist until then.
