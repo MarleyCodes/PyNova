@@ -165,3 +165,64 @@ def test_historical_correctness_source_is_not_modified_or_imported():
     assert previous["benchmark_executed"] is False
     candidate=b.regular(b.CANDIDATE,100000)
     assert hashlib.sha256(candidate).hexdigest()==b.CANDIDATE_SHA
+
+
+def test_host_rejects_fabricated_inductor_capture_proof(tmp_path):
+    """Synthetic receipts exercise the full trusted host acceptance path."""
+    import hashlib
+    from autokernel import polynomial_repair_benchmark_v2 as b
+    contract=b.json_file(b.CONTRACT,200000)
+    staged=tmp_path/"staged"
+    staged.mkdir()
+    (staged/"contract.json").write_text(json.dumps(contract)+"\n")
+    out=tmp_path/"execution"
+    out.mkdir()
+    samples=[float(1+i*0.01) for i in range(15)]
+    med=statistics.median(samples)
+    mad=statistics.median(abs(t-med) for t in samples)
+    timed=dict(sample_count=15,median_us=med,mad_us=mad,
+               min_us=min(samples),max_us=max(samples),raw_timings_us=samples)
+    rows=[]
+    for i in range(18):
+        d=contract["dtypes"][i//6]
+        w=contract["workloads"][i%6]
+        rows.append(dict(
+            case_id=f"{d}-{w['id']}",dtype=d,**w,
+            seed=contract["seed_base"]+(i//6)*100000+(i%6)*1009,
+            repaired_bitwise_correct=True,repaired_jit_launches=1,
+            isolated_profile_process=True,profile_interpreter_pid=2000+i,
+            historical_candidate_eligible=False,benchmark_for_training_eligible=False,
+            input_sha256="a"*64,reference_output_sha256="b"*64,
+            repaired_output_sha256="b"*64,compiled_correctness="passed",
+            compiled_backend_evidence=dict(inductor_graph_compilations=1,
+                inductor_runtime_calls=18),
+            compiled_graph_capture_invocations=17,
+            raw_timings=dict(eager=timed,compiled=timed,repair=timed),
+            speedup_vs_compiled=1.0))
+    def write():
+        raw=("\n".join(json.dumps(r,sort_keys=True) for r in rows)+"\n").encode()
+        (out/"cases.jsonl").write_bytes(raw)
+        receipt=dict(version="pynova_polynomial_repair_benchmark_worker_v2",
+            status="completed",case_count=18,
+            repaired_correctness_passed=18,expected_repaired_cases=18,
+            isolated_interpreters=18,profile_infrastructure_failures=[],
+            compiled_inductor_proven_profiles=18,candidate_sha256=b.CANDIDATE_SHA,
+            contract_sha256=hashlib.sha256((staged/"contract.json").read_bytes()).hexdigest(),
+            cases_sha256=hashlib.sha256(raw).hexdigest(),benchmark_for_training_eligible=False,
+            historical_candidate_executed=False,torch_version="2.15.0+cu132",
+            triton_version="3.9.0",cuda="13.2",gpu="NVIDIA GeForce RTX 5080")
+        (out/"receipt.json").write_text(json.dumps(receipt))
+        return dict(staged_sha256={"contract.json":receipt["contract_sha256"]})
+    plan=write()
+    result=b.validate_worker(out,plan)
+    assert result["compiled_vs_repair_comparisons"]==18
+    assert result["status"]=="benchmark_measured_full_compiled"
+    rows[8]["compiled_graph_capture_invocations"]=0
+    plan=write()
+    with pytest.raises(ValueError,match="Inductor graph/capture"):
+        b.validate_worker(out,plan)
+    rows[8]["compiled_graph_capture_invocations"]=17
+    rows[8]["compiled_correctness"]="compile_or_runtime_failed"
+    plan=write()
+    with pytest.raises(ValueError,match="Incorrect compiled"):
+        b.validate_worker(out,plan)
