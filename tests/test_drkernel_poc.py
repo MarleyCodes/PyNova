@@ -236,3 +236,15 @@ def test_same_pinned_prompts_in_both_generation_arms(tmp_path):
     assert a["evaluation_contract_sha256"] == b["evaluation_contract_sha256"]
     assert a["adapter_sha256"] == b["adapter_sha256"]
     assert a["arm"] != b["arm"]
+
+
+def test_synthetic_smoke_is_inert_short_modelnew_training_text():
+    from training import drkernel_poc_smoke as smoke
+    row = smoke.sample()
+    assert row["task_id"].startswith("synthetic:")
+    assert "triton.jit" in row["target_source"]
+    encoded = contract.tokenize_target(Tokenizer(), row, 2048)
+    assert encoded["prefix_tokens"] == 5
+    assert encoded["target_tokens"] > 16
+    assert all(x == -100 for x in encoded["labels"][:5])
+    assert encoded["labels"][5:] == encoded["input_ids"][5:]
