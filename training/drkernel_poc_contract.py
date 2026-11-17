@@ -100,6 +100,9 @@ def load(root: Path, *, require_budget=False) -> tuple[dict, dict]:
         raise ValueError("Dataset root is absent or symlinked")
     manifest_blob = regular(root / "manifest.json", 200_000)
     manifest = json_object(manifest_blob)
+    if manifest.get("version") == "pynova_modelnew_correctness_sft_delivery_v1":
+        from training.drkernel_poc_dataset53 import load_dataset53
+        return load_dataset53(root, require_budget=require_budget)
     if (manifest.get("schema_version") != VERSION
             or manifest.get("owner") != "Dataset"
             or manifest.get("checkpoint") != {"model": MODEL, "revision": REVISION}
