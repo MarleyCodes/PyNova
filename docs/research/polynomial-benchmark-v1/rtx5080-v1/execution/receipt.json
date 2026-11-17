@@ -1,0 +1,24 @@
+{
+  "version": "pynova_polynomial_repair_benchmark_worker_v1",
+  "status": "completed",
+  "case_count": 18,
+  "repaired_correctness_passed": 18,
+  "expected_repaired_cases": 18,
+  "candidate_sha256": "d0a0467fd8bf4bcc11bc8c73ce3f77aae94fd63c9f1ed6f7cb065ce53c0e6484",
+  "contract_sha256": "af9a35a831147cb20394435c22c389661451242df98b096b3db258e748d0a5a4",
+  "torch_version": "2.15.0+cu132",
+  "triton_version": "3.9.0",
+  "cuda": "13.2",
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "gpu_snapshot_before": {
+    "available": true,
+    "raw": "38.00, 2625, 50.68, 5942, 0"
+  },
+  "gpu_snapshot_after": {
+    "available": true,
+    "raw": "38.90, 2775, 70.51, 6402, 9"
+  },
+  "cases_sha256": "1def4873c6b2935dba86cb236b07f5080851b9e6ebcbdbc40fb7c6af37a3a108",
+  "benchmark_for_training_eligible": false,
+  "historical_candidate_executed": false
+}

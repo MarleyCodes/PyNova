@@ -1,0 +1,102 @@
+{
+  "version": "pynova_polynomial_repair_benchmark_contract_v1",
+  "purpose": "CUDA Graph latency evaluation of the validated, hand-written semantics-preserving polynomial repair against eager PyTorch and torch.compile",
+  "study_status": "frozen_before_performance_measurements",
+  "prior_success_commit": "f992085ac22d0b9300a9a4acd4c8ee19a010cba8",
+  "prior_validation_summary_sha256": "f92fae84a4335748491ae4939adb4c4b74403c22128ba94b78cd95f94c251707",
+  "prior_passed_cases": 87,
+  "prior_bitwise_different_elements": 0,
+  "candidate_source_sha256": "d0a0467fd8bf4bcc11bc8c73ce3f77aae94fd63c9f1ed6f7cb065ce53c0e6484",
+  "candidate_source_path": "training/polynomial_repair_v1/candidate.py",
+  "pinned_image_id": "sha256:924707fa828f821c9a82d987b405675df6369eee5ce368aece6757b025ffcde5",
+  "expected_versions": {
+    "torch": "2.15.0+cu132",
+    "triton": "3.9.0",
+    "cuda": "13.2",
+    "gpu": "NVIDIA GeForce RTX 5080"
+  },
+  "reference": "eager: x*x + 2*x + 1",
+  "implementations": [
+    "eager",
+    "compiled",
+    "repair"
+  ],
+  "compiled": "torch.compile(reference,backend='inductor',fullgraph=True,dynamic=False)",
+  "dtypes": [
+    "float32",
+    "float16",
+    "bfloat16"
+  ],
+  "workloads": [
+    {
+      "id": "small-contiguous",
+      "n": 257,
+      "stride": 1,
+      "pattern": "random"
+    },
+    {
+      "id": "100k-contiguous",
+      "n": 100000,
+      "stride": 1,
+      "pattern": "random"
+    },
+    {
+      "id": "1m-contiguous",
+      "n": 1000000,
+      "stride": 1,
+      "pattern": "random"
+    },
+    {
+      "id": "4m-contiguous",
+      "n": 4194304,
+      "stride": 1,
+      "pattern": "random"
+    },
+    {
+      "id": "1m-stride3-large",
+      "n": 1000000,
+      "stride": 3,
+      "pattern": "large50"
+    },
+    {
+      "id": "4m-stride3-large",
+      "n": 4194304,
+      "stride": 3,
+      "pattern": "large50"
+    }
+  ],
+  "seed_base": 2026111707,
+  "seed_rule": "seed_base + dtype_index*100000 + workload_index*1009 (indices are 0-based)",
+  "test_count": 18,
+  "tolerances": {
+    "float32": {
+      "atol": 0.00001,
+      "rtol": 0.00001
+    },
+    "float16": {
+      "atol": 0.02,
+      "rtol": 0.002
+    },
+    "bfloat16": {
+      "atol": 0.05,
+      "rtol": 0.01
+    }
+  },
+  "correctness_policy": "Repair output MUST be bitwise-identical to eager for each benchmark input or no timings on that case; never promote absent cases. Compiled must pass dtype tolerance to be timing eligible; exact output hashes and bitwise differences recorded for each method. Failed compilations and correctness remain separately identified and unranked.",
+  "methods": "CUDA Graph replay with 16 calls per graph; 3 blocks x 5 time samples per method; 3 pre-replay warmups; GPU event milliseconds per graph / 16 = microseconds per call",
+  "graph_calls": 16,
+  "blocks": 3,
+  "samples_per_block": 5,
+  "warmup_graph_replays": 3,
+  "order_rule": "Each block cycles methods by ((block + case_index) mod method_count), then includes all eligible methods once per block; no random seed drawn at runtime",
+  "comparison": "median of 15 per-call CUDA-event samples; MAD and all raw samples retained; speedup_vs_compiled = median(compiled_us)/median(repair_us) only if both correct and measured; no aggregate used as decisive score",
+  "timing_excludes": "CPU model generation and torch.compile compilation/warmup, except GPU work captured in graphs including layout normalization and allocations",
+  "gpu_interference": "Exclusive idle GPU required; log nvidia-smi before/after if available; do not run concurrent gaming. Unobserved contention is a limitation, not eliminated by this script.",
+  "safety": "source-bound fresh manual approval for benchmark, isolated pinned Docker GPU worker, --network none, read-only root, nonroot user, --pull never, timeout and log limits; no previous approval reused",
+  "historical_candidate_executed": false,
+  "historical_candidate_eligible": false,
+  "training_eligible": false,
+  "benchmark_for_training_eligible": false,
+  "claims_limit": "single-host measurement under the specified fixed workload, NOT general competitiveness against frontier models",
+  "required_output": "per-case method correctness, candidate jit launch, full immutable raw timings, median and MAD, hashes and environment; no fabrication of missing comparison"
+}

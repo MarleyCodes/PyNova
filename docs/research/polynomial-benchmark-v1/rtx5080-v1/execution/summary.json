@@ -1,0 +1,91 @@
+{
+  "version": "pynova_polynomial_repair_benchmark_v1",
+  "status": "benchmark_measured",
+  "repaired_correctness_cases": 18,
+  "total_profiles": 18,
+  "measured_eager_and_repair_profiles": 18,
+  "compiled_vs_repair_comparisons": 8,
+  "missing_or_invalid_compiled_profiles": 10,
+  "per_profile_speedups": [
+    {
+      "id": "float32-small-contiguous",
+      "dtype": "float32",
+      "n": 257,
+      "stride": 1,
+      "compiled_median_us": 0.9340000106021762,
+      "repair_median_us": 1.053999993018806,
+      "speedup_vs_compiled": 0.8861480235185459
+    },
+    {
+      "id": "float32-100k-contiguous",
+      "dtype": "float32",
+      "n": 100000,
+      "stride": 1,
+      "compiled_median_us": 1.2700000079348683,
+      "repair_median_us": 1.442000037059188,
+      "speedup_vs_compiled": 0.880721203395323
+    },
+    {
+      "id": "float32-1m-contiguous",
+      "dtype": "float32",
+      "n": 1000000,
+      "stride": 1,
+      "compiled_median_us": 3.1640001107007265,
+      "repair_median_us": 3.0739998910576105,
+      "speedup_vs_compiled": 1.0292778864127257
+    },
+    {
+      "id": "float32-4m-contiguous",
+      "dtype": "float32",
+      "n": 4194304,
+      "stride": 1,
+      "compiled_median_us": 9.233999997377396,
+      "repair_median_us": 9.266000241041183,
+      "speedup_vs_compiled": 0.9965464879310005
+    },
+    {
+      "id": "float32-1m-stride3-large",
+      "dtype": "float32",
+      "n": 1000000,
+      "stride": 3,
+      "compiled_median_us": 3.745999885722995,
+      "repair_median_us": 6.670000031590462,
+      "speedup_vs_compiled": 0.5616191706118719
+    },
+    {
+      "id": "float32-4m-stride3-large",
+      "dtype": "float32",
+      "n": 4194304,
+      "stride": 3,
+      "compiled_median_us": 12.237999588251114,
+      "repair_median_us": 63.770003616809845,
+      "speedup_vs_compiled": 0.19190840354641542
+    },
+    {
+      "id": "float16-small-contiguous",
+      "dtype": "float16",
+      "n": 257,
+      "stride": 1,
+      "compiled_median_us": 1.180000021122396,
+      "repair_median_us": 1.0179999517276883,
+      "speedup_vs_compiled": 1.1591356356351206
+    },
+    {
+      "id": "float16-100k-contiguous",
+      "dtype": "float16",
+      "n": 100000,
+      "stride": 1,
+      "compiled_median_us": 1.1780000058934093,
+      "repair_median_us": 1.1620000004768372,
+      "speedup_vs_compiled": 1.0137693678227249
+    }
+  ],
+  "full_raw_case_sha256": "1def4873c6b2935dba86cb236b07f5080851b9e6ebcbdbc40fb7c6af37a3a108",
+  "worker_receipt_sha256": "f7160a6920bf6a4d7ec33d1e401102cf0f7374012e342b81dd9ad683367deaa9",
+  "contract_sha256": "af9a35a831147cb20394435c22c389661451242df98b096b3db258e748d0a5a4",
+  "candidate_sha256": "d0a0467fd8bf4bcc11bc8c73ce3f77aae94fd63c9f1ed6f7cb065ce53c0e6484",
+  "interpretation": "descriptive CUDA Graph latency only, no aggregate champion score",
+  "old_incorrect_candidate_benchmarked": false,
+  "benchmark_for_training_eligible": false,
+  "training_eligible": false
+}
