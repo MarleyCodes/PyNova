@@ -73,6 +73,24 @@ Output is a new directory. A summary with `trusted_oracle_passed=64`,
 for final contract freeze. Require explicit review and a separate, immutable
 versioned freeze decision, no retrospective edits, after the RTX 5080 preflight.
 
+## Read-only RTX 5080 receipt reconciliation (not an independent numerical re-run)
+
+After trusted-only preflight, the separately versioned `autokernel.v52_preflight_receipt_audit` reads the *stored* `manifest.json`, `events.jsonl`, and `summary.json` as inert bytes. It checks the SHA-256 chain, contract provenance, declared hardware/torch version, all 64 exact fixture identifiers, per-task counts, dtypes/layouts/shapes, source/candidate execution flags and draft status. This is a **consistency audit**, not another evaluation, an external reproduction, or a candidate approval:
+
+```bash
+cd ~/projects/pynova-v52-contracts
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+python -m pytest -q tests/test_v52_preflight_receipt_audit.py
+python -m autokernel.v52_preflight_receipt_audit \
+  --contracts docs/research/v52/trusted-contracts-draft-v1.json \
+  --evidence ~/projects/pynova-evaluations/v52-preflight-evidence/rtx5080-20261117T120532144824852Z \
+  --expected-summary-sha256 a1294ed93fc8fac5d1c3827cd1b1311380df95bf6547619491f800799ecdcc80
+```
+
+**Operator report, pending independent receipt check:** 2026-11-17, local RTX5080 draft preflight reported `trusted_oracle_passed=64`, `trusted_oracle_failed=0`, contract SHA `8921d89088b88b5a17c5d8488febbb1d53f6bae653df08d1bb4b0d5dc04e1ec8`, events SHA `86001445c634bb5f3f297aabe844ce6306aae7c5ef1ce0a23e0ce1ab77fa0683`, manifest SHA `a9c1e9f5a77820c0ae57acc7a7023f10db6dd438d297a4ed4f882f15fac84aeb` and summary SHA `a1294ed93fc8fac5d1c3827cd1b1311380df95bf6547619491f800799ecdcc80`. Original event bytes have not been uploaded to GitHub, and these checks do **not** certify numerical operator equivalence to the unexecuted original `Model`, prove allclose tolerances sufficient, or establish kernel performance.
+
+**Before freezing a candidate-verification contract:** explicitly inspect per-case numerical outputs and tolerance specifications, particularly FP16/BF16 repeated `tanh`, default-`gelu`, and exact threshold boundary behavior. The current trusted preflight re-executes the **same handwritten reference** twice; this detects nondeterminism, *not* reference-implementation errors. Contract freeze must be separately versioned and signed off after reviewing these limitations; no candidate evaluation is authorized merely by a passing preflight.
+
 ## Safety / evidence boundaries
 
 - **No original untrusted Python code or generated candidate code executed**.
