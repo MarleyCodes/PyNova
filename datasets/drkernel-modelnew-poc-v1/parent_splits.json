@@ -1,0 +1,41 @@
+{
+  "version": "pynova_modelnew_poc_split_v1",
+  "created_utc_date": "2026-11-17",
+  "language": "triton_python",
+  "interface": "class ModelNew(torch.nn.Module) with reference-compatible constructor/state and forward, module-level @triton.jit kernel",
+  "parent_groups": {
+    "native:polynomial": {
+      "split": "train",
+      "origin": "local_87_case_repair",
+      "excludes_all_polynomial_variants_from_final": true
+    },
+    "drkernel:7665": {
+      "split": "development",
+      "origin": "drkernel_reference_exposed_upstream",
+      "task": "drkernel_7665_nanmask"
+    },
+    "native:stateful_affine": {
+      "split": "final",
+      "origin": "local_native_synthetic",
+      "task": "stateful_affine"
+    },
+    "drkernel:5520": {
+      "split": "final",
+      "origin": "drkernel_reference_exposed_upstream",
+      "task": "drkernel_5520_topk_softplus"
+    }
+  },
+  "counts": {
+    "verified_train_parent_tasks": 1,
+    "development_parent_tasks": 1,
+    "final_parent_tasks": 2,
+    "total_distinct_parent_tasks": 4
+  },
+  "split_policy": "One parent/task group entirely in one split. Never treat numerical fixtures, input shapes or repaired variants as independent tasks. Only correctness verified ModelNew sources may be SFT targets. Development/final definitions remain target-free.",
+  "limitations": [
+    "Only three non-train parents have existing native ModelNew correctness contracts; 20/50 heldout budget unattainable without more trusted task contracts",
+    "DrKernel-8B may have seen upstream DrKernel reference and solution code in pretraining; local split provides only finetuning holdout",
+    "Prior v39/v40 local recovery is not checked into this repository; original train/validation/test grouping must be re-audited before enlarging cohort",
+    "Existing eight original GPU-evaluated catalog solutions use candidate(x) and are not ModelNew verified"
+  ]
+}
