@@ -1,0 +1,66 @@
+{
+  "version": "pynova_modelnew_correctness_sft_delivery_v1",
+  "status": "first_verified_training_batch_delivered",
+  "created_date": "2026-11-17",
+  "language": "triton_python",
+  "native_cuda_cpp_in_scope": false,
+  "required_interface": "Exactly one ModelNew(torch.nn.Module), reference-compatible __init__ and forward, module-level Triton @triton.jit; raw complete Python",
+  "source_model": "hkust-nlp/drkernel-8b",
+  "model_revision": "990fe42cd4970686b50d9e84f25043270618ed7f",
+  "paths": {
+    "train": "datasets/drkernel-modelnew-poc-v1/train.jsonl",
+    "first_batch": "datasets/drkernel-modelnew-poc-v1/train_verified_batch_001.jsonl",
+    "development": "datasets/drkernel-modelnew-poc-v1/development_tasks.jsonl",
+    "final": "datasets/drkernel-modelnew-poc-v1/final_tasks.jsonl",
+    "parent_splits": "datasets/drkernel-modelnew-poc-v1/parent_splits.json",
+    "inventory": "datasets/drkernel-modelnew-poc-v1/inventory.json",
+    "offline_curation_policy": "datasets/drkernel-modelnew-poc-v1/correctness_sft_curation_policy.json",
+    "audit_module": "training.drkernel_modelnew_poc"
+  },
+  "file_sha256": {
+    "train": "2c7addcd63d11574341818c860d5e9c6c5fe7367cfd4c78a1126dbdf88d35ff5",
+    "first_batch": "2c7addcd63d11574341818c860d5e9c6c5fe7367cfd4c78a1126dbdf88d35ff5",
+    "development": "20e47391ed8433f5b1dcf1b96982825c8098a78c41fef45dbf4444879a208506",
+    "final": "9f9926d5b0199527a894139ae51daff09cd1dda9a221ba5e8ead7146e1e3d333"
+  },
+  "counts": {
+    "verified_training_examples": 1,
+    "verified_train_parent_tasks": 1,
+    "development_task_definitions": 1,
+    "final_task_definitions": 2,
+    "original_catalog_task_count": 65,
+    "locally_suite_passed_old_candidate_interface_parent_tasks": 8,
+    "static_only_v43_candidate_files": 60
+  },
+  "desired_budget": {
+    "train_examples_approx": 100,
+    "development_parent_tasks": 20,
+    "final_parent_tasks": 50
+  },
+  "shortfall": {
+    "train_examples": 99,
+    "development_parent_tasks": 19,
+    "final_parent_tasks": 48,
+    "reason": "Only one independent GPU verified Triton ModelNew target with full committed binary evidence; eight older candidate(x) implementations need interface-aware revalidation and most upstream original references/teacher solutions lack local approved GPU correctness. Current native ModelNew verifier has exactly four task contracts, one already in train."
+  },
+  "correctness": {
+    "training_source_sha256": "d0a0467fd8bf4bcc11bc8c73ce3f77aae94fd63c9f1ed6f7cb065ce53c0e6484",
+    "evidence_git_commit": "f992085ac22d0b9300a9a4acd4c8ee19a010cba8",
+    "correctness_contract_sha256": "f92fae84a4335748491ae4939adb4c4b74403c22128ba94b78cd95f94c251707",
+    "gpu_cases": 87,
+    "output_elements": 1888867,
+    "bitwise_differences": 0,
+    "reference_output_binary_sha256": "b670f9f566e3e25fd501f18b6f5fb5254371debe37ce5737fb326199005b52d3",
+    "training_promotion": "Narrow offline supervised correctness-only policy; preserves original evidence training_eligible=false"
+  },
+  "evaluation_status": "Frozen target-free task prompts/contracts for native ModelNew verifier; no generated development/final candidates yet. No before/after comparison performed.",
+  "leakage_notes": [
+    "Polynomial variants and historical failed implementations are strictly train-family; none in final",
+    "Developer/final task groups have no target in exported train file",
+    "Local holdout does not imply unseen DrKernel-8B pretraining; DrKernel upstream coldstart task/solution exposure unquantified",
+    "Existing smoke QLoRA train parents are not repurposed for final evaluation",
+    "Bench v1 compiled-baseline limitation preserved; v2 unexecuted; no benchmarking is required for SFT"
+  ],
+  "training_or_gpu_run_performed_as_part_of_delivery": false,
+  "verified_by": "GitHub CPU CI: python -m training.drkernel_modelnew_poc audit; 369 CPU tests passed at commit 31cc4146494308f1d0d9d38e3001202cf389c652"
+}
