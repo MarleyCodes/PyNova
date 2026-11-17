@@ -113,8 +113,7 @@ automatically this entire held-out cohort; do not pretend otherwise.
 
 The training module `training.drkernel_poc_train` has three commands:
 `audit` (CPU only), `smoke` (one real GPU optimizer update) and `train`
-(one bounded real QLoRA run). Default SFT: 8-bit LoRA rank? **No: rank 8
-LoRA over 4-bit NF4 base**, alpha 16, dropout 0.05, all-linear, AdamW
+(one bounded real QLoRA run). Default SFT: **rank-8 LoRA over a 4-bit NF4 base**, alpha 16, dropout 0.05, all-linear, AdamW
 lr 1e-4, seed 20261117, gradient accumulation 2, full-target context
 limit 3072 tokens, at most 50 steps and 180 minutes. The fixed TRAIN
 cohort must fit **without dropping any examples**. Overlong target
