@@ -36,6 +36,7 @@ def read_train(run: Path, audit: dict) -> tuple[dict, str]:
     item = json_object(raw)
     target = Path(run) / "adapter" / "adapter_model.safetensors"
     if (item.get("status") != "trained_full_cohort"
+            or item.get("feasibility_only", False) != audit.get("feasibility_only", False)
             or item.get("model") != MODEL or item.get("revision") != REVISION
             or item.get("dataset_manifest_sha256") != audit["manifest_sha256"]
             or item.get("dataset_splits_sha256") != audit["split_sha256"]
@@ -70,6 +71,7 @@ def output_manifest(split: str, arm: str, audit: dict, train: dict,
         "schema_version": VERSION,
         "phase": "inert_generation_only",
         "split": split, "arm": arm,
+        "feasibility_only": bool(audit.get("feasibility_only", False)),
         "model": MODEL, "revision": REVISION,
         "trained_run_report_sha256": report_hash,
         "adapter_sha256": train["adapter_sha256"],
@@ -93,7 +95,9 @@ def generate(args):
     import torch
     from peft import PeftModel
     from training.drkernel_poc_train import load_model, tokenizer_for, snapshot_path
-    audit, parts = load(args.dataset, require_budget=True)
+    audit, parts = load(args.dataset, require_budget=not args.feasibility)
+    if args.feasibility and audit["schema_version"] != "pynova_modelnew_correctness_sft_delivery_v1":
+        raise ValueError("Feasibility-only is limited to Dataset PR53 frozen 1/1/2 split")
     train, train_hash = read_train(args.trained_run, audit)
     if args.split == "final":
         if args.dev_selection is None:
@@ -355,7 +359,9 @@ def paired_summary(results: dict, task_ids: list[str], bootstrap_seed=20261117):
 
 
 def analyze(args):
-    audit, rows = load(args.dataset, require_budget=True)
+    audit, rows = load(args.dataset, require_budget=not args.feasibility)
+    if args.feasibility and audit["schema_version"] != "pynova_modelnew_correctness_sft_delivery_v1":
+        raise ValueError("Feasibility-only is limited to Dataset PR53 frozen 1/1/2 split")
     train, train_hash = read_train(args.trained_run, audit)
     items = rows[args.split]
     generated = {}
@@ -380,6 +386,8 @@ def analyze(args):
         "identical_inference_quantization_and_budgets": True,
         "candidate_execution_performed_by_training": False,
         "model_configurations_attempted": train.get("attempts", []),
+        "feasibility_only": bool(audit.get("feasibility_only", False)),
+        "cannot_claim_population_level_improvement": bool(audit.get("feasibility_only", False)),
         "final_was_not_inspected_for_selection": args.split == "dev",
     })
     if args.split == "final":
@@ -430,6 +438,8 @@ def main(argv=None):
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--resume", action="store_true")
     p.add_argument("--dev-selection", type=Path)
+    p.add_argument("--feasibility", action="store_true",
+                   help="Allow only Dataset PR53 frozen 1/1/2 exploratory diagnostic")
     p.add_argument("--base", type=Path)
     p.add_argument("--adapter", type=Path)
     p.add_argument("--evidence", type=Path)
