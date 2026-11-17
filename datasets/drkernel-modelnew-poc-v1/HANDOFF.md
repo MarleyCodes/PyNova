@@ -126,6 +126,11 @@ push a detached branch to the v1 remote.
 ```bash
 cd ~/projects/pynova-gpu-pilot-7665
 git log -1 --format='%h %s'
+EXPECTED_V1=1063c6ca57aed3d6a23a1971f8b8067c59dde347
+test "$(git rev-parse HEAD)" = "$EXPECTED_V1" || {
+  echo "Not on the original benchmark-v1 commit. Preserve the run on its own branch before pushing."
+  exit 1
+}
 RUN_V1="docs/research/polynomial-benchmark-v1/rtx5080-v1"
 test -f "$RUN_V1/execution/summary.json" || { echo "No v1 evidence here"; exit 1; }
 git add -- "$RUN_V1"
