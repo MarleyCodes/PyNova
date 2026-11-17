@@ -23,6 +23,7 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install pytest==8.4.2
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install numpy==2.3.5
       - name: Native approval, independent evidence, adapter and provenance regressions
         run: >-
           python -m pytest -q tests/test_pynova_entrypoint.py tests/test_v47_native.py tests/test_drkernel_response.py
