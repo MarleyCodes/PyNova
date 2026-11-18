@@ -46,7 +46,7 @@ def test_all_200_sources_match_and_are_not_approved(tmp_path):
             assert r["source_review_status"]=="pending"
         collected.extend(rows)
     assert [r["audit_index"] for r in collected]==list(range(200))
-    assert [r["audit_index"] for r in index["case_index"]]==list(range(200))
+    assert [r["index"] for r in index["case_index"]]==list(range(200))
     assert len(list(output.rglob("*.py")))==0
     assert not list(stage.rglob("approval.json"))
     assert not list(stage.rglob("result.json"))
