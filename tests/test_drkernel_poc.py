@@ -248,3 +248,26 @@ def test_synthetic_smoke_is_inert_short_modelnew_training_text():
     assert encoded["target_tokens"] > 16
     assert all(x == -100 for x in encoded["labels"][:5])
     assert encoded["labels"][5:] == encoded["input_ids"][5:]
+
+
+def test_stage_exact_source_without_execution():
+    from training.drkernel_poc_stage import extract_exact
+    raw = (TARGET + "\n").encode("utf-8")
+    candidate, mode = extract_exact(raw)
+    assert candidate == raw
+    assert mode == "raw_python"
+    assert contract.sha(candidate) == contract.sha(raw)
+
+
+def test_stage_does_not_repair_invalid_generated_source():
+    from training.drkernel_poc_stage import extract_exact
+    with pytest.raises((SyntaxError, ValueError)):
+        extract_exact(b"```python\nclass ModelNew(\n```")
+
+
+def test_stage_extracts_one_fence_only():
+    from training.drkernel_poc_stage import extract_exact
+    source, method = extract_exact(
+        ("```python\n" + TARGET + "```\n").encode("utf-8"))
+    assert source == (TARGET.strip() + "\n").encode("utf-8")
+    assert method == "single_python_fence"
