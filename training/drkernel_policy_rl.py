@@ -355,6 +355,7 @@ def update(args):
             or generated.get("task_manifest_sha256") != task_sha
             or type(policy.get("policy_step")) is not int
             or policy.get("policy_step") < 0
+            or policy.get("effective_dropout_probability") != 0.0
             or first.get("sampled_policy_step") != policy["policy_step"]):
         raise ValueError("Original sampled policy provenance is incomplete or stale")
     starting = source_run / "starting_adapter"
