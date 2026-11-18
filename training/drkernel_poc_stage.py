@@ -26,11 +26,13 @@ def extract_response(raw: str) -> tuple[str, str]:
         return stripped, "raw_python"
     except SyntaxError:
         pass
-    pattern = re.compile(r"\\A\\s*\x60{3}(?:python|py|python3)?[^\\S\\r\\n]*\\r?\\n(.*?)\\r?\\n\x60{3}\\s*\\Z", re.DOTALL | re.IGNORECASE)
-    match = pattern.fullmatch(raw)
-    if match is None:
+    lines = stripped.splitlines()
+    if (len(lines) < 3
+            or re.fullmatch(r"`{3}(?:python|python3|py)?",
+                            lines[0].strip(), re.IGNORECASE) is None
+            or lines[-1].strip() != "```"):
         raise ValueError("Expected one complete Python code fence; no rewriting")
-    source = match.group(1).strip()
+    source = "\n".join(lines[1:-1]).strip()
     ast.parse(source)
     return source, "single_python_fence"
 
