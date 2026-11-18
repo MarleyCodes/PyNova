@@ -87,7 +87,18 @@ def verify_candidate_dependencies(candidate: str) -> None:
     importability, GPU safety or numerical correctness.
     """
     import symtable
-    module=symtable.symtable(candidate,"<inert candidate>","exec")
+    # ast.parse accepts certain compile-time-invalid Python, including
+    # duplicate function argument names. Treat each such Makora row as a
+    # source rejection, NOT a fatal corpus-ingestion failure.
+    try:
+        module=symtable.symtable(candidate,"<inert candidate>","exec")
+    except SyntaxError as exc:
+        reason=("candidate_duplicate_argument_name"
+                if "duplicate argument" in (exc.msg or "")
+                else "candidate_invalid_symbol_table")
+        raise ValueError(reason) from exc
+    except (ValueError, RecursionError, MemoryError) as exc:
+        raise ValueError("candidate_invalid_symbol_table") from exc
     defined={s.get_name() for s in module.get_symbols()
              if s.is_assigned() or s.is_imported() or s.is_namespace()}
     safe=set(dir(builtins)) | {"__name__","__file__","__package__"}
