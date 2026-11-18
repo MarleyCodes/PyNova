@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00033:5776e6a6e101c4de76227baa214e5ab9b0b14d4443745f991652b5f4a6950147",
+  "parent_id": "ref:0ce3826b19303f057777d72560c6cbec0fe24832210afa51e462dfb0af9c0996",
+  "candidate_id": "5776e6a6e101c4de76227baa214e5ab9b0b14d4443745f991652b5f4a6950147",
+  "source_sha256": "cfa05e8063059af1819c086cf259cb5dd08e1f57b2cfe962653f2cf7d4d535dd",
+  "reviewer_packet_path": "packets/011-ef411a1521849d44.json",
+  "reviewer_packet_sha256": "dc390cacddb8cce23991d881e27ada970c2df9646c9e9210ea632697f21bdda8",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 7.6,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "A complete hardtanh + InstanceNorm3d implementation and training/eval kernels are extracted.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Constructor retains num_features and optional normalization flags; renamed modules affect state naming but the provided initializer needs only num_features.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 8,
+      "evidence": "For the default affine=False training workload, clamping followed by per-(instance,channel) spatial mean/variance normalizes as intended. With running stats enabled, PyTorch updates running_var from an unbiased estimator, whereas the candidate uses the biased per-instance variance.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 6,
+      "evidence": "Fused spatial reductions with masked tiles are plausible for 16x16x16 spatial samples, but tl.math.mod in the optional eval kernel and dynamic loops need backend checks.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "The two-pass inside-kernel clamp/normalize avoids materializing an intermediate Hardtanh tensor, at the cost of revisiting elements and a serial reduction loop.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Default training forward formula matches InstanceNorm3d normalization for each instance/channel.",
+      "running_var update uses biased variance and may diverge on subsequent eval calls.",
+      "The CUDA fast path is not differentiable; default input does not request gradient, but the reference supports it."
+    ],
+    "curation_recommendation": "manual_review",
+    "confidence_0_to_100": 84,
+    "review_limitations": "No GPU checks; scope distinguishes present forward values from accumulated-state behavior."
+  },
+  "training_approved": false
+}
