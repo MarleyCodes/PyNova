@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "makora",
+  "mode": "direct",
+  "packet_id": "makora:00016:7296cb705207ed2bfe43dddb4035e70683184337470cf80992fb8db1e5e4953f",
+  "parent_id": "ref:b838813933cedbe1d6f70cc97061c1247a99eaa025fd5cc763b39e40759e3970",
+  "candidate_id": "7296cb705207ed2bfe43dddb4035e70683184337470cf80992fb8db1e5e4953f",
+  "source_sha256": "f315b7857cdaaff6736ef153754844f782dc7bfe06d1945d43f3d93f8e0f24bd",
+  "reviewer_packet_path": "packets/024-523365b7bff1e9c3.json",
+  "reviewer_packet_sha256": "18d46b15a6b7e4e85e587c0f281da0d8c9f8e7aa8e25dbfa983c6ab2d872d855",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 8.8,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Full autotuned tiled GEMM kernel and ModelNew are included without truncation.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "Constructor and forward(A,B) match torch.matmul, with output [32768,32768] and CUDA-contiguous input handling.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 9,
+      "evidence": "Under the provided M=N=32768,K=64 case, the group count is divisible by GROUP_SIZE_M for the candidate configurations, and K-tiling/masking implements the matrix product.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 8,
+      "evidence": "Triton autotune config injects tile meta-parameters and the kernel uses masked tensor-core matmul. A partial last M-group may be incorrectly swizzled in other shapes because pid_m uses absolute pid modulo group_size_m.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 9,
+      "evidence": "Large-tile small-K GEMM, grouped M scheduling and autotuning offer plausible Tensor Core use; no actual performance has been measured.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Exact provided dimensions align with the group swizzle and tiled K, avoiding the potential partial-group mapping bug.",
+      "When M-groups are partial, pid_m=(pid%group_size_m) is not generally equivalent to group-local modulo, so broader shapes require correction.",
+      "No claim of speedup over torch.matmul is supported by static review alone."
+    ],
+    "curation_recommendation": "retain_as_candidate",
+    "confidence_0_to_100": 88,
+    "review_limitations": "Target forward is very memory demanding and has not been run in the isolated evaluator."
+  },
+  "training_approved": false
+}
