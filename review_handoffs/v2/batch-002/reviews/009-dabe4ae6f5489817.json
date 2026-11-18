@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "repair",
+  "packet_id": "coldstart:00234:04b53571a64a1d5fb895c37ddeb9691842baeb2c62a2b64942cc5de85f949be4",
+  "parent_id": "ref:e3401d0519577ae9c64b88bfa252b799395af1577c2c0fc215ac20d0e5de1526",
+  "candidate_id": "04b53571a64a1d5fb895c37ddeb9691842baeb2c62a2b64942cc5de85f949be4",
+  "source_sha256": "341d534b7e37090846842d4f8917d495d85a52c7881f46587b4fd740501361c9",
+  "reviewer_packet_path": "packets/009-dabe4ae6f5489817.json",
+  "reviewer_packet_sha256": "86f1007a219c21e715445cd30563ac06fbbd8079fd097dc8655bae063eb68cc8",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 8.25,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Extracted full fused embedding/ReLU/scale kernel and custom-autograd wrapper from repair trajectory.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "Constructor retains input_dim,num_embeddings,embedding_dim,scale_factor, embedding module state and forward(x).",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 8,
+      "evidence": "For default B=128,D=64 indices, the kernel gathers the same weight row and applies relu then scale. Backward indexes/scatters the embedding gradient with a ReLU mask derived from output, valid for nonzero scale but not universally.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 8,
+      "evidence": "One program per input index with masked D tile is plausible; weight and output strides are used, while int64-to-int32 index conversion is acceptable only for the specified small vocabulary.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 7,
+      "evidence": "Fusing gather+ReLU+scale in one kernel is a concrete optimization; casting indices and launch overhead should be benchmarked.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "low",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Indexing and activation order match the 128x64 target under the supplied small index vocabulary.",
+      "Using saved_out!=0 as the ReLU gradient mask fails for scale_factor=0 even when preactivation>0; this is an out-of-contract generalization issue.",
+      "GPU int32 conversion changes possible large-vocabulary index behavior; no evidence of that in the given test."
+    ],
+    "curation_recommendation": "retain_as_candidate",
+    "confidence_0_to_100": 88,
+    "review_limitations": "No execution; prior successful repair feedback was not used as target-candidate outcome."
+  },
+  "training_approved": false
+}
