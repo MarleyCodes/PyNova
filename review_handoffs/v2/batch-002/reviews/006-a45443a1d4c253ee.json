@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "repair",
+  "packet_id": "coldstart:00141:792d1ac2b3a49d1c73003abb5c1df9ec6d11f20e6cebeaf7374e3e35ecf1cdfc",
+  "parent_id": "ref:b0a2a3d67f487c75b60210f87c037dd2d515607f7fbef392c3ff5b9d107e272d",
+  "candidate_id": "792d1ac2b3a49d1c73003abb5c1df9ec6d11f20e6cebeaf7374e3e35ecf1cdfc",
+  "source_sha256": "9a7dcb3dd9e75c306bf296abd5745367139d2f24d66d707293bb809d9ea7c7ab",
+  "reviewer_packet_path": "packets/006-a45443a1d4c253ee.json",
+  "reviewer_packet_sha256": "783ebbd62c934996c9f7ed5fb84d4faa3ff4f687b6c1f47e0bac45ba52801da6",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 8.2,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "The repair response provides complete forward JIT kernels, custom autograd and ModelNew; prior feedback remains linked.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "The constructor takes no args and forward(x,y) matches; the fallback computes (x-y)**2.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 8,
+      "evidence": "For the supplied matching-shape vectors, both CUDA full/tail kernels compute the reference subtraction followed by square; the tail uses masks to stay in bounds. Other shapes with equal numel but broadcasting are not covered.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 8,
+      "evidence": "Full-block unmasked reads are launched only when a complete block fits; the residual tail is masked. Gradient path uses torch math and requires separate validation, but has no obvious forward-index error for matching shapes.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "Fusion removes an intermediate; splitting full and tail launches can cost more than one masked kernel on very small workloads.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "low",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Forward on the specified 1D equal-shape inputs computes (x-y)^2 directly.",
+      "Same-numel inputs with differing broadcast shapes can violate reference semantics; not part of provided test.",
+      "Full/tail split is safe by construction for n=3, but two-kernel overhead is not an established speed win."
+    ],
+    "curation_recommendation": "retain_as_candidate",
+    "confidence_0_to_100": 90,
+    "review_limitations": "Static review. Earlier repair feedback pertains to the previous candidate only, not this candidate."
+  },
+  "training_approved": false
+}
