@@ -1,0 +1,32 @@
+name: Makora-only corpus release CPU contract
+
+on:
+  push:
+    paths:
+      - 'training/makora_release.py'
+      - 'tests/test_makora_release.py'
+      - 'docs/research/MAKORA_TRAINING_RELEASE_V1.md'
+      - '.github/workflows/makora-release-cpu.yml'
+  pull_request:
+    paths:
+      - 'training/makora_release.py'
+      - 'tests/test_makora_release.py'
+      - 'docs/research/MAKORA_TRAINING_RELEASE_V1.md'
+      - '.github/workflows/makora-release-cpu.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  makora-release-static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest
+      - name: Validate Makora source extraction without model download or executing generated source
+        run: python -m pytest -q tests/test_makora_release.py
+      - name: Static syntax check
+        run: python -m py_compile training/makora_release.py tests/test_makora_release.py
