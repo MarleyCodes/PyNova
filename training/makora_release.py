@@ -160,9 +160,33 @@ def source_parts(raw):
 
 
 def reference_identity(ref):
+    """Ignore candidate-added imports; compare task definitions structurally."""
     tree=ast.parse(ref)
-    norm=ast.dump(tree, annotate_fields=True, include_attributes=False)
+    core=[n for n in tree.body
+          if isinstance(n,(ast.ClassDef,ast.FunctionDef))
+          and n.name in {"Model","get_inputs","get_init_inputs"}]
+    if len(core)!=3:
+        raise ValueError("Missing original task/model helpers for identity")
+    norm="|".join(ast.dump(n,annotate_fields=True,include_attributes=False)
+                  for n in core)
     return digest(norm.encode())
+
+
+def near_identity(ref):
+    """Conservative family key: forward operator tree with constants erased."""
+    tree=ast.parse(ref)
+    model=next(n for n in tree.body
+               if isinstance(n,ast.ClassDef) and n.name=="Model")
+    forward=next(n for n in model.body
+                 if isinstance(n,ast.FunctionDef) and n.name=="forward")
+    class StripConstants(ast.NodeTransformer):
+        def visit_Constant(self,node):
+            if isinstance(node.value,(int,float,complex,str)):
+                return ast.copy_location(ast.Constant(value="<literal>"),node)
+            return node
+    core=StripConstants().visit(ast.fix_missing_locations(ast.parse(
+        ast.unparse(forward)))).body[0]
+    return digest(ast.dump(core,annotate_fields=True,include_attributes=False).encode())
 
 
 def family(reference):
@@ -313,8 +337,10 @@ def inspect(args):
 def build(args):
     from training.drkernel_poc_train import snapshot_path, tokenizer_for
     from training.drkernel_poc_contract import build_prompt, tokenize_target
-    if args.max_solutions_per_parent > MAX_CANDIDATES_PER_PARENT:
-        raise ValueError("No more than 10 candidate solutions per task")
+    if not 1 <= args.max_solutions_per_parent <= MAX_CANDIDATES_PER_PARENT:
+        raise ValueError("Maximum candidate solutions per task is 1..10")
+    if not 1 <= args.audit_cases <= 200:
+        raise ValueError("Audit selection must be 1..200 candidates")
     if not args.source_revision or not re.fullmatch("[0-9a-f]{40}",args.source_revision):
         raise ValueError("Dataset upstream revision must be exact pinned 40-hex SHA")
     train,test=args.train_input.expanduser(),args.test_input.expanduser()
@@ -356,6 +382,8 @@ def build(args):
     state=Counter()
     reasons=Counter()
     groups=defaultdict(dict)
+    seen_solutions=defaultdict(set)
+    near_groups={}
     references={}
     evidence=args.output/"candidate_evidence.jsonl"
     with evidence.open("x",encoding="utf8") as e:
@@ -379,7 +407,9 @@ def build(args):
                             reference_ast_sha256=ref_sha,
                             target_sha256=src_sha)
                 category=family(ref)
+                near=near_identity(ref)
                 info["family"]=category
+                info["near_duplicate_group_sha256"]=near
                 if ref_sha in test_ids:
                     raise ValueError("overlap_upstream_test")
                 matched=[label for label,values in overlaps.items()
@@ -394,12 +424,13 @@ def build(args):
                     raise ValueError("known_overlap_external_or_eval")
                 if not success:
                     raise ValueError("upstream_latency_missing_or_invalid")
-                if src_sha in groups[ref_sha]:
+                if src_sha in seen_solutions[ref_sha]:
                     raise ValueError("duplicate_solution_exact")
+                seen_solutions[ref_sha].add(src_sha)
                 # Stable candidate selection by within-parent positive latency.
                 item={"task_id":"makora:"+ref_sha,
                       "parent_task_id":"makora:"+ref_sha,
-                      "task_group_id":"makora:"+ref_sha,
+                      "task_group_id":"makora-near:"+near,
                       "split":"train", "reference_python_text":ref,
                       "reference_sha256":digest(ref.encode()),
                       "target_source":src,"target_sha256":src_sha,
@@ -407,7 +438,19 @@ def build(args):
                       "source_revision":args.source_revision,
                       "evidence_status":"upstream_latency_unverified",
                       "local_gpu_verified":False}
-                groups[ref_sha][src_sha]=item
+                # Keep only the 10 fastest upstream-latency candidates per
+                # reference. Preserve all row-level provenance in evidence.
+                group=groups[ref_sha]
+                if len(group) < args.max_solutions_per_parent:
+                    group[src_sha]=item
+                else:
+                    worst=max(group,key=lambda k:(
+                        group[k]["upstream_latency"],group[k]["target_sha256"]))
+                    if (latency,src_sha)<(
+                            group[worst]["upstream_latency"],worst):
+                        del group[worst]
+                        group[src_sha]=item
+                near_groups[ref_sha]=near
                 references[ref_sha]=ref
                 info["status"]="upstream_eligible_static_pass"
                 state["upstream_eligible_static_pass"]+=1
@@ -430,7 +473,7 @@ def build(args):
         selected.extend(ranked[:args.max_solutions_per_parent])
     state["unique_reference_groups"]=len(groups)
     state["selected_pre_token_check"]=len(selected)
-    state["unique_candidate_sources"]=sum(map(len,groups.values()))
+    state["unique_candidate_sources"]=sum(map(len,seen_solutions.values()))
     family_counts=Counter(x["family"] for x in selected)
     admitted=[]
     for x in selected:
@@ -453,14 +496,17 @@ def build(args):
     # TEST intact for external diagnostics and never use it as training material.
     reserved={}
     for parent in parents:
-        bucket=int(digest(("pynova_makora_v1/"+parent).encode())[:8],16)%20
+        # Assign every near-duplicate reference family to the same split.
+        group_sha=near_groups[parent[len("makora:"):]]
+        bucket=int(digest(("pynova_makora_v1/"+group_sha).encode())[:8],16)%20
         reserved[parent]="dev" if bucket==0 else "final" if bucket==1 else "train"
     train_rows=[x for x in admitted if reserved[x["parent_task_id"]]=="train"]
     dev_parents={p for p in parents if reserved[p]=="dev"}
     final_parents={p for p in parents if reserved[p]=="final"}
     rl_tasks={}
+    admitted_train_parents={z["parent_task_id"] for z in train_rows}
     for x in admitted:
-        if x["parent_task_id"] not in {z["parent_task_id"] for z in train_rows}:
+        if x["parent_task_id"] not in admitted_train_parents:
             continue
         rl_tasks.setdefault(x["parent_task_id"],{
             "task_id":x["task_id"],"parent_task_id":x["parent_task_id"],
@@ -517,6 +563,8 @@ def build(args):
         "reserved_dev_groups":len(dev_parents),
         "reserved_final_groups":len(final_parents),
         "operation_families":dict(family_counts),
+        "near_duplicate_group_count":len(set(near_groups.values())),
+        "near_duplicate_anctry_split_protected":True,
         "exclusion_reasons":dict(reasons),
         "overlap_audits_present":overlap_counts,
         "overlap_audits_missing":sorted(set((
