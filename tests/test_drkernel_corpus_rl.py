@@ -350,3 +350,48 @@ def test_report_costs_abstains_when_review_duration_missing(tmp_path):
     assert costs["generation_wall_seconds"] is None
     assert costs["execution_wall_seconds"] is None
     assert costs["gpu_generation_cost_measured"] is False
+
+
+
+def test_corpus_sft_imports_source_bound_dataset_verified_target(tmp_path):
+    from training import drkernel_corpus_sft as sft
+    dataset, _, _, _ = fixture(tmp_path)
+    path = dataset/"train.jsonl"
+    records = [json.loads(x) for x in path.read_text().splitlines()]
+    source = ("import torch\nimport triton\nimport triton.language as tl\n"
+              "@triton.jit\ndef kernel(X, Y, B: tl.constexpr): pass\n"
+              "class ModelNew(torch.nn.Module):\n"
+              "    def forward(self, x): return x\n")
+    sha = bridge.digest(source.encode())
+    records[0]["target_source"] = source
+    records[0]["target_sha256"] = sha
+    records[0]["target_evidence_file"] = "source-proof.json"
+    put_jsonl(path, records)
+    proof = {
+        "schema_version": sft.EVIDENCE_VERSION,
+        "task_id": "train_001", "candidate_source_sha256": sha,
+        "contract_sha256": "a"*64,
+        "status": "correctness_passed",
+        "source_approved": True,
+        "dataset_native_audit_passed": True,
+        "actual_triton_launch_trace_verified": True,
+        "triton_launch_count": 1, "cases_attempted": 10,
+        "worker_sha256": "b"*64,
+        "original_worker_logs_sha256": "c"*64,
+        "independent_host_comparison_sha256": "d"*64,
+    }
+    proof_file = dataset/"source-proof.json"
+    proof_file.write_text(json.dumps(proof))
+    old = json.loads((dataset/"manifest.json").read_text())
+    old["files"]["train"]["sha256"] = bridge.digest(path.read_bytes())
+    (dataset/"manifest.json").write_text(json.dumps(old))
+    _, _, eligible, parents = sft.verified_rows(dataset)
+    assert len(eligible) == 1 and parents == {"parent_train"}
+    assert eligible[0]["target_sha256"] == sha
+    assert eligible[0]["evidence_sha256"] == bridge.digest(
+        proof_file.read_bytes())
+    # A self-edited evidence file must fail back-end trace checks.
+    proof["actual_triton_launch_trace_verified"] = False
+    proof_file.write_text(json.dumps(proof))
+    with pytest.raises(ValueError, match="Incomplete Dataset-owned"):
+        sft.verified_rows(dataset)
