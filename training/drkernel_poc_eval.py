@@ -56,8 +56,29 @@ def selection_valid(file: Path, audit: dict, train: dict) -> dict:
             or value.get("selected_arm") not in ARMS
             or value.get("dataset_manifest_sha256") != audit["manifest_sha256"]
             or value.get("adapter_sha256") != train["adapter_sha256"]
-            or value.get("final_was_not_inspected_for_selection") is not True):
+            or value.get("final_was_not_inspected_for_selection") is not True
+            or value.get("selection_policy") !=
+            "single_pilot_adapter_only_if_net_correctness_wins_positive"):
         raise ValueError("Missing or mismatched DEV-only checkpoint selection")
+    name = value.get("dev_result_filename")
+    if (not isinstance(name, str) or not name.endswith(".json")
+            or name.startswith(".") or "/" in name or "\\\\" in name):
+        raise ValueError("DEV selection must name a same-directory frozen report")
+    report_raw = regular(file.parent / name, 2 * 1024 * 1024)
+    dev_report = json_object(report_raw)
+    if (sha(report_raw) != value.get("dev_result_sha256")
+            or dev_report.get("split") != "dev"
+            or dev_report.get("dataset_manifest_sha256") != audit["manifest_sha256"]
+            or dev_report.get("adapter_sha256") != train["adapter_sha256"]
+            or dev_report.get("feasibility_only") != bool(audit.get("feasibility_only", False))
+            or dev_report.get("n_paired") != audit["split_counts"]["dev"]
+            or type(dev_report.get("wins")) is not int
+            or type(dev_report.get("regressions")) is not int):
+        raise ValueError("DEV selection report missing or mutated")
+    computed = ("adapter" if dev_report["wins"] > dev_report["regressions"]
+                else "base")
+    if value["selected_arm"] != computed:
+        raise ValueError("Selection decision contradicts frozen DEV results")
     return value
 
 
@@ -429,6 +450,10 @@ def analyze(args):
         report["dev_selection_sha256"] = sha(regular(args.dev_selection, 200000))
     if args.output.exists() or args.output.is_symlink():
         raise ValueError("Comparison output already exists")
+    if args.split == "dev" and (
+            args.output.with_name("dev_selection.json").exists()
+            or args.output.with_name("dev_selection.json").is_symlink()):
+        raise ValueError("DEV selection artifact already exists")
     with args.output.open("x") as f:
         f.write(json.dumps(report, indent=2, sort_keys=True) + "\n")
     if args.split == "dev":
@@ -443,6 +468,7 @@ def analyze(args):
             "dataset_manifest_sha256": audit["manifest_sha256"],
             "adapter_sha256": train["adapter_sha256"],
             "dev_result_sha256": sha(regular(args.output, 2 * 1024 * 1024)),
+            "dev_result_filename": args.output.name,
             "final_was_not_inspected_for_selection": True,
         }
         with file.open("x") as f:
