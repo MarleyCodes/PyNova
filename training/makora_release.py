@@ -431,6 +431,9 @@ def build(args):
             info={"upstream_row_index":i,"upstream_split":"train",
                   "upstream_latency":latency if success else None,
                   "upstream_latency_present":success,
+                  "raw_program_sha256":digest(raw.encode()) if
+                    isinstance(raw,str) else None,
+                  "raw_program_chars":len(raw) if isinstance(raw,str) else None,
                   "local_gpu_verified":False}
             try:
                 ref,src=source_parts(raw)
