@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v1",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "extraction": 0.1,
+    "interface": 0.2,
+    "semantic_fidelity": 0.45,
+    "backend_feasibility": 0.2,
+    "optimization_idea": 0.05
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v1"
+  },
+  "created_utc": "2026-11-18T20:24:25.174Z",
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00042:61ff1072baf49db2d3ea6b5dcbd521e7e063aadfdb2787b5ce799f620c8266e3",
+  "parent_id": "ref:42fdc6b0200849f62a0994ac6bad60f6be04adae930a2fc4ca1bbe8a7b34b8ed",
+  "candidate_id": "61ff1072baf49db2d3ea6b5dcbd521e7e063aadfdb2787b5ce799f620c8266e3",
+  "source_sha256": "00314baa1134d2cb9f00dd91e275ab111cf7b49199d8f22ba2f655042b2df477",
+  "reviewer_packet_path": "packets/002-1a0ab5404c2263b4.json",
+  "reviewer_packet_sha256": "18b4f3d2ad7eebd3a378ed7ca83216932ca303279b2c86a0f957026098243fdd",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 5.05,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Complete ModelNew and Triton kernel source can be recovered; extra reference/helpers remain in the text without truncating the candidate.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "interface": {
+      "score": 7,
+      "evidence": "Retains nn.BatchNorm2d and constructor signature; training fallback is reference-shaped, but decorator uses triton even when its guarded import fails, so non-Triton module import is not actually safe.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "semantic_fidelity": {
+      "score": 4,
+      "evidence": "CUDA eval bypasses PyTorch autograd for BatchNorm weight/bias even when x.requires_grad is false. Fused affine/exp calculation can also change intermediate rounding versus BN then torch.expm1.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "backend_feasibility": {
+      "score": 3,
+      "evidence": "Kernel calls tl.expm1, which is not a reliably supported triton.language primitive across versions; non-Triton import reaches @triton.jit despite TRITON_AVAILABLE=False. Compilation not established.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "optimization_idea": {
+      "score": 7,
+      "evidence": "Fusing BN inference affine and expm1 in one pass is sensible, but the claim about arbitrary strides and dtype fidelity needs verification.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "risk_triage": "high",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Unprotected @triton.jit decorator invalidates the promised import-time fallback.",
+      "The eval-mode path does not preserve BatchNorm parameter gradients.",
+      "tl.expm1 availability and numerical fidelity need direct backend checks."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 89,
+    "review_limitations": "Static review only; Triton version, actual upstream test mode, and CUDA compilation are not verified."
+  },
+  "training_approved": false
+}
