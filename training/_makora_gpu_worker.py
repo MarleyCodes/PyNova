@@ -21,6 +21,14 @@ CASE_COUNT=3
 VERSION="pynova_makora_gpu_worker_v1"
 
 
+class WorkerInfrastructureFailure(RuntimeError):
+    """Failure in profiling, fixture transport or worker environment."""
+
+
+class CandidateCompilationFailure(RuntimeError):
+    """Candidate source import or generated Triton compile failed."""
+
+
 def hash_file(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -104,7 +112,7 @@ def trace_triton():
     """Count *returned* JITFunction.run calls, not unused @jit definitions."""
     from triton.runtime.jit import JITFunction
     if not callable(getattr(JITFunction,"run",None)):
-        raise RuntimeError("triton_JITFunction_run_unavailable")
+        raise WorkerInfrastructureFailure("triton_JITFunction_run_unavailable")
     original=JITFunction.run
     stats={"calls":0,"names":[],"enabled":False}
     def traced(self,*args,**kwargs):
@@ -121,12 +129,19 @@ def profiler_cuda_events(torch, fn):
     # Profiling is diagnostic; actual observed CUDA activity is required
     # *as well as* a successful traced Triton JIT launch API return.
     if not hasattr(torch,"profiler"):
-        raise RuntimeError("cuda_profiler_unavailable")
+        raise WorkerInfrastructureFailure("cuda_profiler_unavailable")
     activities=[torch.profiler.ProfilerActivity.CPU,
                 torch.profiler.ProfilerActivity.CUDA]
-    with torch.profiler.profile(activities=activities) as p:
-        output=fn()
-        torch.cuda.synchronize()
+    try:
+        with torch.profiler.profile(activities=activities) as p:
+            output=fn()
+            torch.cuda.synchronize()
+    except Exception as exc:
+        # A profiler setup/teardown problem must never be counted as
+        # evidence that otherwise-valid candidate output is incorrect.
+        if "profiler" in str(exc).lower() or "kineto" in str(exc).lower():
+            raise WorkerInfrastructureFailure("cuda_profiler_failed") from exc
+        raise
     event_count=0
     for event in p.events():
         dtype=str(getattr(event,"device_type","")).upper()
@@ -204,13 +219,18 @@ def candidate_run(torch,mod,meta):
             delta=stats["calls"]-before
             try:
                 close_tree(torch,output,fixture["expected"],rtol=2e-3,atol=2e-3)
-                close_tree_inputs=torch.testing.assert_close
                 for actual,origin in zip(tensors(torch,input_args),tensors(torch,originals)):
-                    close_tree_inputs(actual.cpu(),origin,rtol=0,atol=0,equal_nan=True)
-                if delta==0 or kernel_events==0:
-                    raise AssertionError("no_verified_triton_launch")
+                    torch.testing.assert_close(
+                        actual.cpu(),origin,rtol=0,atol=0,equal_nan=True)
+                if delta==0:
+                    raise AssertionError("candidate_did_not_launch_triton")
+                if kernel_events==0:
+                    raise WorkerInfrastructureFailure(
+                        "triton_launch_profiler_cuda_events_missing")
             except AssertionError as exc:
-                status="numerical_mismatch" if "no_verified_triton_launch" not in str(exc) else "runtime_failure"
+                status=("runtime_failure" if
+                    "candidate_did_not_launch_triton" in str(exc)
+                    else "numerical_mismatch")
                 rows.append({"case_index":index,"status":status,"failure":str(exc)[:400],
                              "triton_jit_returns":delta,"cuda_profiler_events":kernel_events})
                 break
@@ -257,8 +277,12 @@ def main():
             record.update(reference_run(torch,mod,meta))
         elif mode=="candidate":
             # Reference code is deliberately NOT imported in candidate mode.
-            mod=load_source(BASE/"candidate.py","pynova_makora_candidate",
-                            meta["target_sha256"])
+            try:
+                mod=load_source(BASE/"candidate.py","pynova_makora_candidate",
+                                meta["target_sha256"])
+            except (SyntaxError,ImportError,NameError) as exc:
+                raise CandidateCompilationFailure(
+                    type(exc).__name__+":"+str(exc)[:250]) from exc
             record.update(candidate_run(torch,mod,meta))
         else:
             raise ValueError("invalid_worker_mode")
@@ -269,9 +293,15 @@ def main():
         record["error"]=txt
         if mode=="reference":
             record["status"]="reference_failure"
-        elif mode=="candidate" and "state_alignment_unavailable" in txt:
+        elif isinstance(exc,WorkerInfrastructureFailure) or (
+                mode=="candidate" and "state_alignment_unavailable" in txt):
             record["status"]="infrastructure_failure"
-        elif mode=="candidate" and "AssertionError" in txt:
+        elif mode=="candidate" and (
+                isinstance(exc,CandidateCompilationFailure) or
+                "CompilationError" in type(exc).__name__ or
+                "compile" in str(exc).lower()):
+            record["status"]="compile_failure"
+        elif mode=="candidate" and isinstance(exc,AssertionError):
             record["status"]="numerical_mismatch"
         elif mode=="candidate":
             record["status"]="runtime_failure"
