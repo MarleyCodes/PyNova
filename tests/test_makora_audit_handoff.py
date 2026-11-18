@@ -2,6 +2,7 @@
 import json
 import pytest
 from training import makora_audit_handoff as handoff
+from training.makora_release import reference_identity
 
 
 def put(path, items):
@@ -17,8 +18,10 @@ def fixture(tmp_path):
     tasks=[]
     queue=[]
     for i in range(2):
-        tid=f"makora:{i}"
-        reference=f"class Model:\n    def forward(self, x): return x+{i}\n"
+        reference=(f"class Model:\n    def forward(self, x): return x+{i}\n"
+                   "def get_inputs():\n    return []\n"
+                   "def get_init_inputs():\n    return []\n")
+        tid="makora:"+reference_identity(reference)
         target=("import triton\n"
                 "class ModelNew:\n"
                 "    def forward(self, x): return x\n")
@@ -116,3 +119,68 @@ def test_no_overwrite_of_existing_audit_handoff(tmp_path):
     with pytest.raises(ValueError,match="new handoff"):
         handoff.handoff(root,target)
     assert (target/"important.txt").read_text()=="do not overwrite"
+
+
+def _reseal(root, filename):
+    manifest_path=root/"manifest.json"
+    m=json.loads(manifest_path.read_text())
+    source=root/filename
+    m["files"][filename]["sha256"]=handoff.sha256(source.read_bytes())
+    manifest_path.write_text(json.dumps(m))
+
+
+def test_import_only_reference_variant_matches_canonical_ast(tmp_path):
+    root, candidates=fixture(tmp_path)
+    rl_path=root/"rl_train_tasks.jsonl"
+    tasks=list(handoff.json_lines(rl_path))
+    # Canonical task identity deliberately ignores additional imports.
+    source_ref=candidates[0]["reference_python_text"]
+    variant="import math\n\n"+source_ref
+    assert handoff.sha256(variant.encode())!=candidates[0]["reference_sha256"]
+    assert reference_identity(variant)==reference_identity(source_ref)
+    tasks[0]["reference_python_text"]=variant
+    tasks[0]["reference_sha256"]=handoff.sha256(variant.encode())
+    put(rl_path,tasks)
+    _reseal(root,"rl_train_tasks.jsonl")
+    out=tmp_path/"variant_handoff"
+    m=handoff.handoff(root,out)
+    assert m["reference_variant_counts"]=={
+        "same_model_helpers_ast_different_reference_text":1,
+        "exact_source_match":1,
+    }
+    rows=list(handoff.json_lines(out/"audit_inputs.jsonl"))
+    assert rows[0]["reference_python_text"]==source_ref
+    assert rows[0]["reference_sha256"]==candidates[0]["reference_sha256"]
+    assert rows[0]["rl_task_reference_sha256"]==tasks[0]["reference_sha256"]
+    assert all(x["candidate_executed"] is False for x in rows)
+
+
+def test_mismatched_model_helper_ast_still_fails_closed(tmp_path):
+    root,_=fixture(tmp_path)
+    rl_path=root/"rl_train_tasks.jsonl"
+    tasks=list(handoff.json_lines(rl_path))
+    # An actual change to the underlying computation cannot be treated
+    # as merely a different import header.
+    original=tasks[0]["reference_python_text"]
+    changed=original.replace("return x+0","return x+999")
+    assert changed!=original
+    tasks[0]["reference_python_text"]=changed
+    tasks[0]["reference_sha256"]=handoff.sha256(changed.encode())
+    put(rl_path,tasks)
+    _reseal(root,"rl_train_tasks.jsonl")
+    with pytest.raises(ValueError,match="task ID differs"):
+        handoff.handoff(root,tmp_path/"no_handoff")
+    assert not (tmp_path/"no_handoff").exists()
+
+
+def test_mismatched_reference_bytes_hash_fails_before_handoff(tmp_path):
+    root,_=fixture(tmp_path)
+    rl_path=root/"rl_train_tasks.jsonl"
+    tasks=list(handoff.json_lines(rl_path))
+    tasks[0]["reference_python_text"]="import math\n"+tasks[0]["reference_python_text"]
+    # Deliberately do not update source hash.
+    put(rl_path,tasks)
+    _reseal(root,"rl_train_tasks.jsonl")
+    with pytest.raises(ValueError,match="trusted Dataset contract"):
+        handoff.handoff(root,tmp_path/"no_handoff")
+    assert not (tmp_path/"no_handoff").exists()
