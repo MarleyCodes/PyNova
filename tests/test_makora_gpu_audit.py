@@ -165,3 +165,45 @@ def test_worker_receipt_identity_must_match_reviewed_source():
     assert audit.parse_worker(raw,case,"reference")["status"]=="reference_generated"
     with pytest.raises(ValueError,match="identity/status mismatch"):
         audit.parse_worker(raw,case,"candidate")
+
+
+
+def test_forged_positive_without_review_and_worker_logs_is_rejected(tmp_path):
+    root,hand=make_handoff(tmp_path)
+    stage=tmp_path/"stage";audit.stage(hand,root,stage)
+    folder,meta=audit.case_data(stage,0)
+    bogus={
+        "schema_version":audit.VERSION,
+        "audit_index":0,"task_id":meta["task_id"],
+        "parent_task_id":meta["parent_task_id"],
+        "target_sha256":meta["target_sha256"],
+        "reference_sha256":meta["reference_sha256"],
+        "worker_sha256":audit.file_hash(audit.WORKER),
+        "status":"correctness_passed",
+        "actual_triton_execution_verified":True,
+        "gpu_executed":False,
+    }
+    (folder/"result.json").write_text(json.dumps(bogus))
+    with pytest.raises(ValueError,match="Non-executed outcome"):
+        audit.collect(stage,root,tmp_path/"forged.json")
+    assert not (tmp_path/"forged.json").exists()
+
+
+def test_static_failure_is_only_accepted_for_real_ast_risks(tmp_path):
+    root,hand=make_handoff(tmp_path)
+    stage=tmp_path/"stage";audit.stage(hand,root,stage)
+    folder,meta=audit.case_data(stage,0)
+    bogus={
+        "schema_version":audit.VERSION,
+        "audit_index":0,"task_id":meta["task_id"],
+        "parent_task_id":meta["parent_task_id"],
+        "target_sha256":meta["target_sha256"],
+        "reference_sha256":meta["reference_sha256"],
+        "worker_sha256":audit.file_hash(audit.WORKER),
+        "status":"static_safety_rejection",
+        "actual_triton_execution_verified":False,
+        "gpu_executed":False,
+    }
+    (folder/"result.json").write_text(json.dumps(bogus))
+    with pytest.raises(ValueError,match="not a valid static rejection"):
+        audit.collect(stage,root,tmp_path/"forged.json")
