@@ -330,3 +330,87 @@ never overwrite or merge training and final evidence. The Dataset
 handoff is the substantive blocker; no saved adapter or before/after
 GPU table can honestly exist until it is supplied and the GPU steps
 are actually completed.
+
+## Direct dev candidate staging into the existing native ModelNew evaluator
+
+Training's `training.drkernel_poc_stage` is a **CPU-only source-extraction
+bridge**, not a second correctness evaluator. It re-audits the saved model
+generation manifest and immutable response hashes, requires static
+`structural_pass`, extracts either exact raw Python or one complete
+Python fence, checks a unique `ModelNew.forward`, and writes new source
+and origin-SHA files without executing/importing candidate Python.
+
+Run from the detached POC worktree; preserving all existing evidence:
+
+```bash
+cd ~/projects/pynova-drkernel8b-poc
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+TRAIN="experiments/drkernel-sft-poc/train-20261118T010420717384091Z"
+DATASET="$HOME/projects/pynova-dataset53/datasets/drkernel-modelnew-poc-v1"
+
+for ARM in base adapter; do
+  python -m training.drkernel_poc_stage \
+    --feasibility --dataset "$DATASET" --trained-run "$TRAIN" \
+    --generations "$TRAIN/dev-$ARM" --split dev \
+    --arm "$ARM" --task-id drkernel_7665_nanmask \
+    --output "$TRAIN/dev-$ARM-native"
+done
+```
+
+Use the Dataset worktree's existing `autokernel.native_runner` to **inspect**
+each source-bound approval identity, after verifying the pinned image
+availability. Do not use Training's older native verification code:
+
+```bash
+POC="$HOME/projects/pynova-drkernel8b-poc"
+RUN="$POC/experiments/drkernel-sft-poc/train-20261118T010420717384091Z"
+IMAGE="sha256:924707fa828f821c9a82d987b405675df6369eee5ce368aece6757b025ffcde5"
+
+docker image inspect "$IMAGE" --format '{{.Id}}'
+cd ~/projects/pynova-dataset53
+python -m autokernel.native_runner inspect "$RUN/dev-base-native" \
+  --task drkernel_7665_nanmask --image-id "$IMAGE"
+python -m autokernel.native_runner inspect "$RUN/dev-adapter-native" \
+  --task drkernel_7665_nanmask --image-id "$IMAGE"
+
+# Review full exact source and the trusted worker/controller before approval:
+less -N "$RUN/dev-base-native/candidate.py"
+less -N "$RUN/dev-adapter-native/candidate.py"
+less -N autokernel/native_runner.py
+less -N autokernel/_native_worker.py
+```
+
+The **two new candidate source hashes** need two source-specific
+approvals; the earlier polynomial or Dataset approvals are not
+transferable. On operator acceptance of the exact source, the
+existing native approval/evaluation commands are:
+
+```bash
+cd ~/projects/pynova-dataset53
+for ARM in base adapter; do
+  CAND="$RUN/dev-$ARM-native"
+  SHA=$(sha256sum "$CAND/candidate.py" | cut -d' ' -f1)
+  python -m autokernel.native_runner approve "$CAND" \
+    --task drkernel_7665_nanmask --image-id "$IMAGE" \
+    --sha256 "$SHA" --reviewed-exact-source
+done
+
+# Execute correctness only; NO --benchmark.
+# Run each independently so an incorrect candidate is retained as
+# scientific evidence, not hidden by an early shell exit.
+python -m autokernel.native_runner evaluate "$RUN/dev-base-native" \
+  --acknowledge-gpu-container-risk --timeout 300
+python -m autokernel.native_runner evaluate "$RUN/dev-adapter-native" \
+  --acknowledge-gpu-container-risk --timeout 300
+```
+
+A nonzero exit code from native evaluation may mean candidate
+incorrectness or infrastructure failure; **never assume it means
+compile failure without checking the worker logs**. Run Dataset's
+native source/evidence audit for each saved result; the original
+logs and comparison receipts remain in the staged run folder.
+Training's paired result importer still requires an exact
+source-/test-contract-linked Dataset-owned receipt handoff.
+No model improvement or SFT eligibility is inferred from static
+validity or a source hash alone.
+
