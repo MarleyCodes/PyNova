@@ -114,7 +114,7 @@ def tokenize(tok,row):
     if not isinstance(messages,list) or len(messages)<2:
         raise ValueError("SFT messages missing")
     if any(not isinstance(msg,dict) or msg.get("role") not in
-           ("system","user","assistant") or not isinstance(msg.get("content"),str)
+           ("system","developer","user","assistant") or not isinstance(msg.get("content"),str)
            for msg in messages):
         raise ValueError("Malformed SFT message roles/content")
     if messages[-1]["role"]!="assistant" or messages[-2]["role"]!="user":
