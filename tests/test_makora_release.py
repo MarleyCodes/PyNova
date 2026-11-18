@@ -180,3 +180,14 @@ def test_audit_selection_fills_200_without_pretending_200_distinct_tasks():
     assert len({r["parent_task_id"] for r in selected})==50
     assert len({r["target_sha256"] for r in selected})==200
     assert len({r["parent_task_id"] for r in selected[:50]})==50
+
+
+
+def test_reject_missing_candidate_dependency_and_dynamic_code():
+    with pytest.raises(ValueError,match="missing_candidate_global_dependencies"):
+        mk.source_parts(RAW.replace(
+            "result = torch.empty_like(x)", "result = other_library.empty_like(x)"))
+    with pytest.raises(ValueError,match="candidate_uses_dynamic_code_execution"):
+        mk.source_parts(RAW.replace(
+            "result = torch.empty_like(x)",
+            "exec('pass')\n        result = torch.empty_like(x)"))
