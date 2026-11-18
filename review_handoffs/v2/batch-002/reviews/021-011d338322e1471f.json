@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "makora",
+  "mode": "direct",
+  "packet_id": "makora:00010:abf7780ceb9fc88ae648ff9b257c42bac43e776f3de2c5f6fbaa3654274ec7c8",
+  "parent_id": "ref:9d0a390343158ee7f6487388a2dd220ace6e397c61400905186833c7a742eeca",
+  "candidate_id": "abf7780ceb9fc88ae648ff9b257c42bac43e776f3de2c5f6fbaa3654274ec7c8",
+  "source_sha256": "e76532c99689b1e7291b2a6556ddc4721017a278375214d48fff7278cc48a9e9",
+  "reviewer_packet_path": "packets/021-011d338322e1471f.json",
+  "reviewer_packet_sha256": "ba38776ec8c482f9719de95810ffad280d821221965fb4e34fbfc2327078deae",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 4.2,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Complete multi-layer bidirectional LSTM Triton source and ModelNew were extracted.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Constructor and forward(x,h0,c0) match expected API and retain LSTM/FC parameters, but the custom recurrence does not honor the dependency/synchronization semantics.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 2,
+      "evidence": "Each kernel launches independently for hidden-state tiles. A recurrent gate for one tile reads h_ptr across all H features while other programs update h_ptr at each time step without any cross-program barrier; the recurrence therefore races on partially updated states.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 2,
+      "evidence": "The multi-program-per-hidden-tile recurrence has a fundamental synchronization hazard, independent of compiler details. Repacked weights are cached by shape/device only, not parameter version, so later parameter updates become stale.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 8,
+      "evidence": "Fusing directional recurrence and final FC is ambitious, but the proposed parallelization violates necessary per-timestep dependencies.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "critical",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Cross-program hidden-state reads are unsynchronized while h_ptr is written every time step, breaking LSTM recurrence.",
+      "Weight caches are not refreshed after parameter-value changes.",
+      "Dropout between layers in the reference is not implemented for nonzero dropout, though provided dropout is zero."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 97,
+    "review_limitations": "Defect follows explicit data dependencies; no unsafe candidate code executed."
+  },
+  "training_approved": false
+}
