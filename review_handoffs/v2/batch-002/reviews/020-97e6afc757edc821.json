@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "makora",
+  "mode": "direct",
+  "packet_id": "makora:00022:9329bb16514f5df381d076382ef1991069bddfec9ad06380d24bf9da887ae6af",
+  "parent_id": "ref:5893f48a041a4dc5ae91dc2a9c8452d7c94794b302f13ff15926ae6b9a528a42",
+  "candidate_id": "9329bb16514f5df381d076382ef1991069bddfec9ad06380d24bf9da887ae6af",
+  "source_sha256": "d61ae9e5d84465993da4848cd0e4dc9e829377827dd6b4055ad9263dd8b74d6b",
+  "reviewer_packet_path": "packets/020-97e6afc757edc821.json",
+  "reviewer_packet_sha256": "3da11cec995c1a247cc3e8669c3916694b9a3ff4376d3eaa00bf5d8ec288620a",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 7.5,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Complete NHWC squeeze plus fused 1x1/3x3 expand kernels and ModelNew are present.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "Constructor and forward signatures match the SqueezeNet fire-like module and keep original Conv2d weights/biases.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 7,
+      "evidence": "The squeeze kernel computes pointwise 1x1 convolution followed by ReLU. The expand kernel reads NHWC neighborhoods, applies both branch weights, adds bias/ReLU and writes concatenated NCHW channels; appears consistent for default channels/shapes.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 6,
+      "evidence": "Flattening Cin*9 into BLOCK_K tiles with masked loads is plausible, but large multidimensional tl.dot shapes and pointer layout require actual compilation. Source assumes CUDA NCHW input, with no fallback.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 9,
+      "evidence": "Reuse of squeezed activations across two branches and direct output concatenation is an attractive fused design, though optimization is not measured.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "The 1x1 branch uses the center element of each im2col neighborhood as required.",
+      "Weights for 3x3 map flattened Cin*9 taps to out-channel tiles correctly in the intended layout.",
+      "GPU-only path has no autograd and no CPU fallback; assess scope separately."
+    ],
+    "curation_recommendation": "manual_review",
+    "confidence_0_to_100": 78,
+    "review_limitations": "Static source reasoning with significant uncertainty about Triton compilation and numerical tolerance."
+  },
+  "training_approved": false
+}
