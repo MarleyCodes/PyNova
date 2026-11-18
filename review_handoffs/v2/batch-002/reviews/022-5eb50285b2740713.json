@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "makora",
+  "mode": "direct",
+  "packet_id": "makora:00028:ce9e57b0e81d7d69e515d797b2438643a05718b1356131d5551ec38ffa3cd5d8",
+  "parent_id": "ref:d921a54192a1d2c07c085aa42e581d0a30530ff117c69b0e56e2354ecbd12020",
+  "candidate_id": "ce9e57b0e81d7d69e515d797b2438643a05718b1356131d5551ec38ffa3cd5d8",
+  "source_sha256": "a7adcf3e23796984e5d3a3cb6bceacb81462ac43ad518eb6d326b5c14d442c7d",
+  "reviewer_packet_path": "packets/022-5eb50285b2740713.json",
+  "reviewer_packet_sha256": "1856bd938d03919fcd23bf9ba4e2548f7e64c845bb71c474d58eb289092dde0f",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 8.75,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Complete GEMM kernel, wrapper and ModelNew source were extracted.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "No-argument ModelNew and forward(A,B) preserve einsum input/output contract.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 9,
+      "evidence": "Flattening contiguous A[b,i,j,l] to M=b*i*j,K=l and multiplying B[l,k] gives exactly C[b,i,j,k] when reshaped. The provided get_inputs makes both tensors contiguous.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 8,
+      "evidence": "K-tiled tl.dot has proper masks on M/N/K tails; for supplied l=256,k=768 the dimensions align with tiles and no evident indexing errors arise.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 8,
+      "evidence": "Converts the 4D einsum into standard tiled GEMM without input permutations; Tensor Core utilization is a plausible performance idea.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "low",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Exact shape mapping bijl,lk->bijk is preserved under target-contiguous inputs.",
+      "A/B stride assumptions fail for noncontiguous inputs, not part of provided fixture.",
+      "No autograd integration or GPU benchmark is provided."
+    ],
+    "curation_recommendation": "retain_as_candidate",
+    "confidence_0_to_100": 91,
+    "review_limitations": "No GPU numerical testing; large output allocation may require substantial device memory."
+  },
+  "training_approved": false
+}
