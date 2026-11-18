@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v1",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "extraction": 0.1,
+    "interface": 0.2,
+    "semantic_fidelity": 0.45,
+    "backend_feasibility": 0.2,
+    "optimization_idea": 0.05
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v1"
+  },
+  "created_utc": "2026-11-18T20:24:25.174Z",
+  "source": "coldstart",
+  "mode": "repair",
+  "packet_id": "coldstart:00203:5a225f212b25f34db48ec25f805251f370b4c8295cf7d5c51e3b2c9270ab7e09",
+  "parent_id": "ref:d3e1643b6dd8a8507107d8835329ba243ee85a8ad4ddb64d1aa3f2ce0f403d56",
+  "candidate_id": "5a225f212b25f34db48ec25f805251f370b4c8295cf7d5c51e3b2c9270ab7e09",
+  "source_sha256": "6e8033ae881a0f8f4e3f015b9b83506e022b31d9d902938b6339724abdf2d78b",
+  "reviewer_packet_path": "packets/008-9debd8151ec5c7f9.json",
+  "reviewer_packet_sha256": "6f5836924a69380abbd6c6fd81f7cbcf9ca43a6356da99462ffe4833a2567c65",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 4.7,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Recovered source is a complete conditional Triton module; raw response's plan is not mistaken for a target.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "interface": {
+      "score": 7,
+      "evidence": "Preserves three constructor arguments and forward(x); however output is from a shared hidden buffer, changing return-value aliasing, and the Triton path bypasses autograd for the Parameter base.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "semantic_fidelity": {
+      "score": 4,
+      "evidence": "Scalar power-plus-add matches the intended expression for some positive integer exponents, but a reusable _out_buf changes independent forward-result semantics and base no longer receives gradients in the CUDA path.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "backend_feasibility": {
+      "score": 2,
+      "evidence": "Nested recursive def _powi_pos inside a @triton.jit function is not a dependable Triton frontend construct; likely compilation failure. Non-Triton CPU path is separately valid.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "optimization_idea": {
+      "score": 4,
+      "evidence": "A single-element Triton launch is a genuine GPU operation, but cannot reasonably be assumed faster than eager scalar operators; cached buffer also introduces aliasing hazards.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "risk_triage": "high",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Nested recursive Python function inside the JIT kernel is not a supported/portable compilation pattern.",
+      "Returning self._out_buf[0] reuses and overwrites storage on subsequent forwards.",
+      "The Triton path drops differentiation through the learned base parameter."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 92,
+    "review_limitations": "No code execution; Triton frontend version and actual numerical behavior remain unverified."
+  },
+  "training_approved": false
+}
