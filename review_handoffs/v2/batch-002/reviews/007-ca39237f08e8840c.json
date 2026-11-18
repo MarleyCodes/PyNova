@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "repair",
+  "packet_id": "coldstart:00164:9e5f444f8c2faa500314bf56fe691829b4e1a50d3b3267c95b89f2277881eebb",
+  "parent_id": "ref:731dbbb0780797742f0f7e2c33e1bc36fb3b0c9064ad7ea96198ecf517121b1c",
+  "candidate_id": "9e5f444f8c2faa500314bf56fe691829b4e1a50d3b3267c95b89f2277881eebb",
+  "source_sha256": "369d4fdfd30f93f4f8a5febb9f54b0199655bc2cfad530e862878cb2ada5da92",
+  "reviewer_packet_path": "packets/007-ca39237f08e8840c.json",
+  "reviewer_packet_sha256": "ca883a91272f8ec4375daa845c08b41214fb97aea639db398c8d5e1e2dba9594",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 7.4,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Complete BN inference kernel, ModelNew and recovery context are present.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "ModelNew accepts (num_features,eps) and applies BatchNorm2d in training. It renames batch_norm to bn, affecting state_dict compatibility but not normal task construction.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 8,
+      "evidence": "Default training forward returns self.bn(x), matching BatchNorm on clone(x) in forward values because BN does not mutate input. CUDA evaluation normalization is algebraically consistent if scale/bias are correct; state/gradient behavior differs.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 5,
+      "evidence": "The kernel uses tl.dtype(x_vals) in a cast, an uncertain/likely invalid dtype constructor in Triton; no isolated compile performed. Evaluation branch bypasses normal autograd.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "Inference affine BN fusion eliminates a separate operator, but four prep tensors and channel parameters are computed at each call.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "In the default training mode, omitting clone is harmless for forward values of BatchNorm2d.",
+      "The eval path uses tl.dtype(x_vals), requiring a compiler check.",
+      "The original batch_norm module is renamed bn, so serialized parameter names change."
+    ],
+    "curation_recommendation": "manual_review",
+    "confidence_0_to_100": 80,
+    "review_limitations": "No compiler test; risk largely concerns eval path and state, which may be outside the supplied forward-only test."
+  },
+  "training_approved": false
+}
