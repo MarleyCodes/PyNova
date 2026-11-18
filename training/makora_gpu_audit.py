@@ -108,6 +108,7 @@ def stage(handoff, release, output):
     output.mkdir()
     cases=output/"cases";cases.mkdir()
     source_counts=Counter()
+    case_meta_sha256=[]
     for i,row in enumerate(rows):
         if row.get("audit_index")!=i or row.get("candidate_executed") is not False:
             raise ValueError("Frozen audit queue reordered or edited")
@@ -136,6 +137,7 @@ def stage(handoff, release, output):
         source_counts["static_blocked" if core["reference_risks"] or
                       core["candidate_risks"] else "review_required"]+=1
         (folder/"case.json").write_text(json.dumps(core,sort_keys=True,indent=2)+"\n")
+        case_meta_sha256.append(file_hash(folder/"case.json"))
     record={
         "schema_version":VERSION,
         "handoff_manifest_sha256":file_hash(manifest_path),
@@ -143,6 +145,7 @@ def stage(handoff, release, output):
         "source_release_manifest_sha256":file_hash(release/"manifest.json"),
         "source_audit_selection_sha256":file_hash(release/"audit_selection.jsonl"),
         "worker_sha256":worker_sha,
+        "case_meta_sha256":case_meta_sha256,
         "candidates":len(rows),"unique_parents":200,
         "static_screen":dict(source_counts),
         "source_execution_authorized":False,
@@ -158,7 +161,9 @@ def stage(handoff, release, output):
 
 def verify_stage(stage_path):
     m=json.loads(checked(stage_path/"stage_manifest.json",2_000_000))
-    if m.get("schema_version")!=VERSION or m.get("candidates")!=200:
+    if (m.get("schema_version")!=VERSION or m.get("candidates")!=200
+            or not isinstance(m.get("case_meta_sha256"),list)
+            or len(m["case_meta_sha256"])!=200):
         raise ValueError("Not original Makora 200-stage manifest")
     if file_hash(WORKER)!=m["worker_sha256"]:
         raise ValueError("Trusted GPU worker changed after staging")
@@ -172,6 +177,8 @@ def case_data(stage_path,index):
     folder=stage_path/"cases"/f"{index:03d}"
     if stage_path.is_symlink() or folder.is_symlink():
         raise ValueError("Symlinked stage/case directory rejected")
+    if file_hash(folder/"case.json")!=verify_stage(stage_path)["case_meta_sha256"][index]:
+        raise ValueError("Staged case metadata changed from frozen selection")
     meta=json.loads(checked(folder/"case.json",100_000))
     if meta["audit_index"]!=index:
         raise ValueError("Case index identity drift")
