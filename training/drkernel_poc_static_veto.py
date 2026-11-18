@@ -113,10 +113,18 @@ def evidence_from_ast(source: bytes) -> dict:
                     if isinstance(n, ast.FunctionDef) and n.name == "forward"), None)
     if forward is None:
         raise ValueError("ModelNew.forward missing")
+    def launch_name(call):
+        if not isinstance(call, ast.Call):
+            return None
+        # Triton JIT invokes as kernel[(grid,)](args...), i.e. ast.Subscript.
+        callee = call.func
+        if isinstance(callee, ast.Subscript):
+            callee = callee.value
+        return callee.id if isinstance(callee, ast.Name) else None
+
     calls = [
         (fn, node) for fn in jit for node in ast.walk(forward)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-        and node.func.id == fn.name
+        if launch_name(node) == fn.name
         and any(has_stride0_arg(arg) for arg in node.args)
     ]
     if len(calls) != 1:
