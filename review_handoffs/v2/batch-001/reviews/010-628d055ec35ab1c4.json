@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v1",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "extraction": 0.1,
+    "interface": 0.2,
+    "semantic_fidelity": 0.45,
+    "backend_feasibility": 0.2,
+    "optimization_idea": 0.05
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v1"
+  },
+  "created_utc": "2026-11-18T20:24:25.174Z",
+  "source": "makora",
+  "mode": "direct",
+  "packet_id": "makora:00026:ded17403ad2a6a21c395a88e61cbf59eedbffc3f16a4ac0136f2ba586c770363",
+  "parent_id": "ref:f5a7f9afce9f1171d43dd83500eaf2edb6e5bb95911e1b6bb34d7932690e30cd",
+  "candidate_id": "ded17403ad2a6a21c395a88e61cbf59eedbffc3f16a4ac0136f2ba586c770363",
+  "source_sha256": "720ba6c3919d3966ac51236171fa142b47b215caa6017864e77ce37b8564867d",
+  "reviewer_packet_path": "packets/010-628d055ec35ab1c4.json",
+  "reviewer_packet_sha256": "4e70cc27531bbc2116884fee6f2c290a3d9c3f015acb33315726f3c16f0a5e61",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 4.55,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Complete ModelNew and transposed-convolution Triton kernel extracted; duplicate imports are harmless.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "interface": {
+      "score": 6,
+      "evidence": "Constructor and forward signature are preserved, but original conv_transpose2d is renamed self.conv and an extra weight_hwio buffer is registered, breaking state compatibility.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "semantic_fidelity": {
+      "score": 3,
+      "evidence": "Kernel explicitly implements only stride-1 transpose convolution even though reference supports tuple strides; weight_hwio is copied once at initialization, becomes stale after parameter updates, and disconnects gradients.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "backend_feasibility": {
+      "score": 4,
+      "evidence": "The tiled dot approach is plausible for the fixed sample shapes, but masks lack full channel/spatial safeguards for broader shapes and assumed layout; compilation/correctness unverified.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "Packing weights to HWIO and tiling width/output channels is a reasonable memory-coalescing idea, but static cached weights invalidate reusable-training semantics.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "risk_triage": "high",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Cached weight_hwio does not update when conv.weight changes and is not a differentiable path.",
+      "Kernel indexing omits stride>1 transposed convolution semantics despite preserving that constructor argument.",
+      "State_dict names differ from the reference and extra buffer is registered."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 92,
+    "review_limitations": "No runtime tests, gradient tests or aligned-weight comparisons performed."
+  },
+  "training_approved": false
+}
