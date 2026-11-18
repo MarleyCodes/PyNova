@@ -409,3 +409,56 @@ def test_dev_selection_binds_file_hash_and_tie_rule(tmp_path):
     path.write_text(json.dumps(selection))
     with pytest.raises(ValueError, match="contradicts"):
         selection_valid(path, audit, train)
+
+
+FINAL_DIRECT_CALL_FIXTURE = """
+import torch
+import torch.nn as nn
+import triton
+import triton.language as tl
+
+if True:
+    @triton.jit
+    def _scale_bias_kernel(x_ptr, y_ptr, weight, bias, n_elements, n_cols):
+        offs = tl.program_id(axis=0) * n_cols + tl.arange(0, n_cols)
+        mask = offs < n_elements
+        x = tl.load(x_ptr + offs, mask=mask, other=0)
+        tl.store(y_ptr + offs, x, mask=mask)
+
+class ModelNew(nn.Module):
+    def __init__(self, scale):
+        super().__init__()
+        self.weight = nn.Parameter(torch.tensor(scale))
+        self.register_buffer("bias", torch.tensor(0.3))
+
+    def forward(self, x):
+        grid = (triton.cdiv(x.numel(), 1024),)
+        _scale_bias_kernel(x, x, 1., 0., x.numel(), 1024)
+        return x
+"""
+
+
+def test_final_source_review_identifies_direct_jit_call():
+    from training.drkernel_poc_final_static import invalid_triton_launch, REASON
+    proof = invalid_triton_launch(FINAL_DIRECT_CALL_FIXTURE.encode())
+    assert proof["reason"] == REASON
+    assert proof["source_executed"] is False
+    assert proof["prediction_not_observed_execution"] is True
+    assert proof["additional_untested_issue"] == "tl.arange_uses_non_constexpr_n_cols"
+
+
+def test_final_source_review_rejects_correct_launch():
+    from training.drkernel_poc_final_static import invalid_triton_launch
+    source = FINAL_DIRECT_CALL_FIXTURE.replace(
+        "_scale_bias_kernel(x, x, 1., 0., x.numel(), 1024)",
+        "_scale_bias_kernel[grid](x, x, 1., 0., x.numel(), 1024)")
+    with pytest.raises(ValueError, match="Not the frozen direct-call failure"):
+        invalid_triton_launch(source.encode())
+
+
+def test_final_source_review_rejects_constexpr_corrected_signature():
+    from training.drkernel_poc_final_static import invalid_triton_launch
+    source = FINAL_DIRECT_CALL_FIXTURE.replace(
+        "n_elements, n_cols):", "n_elements, n_cols: tl.constexpr):")
+    with pytest.raises(ValueError, match="Frozen n_cols"):
+        invalid_triton_launch(source.encode())
