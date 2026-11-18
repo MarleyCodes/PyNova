@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v1",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "extraction": 0.1,
+    "interface": 0.2,
+    "semantic_fidelity": 0.45,
+    "backend_feasibility": 0.2,
+    "optimization_idea": 0.05
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v1"
+  },
+  "created_utc": "2026-11-18T20:24:25.174Z",
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00117:7e17324f1345040e285828dd3f86d2c78d2385032da53dd45b779caa57aa8afb",
+  "parent_id": "ref:b9b1c4638ef30fad689ec6e2a9f5badaa3e7bf6a5e3355653fafb0b3c3221e4e",
+  "candidate_id": "7e17324f1345040e285828dd3f86d2c78d2385032da53dd45b779caa57aa8afb",
+  "source_sha256": "4479d4e65fabba5b20515b12fed5b72377ea312dba28cbede9c6ef746e3ca9c7",
+  "reviewer_packet_path": "packets/004-27df667716ca1b0f.json",
+  "reviewer_packet_sha256": "019ce030e1583ea7dd380cbc2eee8730a99ecc645ad039742ef2b405b2e8a5ec",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 5.45,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Complete source includes the requested kernel, ModelNew and helper methods; all required code is present.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Constructor, nn.Embedding state, and forward signature are preserved for the illustrated task; CUDA path flattens arbitrary index shapes before restoring output layout.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "semantic_fidelity": {
+      "score": 5,
+      "evidence": "The intended gather-then-range-mask operation matches the reference algebra, but indices are silently converted to int32 and the GPU path does not preserve embedding-weight autograd.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "backend_feasibility": {
+      "score": 2,
+      "evidence": "mask_val is created as a CUDA torch.tensor and passed to the scalar mask_val kernel parameter; in tl.where(in_range,w,mask_val) it will behave as a pointer-like argument rather than a loaded numeric scalar, presenting a concrete type/compilation failure risk.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "Combining embedding lookup and range masking avoids an intermediate tensor, but per-call scalar tensor allocation and index conversion add overhead.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "risk_triage": "high",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "CUDA torch.Tensor mask_val is passed without tl.load into tl.where as if it were a scalar.",
+      "Index conversion to int32 can alter valid int64 indexing semantics.",
+      "GPU path does not preserve the differentiable embedding lookup."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 93,
+    "review_limitations": "Static analysis; backend compile/run and gradient behavior not directly tested."
+  },
+  "training_approved": false
+}
