@@ -415,6 +415,7 @@ def build(args):
     reasons=Counter()
     groups=defaultdict(dict)
     seen_solutions=defaultdict(set)
+    seen_solution_asts=defaultdict(set)
     near_groups={}
     references={}
     evidence=args.output/"candidate_evidence.jsonl"
@@ -458,7 +459,13 @@ def build(args):
                     raise ValueError("upstream_latency_missing_or_invalid")
                 if src_sha in seen_solutions[ref_sha]:
                     raise ValueError("duplicate_solution_exact")
+                syntax_hash=digest(ast.dump(ast.parse(src),
+                    include_attributes=False).encode())
+                if syntax_hash in seen_solution_asts[ref_sha]:
+                    raise ValueError("duplicate_solution_ast")
                 seen_solutions[ref_sha].add(src_sha)
+                seen_solution_asts[ref_sha].add(syntax_hash)
+                info["solution_ast_sha256"]=syntax_hash
                 # Stable candidate selection by within-parent positive latency.
                 item={"task_id":"makora:"+ref_sha,
                       "parent_task_id":"makora:"+ref_sha,
