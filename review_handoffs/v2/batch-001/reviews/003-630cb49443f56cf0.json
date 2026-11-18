@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v1",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "extraction": 0.1,
+    "interface": 0.2,
+    "semantic_fidelity": 0.45,
+    "backend_feasibility": 0.2,
+    "optimization_idea": 0.05
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v1"
+  },
+  "created_utc": "2026-11-18T20:24:25.174Z",
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00061:aa9005264e9c5ec99671ad78b72612d70223b09f72055942063f28499585f859",
+  "parent_id": "ref:0c4c55009241d597c7535c56e6a3de4982ce2f9d897ecc920479cc252e41a0e4",
+  "candidate_id": "aa9005264e9c5ec99671ad78b72612d70223b09f72055942063f28499585f859",
+  "source_sha256": "ce66855ba3b0c24c8dba406267552f16c6ca4f243f2ebc223611f79cc5caceb6",
+  "reviewer_packet_path": "packets/003-630cb49443f56cf0.json",
+  "reviewer_packet_sha256": "e4a60a492e7a608274232acdaf781100653faafee7da77c135fa5ceb8625ec97",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 4.95,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Original response contains an identifiable complete module with @triton.jit kernel and ModelNew; extraction preserves code despite explanatory framing.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "interface": {
+      "score": 6,
+      "evidence": "ModelNew constructor arguments and forward(x) match. However the original self.embedding.weight parameter is replaced by self.weight with incompatible state_dict keys.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "semantic_fidelity": {
+      "score": 3,
+      "evidence": "nn.Embedding default initialization is approximately N(0,1), but candidate uses uniform[-0.05,0.05], so independently seeded models are not equivalent. GPU Triton gather also has no embedding-weight gradient path.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "backend_feasibility": {
+      "score": 6,
+      "evidence": "Tiled gather/transposed stores have plausible bounds masks, but autotune launch and noncontiguous weight assumptions remain untested; @triton decorators are not protected when the optional import fails.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "Fused gather-plus-transpose reduces an intermediate tensor and is an appropriate algorithmic idea; torch.any index validation adds synchronization overhead.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "risk_triage": "high",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Embedding weights initialized with a substantially different distribution.",
+      "State_dict and trainable-parameter semantics differ; GPU gather lacks gradient for embedding weights.",
+      "Guarded Triton import does not guard decorators, and the kernel assumes row-major weight layout."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 92,
+    "review_limitations": "Not compiled; cannot determine upstream initialization/state-copy setup from blinded packet."
+  },
+  "training_approved": false
+}
