@@ -291,7 +291,8 @@ def update(args):
     manifest, tasks, task_sha = load_task_bundle(args.dataset)
     parents = verify_full_train_corpus(tasks)
     rollouts, sha_roll = validate_rollouts(
-        args.rollouts, manifest, tasks, task_sha)
+        args.rollouts, manifest, tasks, task_sha,
+        require_source_files=True)
     reviews = import_reviews(args.reviews, rollouts, tasks)
     first = next(iter(rollouts.values()))
     policy_sha = first["policy_adapter_sha256"]
