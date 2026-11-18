@@ -193,29 +193,41 @@ def prepare(args):
                       "group":g,"eligible_so_far":len(available[g])}),flush=True)
     if sum(scanned.values()) != manifest["combined_candidate_rows"]:
         raise ValueError("Scanned row count mismatch")
-    # At accumulation 2: every 4 examples contain 2 Makora, 1 coldstart
-    # direct, 1 repair; full prompt/target sequences never shortened.
-    max_steps=min(
-        args.steps,
-        (len(available["makora"]) * 2)//args.accum,
-        (len(available["coldstart_direct"]) * 4)//args.accum,
-        (len(available["coldstart_repair"]) * 4)//args.accum,
-    )
-    # Round down to ensure 2:1:1 quotas; args.accum must be even.
-    if args.accum%2:raise ValueError("accum must be even")
-    selected_n=max_steps*args.accum
-    selected_n -= selected_n%4
+    # Prefer 2:1:1 (Makora / coldstart direct / full repair). If complete
+    # repairs are too long for the conservative 16-GiB context, fall back
+    # explicitly to 1:1 Makora/direct; NEVER truncate a repair history.
+    if args.accum%2:
+        raise ValueError("Accumulation must be even")
+    use_repair = len(available["coldstart_repair"]) >= 20
+    if use_repair:
+        max_steps=min(
+            args.steps,
+            (len(available["makora"])*2)//args.accum,
+            (len(available["coldstart_direct"])*4)//args.accum,
+            (len(available["coldstart_repair"])*4)//args.accum,
+        )
+        selected_n=(max_steps*args.accum)//4*4
+        quotas={"makora":selected_n//2,
+                "coldstart_direct":selected_n//4,
+                "coldstart_repair":selected_n//4}
+        mix="2_makora_1_coldstart_direct_1_coldstart_repair"
+    else:
+        max_steps=min(
+            args.steps,
+            (len(available["makora"])*2)//args.accum,
+            (len(available["coldstart_direct"])*2)//args.accum,
+        )
+        selected_n=(max_steps*args.accum)//2*2
+        quotas={"makora":selected_n//2,
+                "coldstart_direct":selected_n//2,
+                "coldstart_repair":0}
+        mix="1_makora_1_coldstart_direct_repair_deferred_for_length"
     max_steps=selected_n//args.accum
     if max_steps<10:
         raise ValueError(
             f"Insufficient complete examples under {args.max_seq} tokens: "+
             str({g:len(available[g]) for g in GROUPS})
         )
-    quotas={
-        "makora":selected_n//2,
-        "coldstart_direct":selected_n//4,
-        "coldstart_repair":selected_n//4,
-    }
     selected=[]
     for group in GROUPS:
         selected.extend(choose_diverse(available[group],quotas[group],rand))
@@ -250,6 +262,7 @@ def prepare(args):
                "p99":percentile(stats[g],.99),"max":max(stats[g])}
             for g in GROUPS
         },
+        "source_mix_policy":mix,
         "selected_example_counts":quotas,
         "selected_examples":len(selected),
         "selected_unique_parent_count":len({x["parent"] for x in selected}),
