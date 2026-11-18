@@ -318,7 +318,7 @@ GPU verification before the latter is justified.
 \`training.drkernel_corpus_sft\` now uses the **same** Dataset task bundle
 as direct RL. It accepts only TRAIN targets carrying
 \`target_source\`, \`target_sha256\`, and
-\`target_evidence_file\` at the task level. The Dataset-owned immutable
+\`target_evidence_file\` plus its SHA-256 \`target_evidence_sha256\` at the task level. The Dataset-owned immutable
 evidence file must have schema
 \`pynova_dataset_verified_triton_modelnew_target_v1\`,
 correctness pass, exact source+contract identity, original worker-log and
@@ -349,6 +349,7 @@ python -m training.drkernel_corpus_sft audit --dataset "$DATASET"
 **Only after the audited source/contract count exceeds the explicit gate
 and the user approves a full GPU training run:**
 \`\`\`bash
+mkdir -p experiments/drkernel-corpus-sft
 python -m training.drkernel_corpus_sft train --dataset "$DATASET" \
   --output "experiments/drkernel-corpus-sft/full-corpus-v1" \
   --epochs 1 --accum 2 --max-total-tokens 8192 --lr 0.0001
