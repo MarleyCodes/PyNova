@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00065:c8660a7e10b16952aea6d9dea32cc0227d4bb752424e53af30c0057edf4e50cc",
+  "parent_id": "ref:291dae6a287e95581919d62d1e3cd2cd8e985127bc4346ffa5392632f4026032",
+  "candidate_id": "c8660a7e10b16952aea6d9dea32cc0227d4bb752424e53af30c0057edf4e50cc",
+  "source_sha256": "feb1f8edea579ddc00267a08db3ac47370e68ec21c373b0d9022dcd413e40477",
+  "reviewer_packet_path": "packets/003-3f4ee0350b22581a.json",
+  "reviewer_packet_sha256": "1f4fc078a5ce171d1dca9b710f510ca082c09224111e2d3f71b3ed510cf16200",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 7,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "The raw response contains one full ModelNew implementation; extraction includes kernel and helpers.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Accepts shape1 and shape2 as expected and preserves the forward(input1,input2) signature and output shape.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 7,
+      "evidence": "On the provided positive 1D float32 inputs, broadcasting and s-floor(s/10)*10 reproduce torch.remainder for small finite sums. torch.no_grad removes the reference autograd path and mixed dtypes are coerced to input1.dtype, wider-contract differences.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 5,
+      "evidence": "Blocked two-dimensional broadcast gather/store is plausible. The kernel's expression s.dtype.type(10.0) is a frontend compatibility concern that requires a real Triton compile check.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 7,
+      "evidence": "It avoids creating full meshgrid tensors and fuses addition with modulus in one output pass; GPU launch overhead is material for a 3x3 target.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "The manual floor-based remainder agrees for nonnegative small finite inputs; negative/boundary cases need testing.",
+      "s.dtype.type(10.0) is not a confidently verified Triton frontend construction.",
+      "@torch.no_grad and mixed-dtype coercion change behavior beyond the provided forward-only test."
+    ],
+    "curation_recommendation": "manual_review",
+    "confidence_0_to_100": 80,
+    "review_limitations": "No Triton compiler or numerical test; recommendation holds for uncertain frontend availability."
+  },
+  "training_approved": false
+}
