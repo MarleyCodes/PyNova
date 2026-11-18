@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v1",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "extraction": 0.1,
+    "interface": 0.2,
+    "semantic_fidelity": 0.45,
+    "backend_feasibility": 0.2,
+    "optimization_idea": 0.05
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v1"
+  },
+  "created_utc": "2026-11-18T20:24:25.174Z",
+  "source": "makora",
+  "mode": "direct",
+  "packet_id": "makora:00018:2b03675443056c0bbe1e83a1571eeb185877da3408000015300c2c9f2aa2fd44",
+  "parent_id": "ref:81480203163c33cfb1b712cc0e82e92df829a91c2181f8d15428b6f4bfebcdd3",
+  "candidate_id": "2b03675443056c0bbe1e83a1571eeb185877da3408000015300c2c9f2aa2fd44",
+  "source_sha256": "b5edd47f67cb57c60325b92f26294ea7afe98bb567271528e7f3a52f3d2bf740",
+  "reviewer_packet_path": "packets/011-a440c579239e92d3.json",
+  "reviewer_packet_sha256": "17aeac7f3a7fc76d07966e4b92a0d4708c6e96c37c52f05e6178ec6ba5341122",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 6.05,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Full interior-sliding and generic-edge Triton kernels and ModelNew are extracted; original reference/helpers are retained.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Preserves AvgPool1d constructor and forward signature, output dtype and shape for the illustrated stride-1 case; no extra learned parameters.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "semantic_fidelity": {
+      "score": 5,
+      "evidence": "For stride=1 with count_include_pad=True the interior offset and masked edge windows look plausible, but interior_count is always L_in-K+1 regardless of stride. For permitted stride !=1 this can write incorrect output positions or exceed output bounds.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "backend_feasibility": {
+      "score": 5,
+      "evidence": "The interior kernel has a scalar sequential loop of BLOCK_OUT=4096 updates and may have rounding drift; the code has not been compiled or tested for launch overhead and strided parameters.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "Sliding-window reuse reduces repeated window loads, but a serial 4096-step per-program loop is a poor GPU parallelization choice.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "risk_triage": "high",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "interior_count formula and sliding output mapping assume stride=1 despite the public stride argument.",
+      "A long scalar sliding loop sacrifices GPU parallelism and can accumulate roundoff error.",
+      "Only a narrow stride-1 test scenario could plausibly be correct without revision."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 94,
+    "review_limitations": "No local CUDA evaluation; inference about memory safety for stride>1 is based on explicit index formulas."
+  },
+  "training_approved": false
+}
