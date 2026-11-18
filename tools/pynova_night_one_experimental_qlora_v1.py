@@ -387,7 +387,7 @@ def train(args,root,prepared):
                    "utc":utc()}
             append_jsonl(out/"progress.jsonl",event)
             print(json.dumps(event),flush=True)
-        if done%args.checkpoint_every==0:
+        if done==1 or done%args.checkpoint_every==0:
             best_checkpoint=save_adapter(model,tok,out,done)
         if done>=prepared["planned_optimizer_steps"]:
             status="planned_steps_completed"
