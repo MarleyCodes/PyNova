@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00103:f03a07f12f2f6a826b5c60f1107c0629c3b2c55d51fd9854c051a83431ffdd03",
+  "parent_id": "ref:68eada916fbd8430a64ba666be1f7c04c7d1fb0483635750c2315f840820bed7",
+  "candidate_id": "f03a07f12f2f6a826b5c60f1107c0629c3b2c55d51fd9854c051a83431ffdd03",
+  "source_sha256": "418a01f06629af616a7c88c9f9348d85827ad8103d134663b3497b7b950bc92e",
+  "reviewer_packet_path": "packets/004-21f915003aff124b.json",
+  "reviewer_packet_sha256": "34fc535372acd48bd700743d178e8a1e80b4828d99022ca59d73a4de65c6c101",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 7.85,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Code extraction retains the complete kernel, ModelNew, and fallback.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Constructor preserves padding_value and the input/output rank contract; C==1 fast path returns torch.long zeros with the correct [B,H+4,W+4] shape.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 9,
+      "evidence": "The provided input has one channel, so argmax over dim=1 is identically zero including padded regions; the direct zeros path is exactly correct for any input values. Other-channel behavior depends on the scalar channel scan and tie handling.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 6,
+      "evidence": "C>1 path is not exercised by the supplied task and contains JIT scalar-control-flow and int64-storage details that need compilation checks; optional Triton import is not decorator-guarded.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 2,
+      "evidence": "The actual supplied workload uses torch.zeros without invoking Triton. This is an effective algebraic simplification but demonstrates no GPU kernel optimization for this benchmark.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Exact simplification for supplied C=1: torch.argmax(any 1-channel input,dim=1) returns zeros.",
+      "No Triton kernel is executed under the specified input contract; classify as degenerate fast path.",
+      "Other-channel kernel requires separate compilation and tie/NaN testing."
+    ],
+    "curation_recommendation": "manual_review",
+    "confidence_0_to_100": 86,
+    "review_limitations": "Static evaluation; structural pass does not make this a useful Triton SFT target."
+  },
+  "training_approved": false
+}
