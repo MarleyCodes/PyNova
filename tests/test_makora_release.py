@@ -162,3 +162,21 @@ def test_unused_jit_definition_does_not_earn_sft_label():
         "# no GPU call; only torch eager path")
     with pytest.raises(ValueError, match="missing_active_triton_jit_launch"):
         mk.source_parts(code)
+
+
+
+def test_audit_selection_fills_200_without_pretending_200_distinct_tasks():
+    items=[]
+    for parent in range(50):
+        for variant in range(10):
+            items.append({
+                "parent_task_id":f"p{parent}",
+                "task_id":f"p{parent}",
+                "target_sha256":f"{parent*10+variant:064x}",
+                "family":"matmul" if parent%2 else "reduction",
+            })
+    selected=mk.select_audit(items,200)
+    assert len(selected)==200
+    assert len({r["parent_task_id"] for r in selected})==50
+    assert len({r["target_sha256"] for r in selected})==200
+    assert len({r["parent_task_id"] for r in selected[:50]})==50
