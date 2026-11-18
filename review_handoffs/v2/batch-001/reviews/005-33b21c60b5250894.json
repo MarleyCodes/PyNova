@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v1",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "extraction": 0.1,
+    "interface": 0.2,
+    "semantic_fidelity": 0.45,
+    "backend_feasibility": 0.2,
+    "optimization_idea": 0.05
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v1"
+  },
+  "created_utc": "2026-11-18T20:24:25.174Z",
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00115:6da32908bed19b90b9f96392cdbfdfe7818340632e372a1556d12862204add22",
+  "parent_id": "ref:af24a8c43bccfd373edb9da0bbdf016140cba6dc102929e88a71e7c71d27b06e",
+  "candidate_id": "6da32908bed19b90b9f96392cdbfdfe7818340632e372a1556d12862204add22",
+  "source_sha256": null,
+  "reviewer_packet_path": "packets/005-33b21c60b5250894.json",
+  "reviewer_packet_sha256": "4cfb9d112351576245aa292245f2c369b7d43cb49ff1bcfb96f02139d114f033",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": null,
+  "review": {
+    "reviewability": "extraction_only",
+    "extraction": {
+      "score": 1,
+      "evidence": "The raw completion contains a fenced Python implementation, but the approved extraction field is null; raw text includes conditional definitions of ModelNew and is not a single accepted candidate module.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "interface": {
+      "score": null,
+      "evidence": "Cannot score interface fidelity of the accepted candidate because no extracted source was produced.",
+      "uncertainty": "Exact extracted source is absent; no trustworthy assessment of this axis."
+    },
+    "semantic_fidelity": {
+      "score": null,
+      "evidence": "Cannot evaluate semantics of a missing extracted source; raw unvalidated code is not a positive training target.",
+      "uncertainty": "Exact extracted source is absent; no trustworthy assessment of this axis."
+    },
+    "backend_feasibility": {
+      "score": null,
+      "evidence": "Cannot establish Triton feasibility without a selected exact source to audit.",
+      "uncertainty": "Exact extracted source is absent; no trustworthy assessment of this axis."
+    },
+    "optimization_idea": {
+      "score": null,
+      "evidence": "Optimization claims cannot be scored without an accepted implementation.",
+      "uncertainty": "Exact extracted source is absent; no trustworthy assessment of this axis."
+    },
+    "risk_triage": "unassessable",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "The extractor returned extracted_candidate_source=null despite the raw completion containing a fenced code block.",
+      "Raw completion conditionally defines ModelNew in more than one branch; source extraction/normalization must resolve exact module identity first.",
+      "Do not use this packet as positive SFT or assign missing semantic/backend scores as zero."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 98,
+    "review_limitations": "Accepted extracted source is absent. Review is restricted to the observed extraction failure; no target execution was attempted."
+  },
+  "training_approved": false
+}
