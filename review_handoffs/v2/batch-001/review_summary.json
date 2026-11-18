@@ -1,0 +1,153 @@
+{
+  "schema_version": "pynova_review_batch_summary_v1",
+  "batch": "batch-001",
+  "source_branch": "feat/pynova-review-batch-001",
+  "reviewer_identity": "ChatGPT / GPT-6",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "review_records_verified": 12,
+  "fully_scored": 11,
+  "extraction_only_or_partial": 1,
+  "review_recommendations": {
+    "exclude_from_positive_sft": 10,
+    "retain_as_candidate": 1,
+    "manual_review": 1
+  },
+  "risk_triage_distribution": {
+    "high": 10,
+    "unassessable": 1,
+    "medium": 1
+  },
+  "source_counts": {
+    "coldstart": 8,
+    "makora": 4
+  },
+  "mean_weighted_review_score_full_only": 5.5818,
+  "source_mean_weighted_review_score_full_only": {
+    "coldstart": 5.6429,
+    "makora": 5.475
+  },
+  "items": [
+    {
+      "stem": "001-1f492cf8ca75decf",
+      "source": "coldstart",
+      "score": 5.6,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "high",
+      "reviewability": "full",
+      "blob": "8ef0837e89d5183d469358e327a22a2eccce8996"
+    },
+    {
+      "stem": "002-1a0ab5404c2263b4",
+      "source": "coldstart",
+      "score": 5.05,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "high",
+      "reviewability": "full",
+      "blob": "09c26a1fed90d3fdd1525b7ab8267399b5aa8c13"
+    },
+    {
+      "stem": "003-630cb49443f56cf0",
+      "source": "coldstart",
+      "score": 4.95,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "high",
+      "reviewability": "full",
+      "blob": "5dce024ae473528e0d4fe181fa2eecf53dca1437"
+    },
+    {
+      "stem": "004-27df667716ca1b0f",
+      "source": "coldstart",
+      "score": 5.45,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "high",
+      "reviewability": "full",
+      "blob": "122febe1270507d4ba992d522c047acc9b3178f5"
+    },
+    {
+      "stem": "005-33b21c60b5250894",
+      "source": "coldstart",
+      "score": null,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "unassessable",
+      "reviewability": "extraction_only",
+      "blob": "9a99daa69251497b9d4a240f0333ef3b21ad0d94"
+    },
+    {
+      "stem": "006-e1e3dfa3380ed2ea",
+      "source": "coldstart",
+      "score": 8.25,
+      "recommendation": "retain_as_candidate",
+      "risk": "medium",
+      "reviewability": "full",
+      "blob": "030ecd73a6352d9a9d040ed2cfe0577c6d4f208d"
+    },
+    {
+      "stem": "007-bfcaff722ea703db",
+      "source": "coldstart",
+      "score": 5.5,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "high",
+      "reviewability": "full",
+      "blob": "46f863236a0a8925fe468d51eaedb77077b8c1d0"
+    },
+    {
+      "stem": "008-9debd8151ec5c7f9",
+      "source": "coldstart",
+      "score": 4.7,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "high",
+      "reviewability": "full",
+      "blob": "719690d6f4464fac0cdb4886f1b4e1de6021a6b9"
+    },
+    {
+      "stem": "009-82cfd2f065e63e9a",
+      "source": "makora",
+      "score": 6.05,
+      "recommendation": "manual_review",
+      "risk": "high",
+      "reviewability": "full",
+      "blob": "b2ff92b18e9147f2e3e3903d9566a11492a0706e"
+    },
+    {
+      "stem": "010-628d055ec35ab1c4",
+      "source": "makora",
+      "score": 4.55,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "high",
+      "reviewability": "full",
+      "blob": "c5c1f5c907a9ba88e18018af2278d402ead447e1"
+    },
+    {
+      "stem": "011-a440c579239e92d3",
+      "source": "makora",
+      "score": 6.05,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "high",
+      "reviewability": "full",
+      "blob": "103c4aaab377c472819b99c0cf5431abe36b59ab"
+    },
+    {
+      "stem": "012-7acc44d9af0f4192",
+      "source": "makora",
+      "score": 5.25,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "high",
+      "reviewability": "full",
+      "blob": "cd1101b2bcc61bc211d665bfdc0672f09886493c"
+    }
+  ],
+  "notes": [
+    "Review is a static judgment, not a GPU correctness result.",
+    "Target-candidate execution labels were blinded during scoring; preceding repair feedback remains visible.",
+    "This purposive calibration batch is not a random sample suitable for estimating full-corpus quality.",
+    "Full semantic review scores are not automatically training approvals.",
+    "No source code was executed, no API billing, no model training performed."
+  ]
+}
