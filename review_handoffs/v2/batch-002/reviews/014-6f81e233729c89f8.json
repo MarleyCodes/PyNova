@@ -1,0 +1,70 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00096:190c52b7080913cf43f6671c295a083525b6dbc7305704a5204964b64f175990",
+  "parent_id": "ref:3c342b251398521ab34bce203384f6c6c792c9a3a80758d6d09a53a2112adf03",
+  "candidate_id": "190c52b7080913cf43f6671c295a083525b6dbc7305704a5204964b64f175990",
+  "source_sha256": null,
+  "reviewer_packet_path": "packets/014-6f81e233729c89f8.json",
+  "reviewer_packet_sha256": "301031158f657d6007403098bf36d498435455b9b4dc41d83b2da5280f47dd38",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": null,
+  "review": {
+    "reviewability": "extraction_only",
+    "extraction": {
+      "score": 1,
+      "evidence": "The approved extracted_candidate_source field is null; the pipeline has no exact ModelNew source to train or review.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": null,
+      "evidence": "No selected source exists for interface assessment.",
+      "uncertainty": "No canonical extracted code; scoring would invent unsupported evidence."
+    },
+    "semantic_fidelity": {
+      "score": null,
+      "evidence": "Semantic fidelity cannot be inferred from prose or absent canonical code.",
+      "uncertainty": "No canonical extracted code; scoring would invent unsupported evidence."
+    },
+    "backend_feasibility": {
+      "score": null,
+      "evidence": "Backend feasibility cannot be assessed without exact code.",
+      "uncertainty": "No canonical extracted code; scoring would invent unsupported evidence."
+    },
+    "optimization_idea": {
+      "score": null,
+      "evidence": "No optimization score can be justified for a missing implementation.",
+      "uncertainty": "No canonical extracted code; scoring would invent unsupported evidence."
+    },
+    "risk_triage": "unassessable",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Candidate extraction is missing (null); never use as a positive SFT pair.",
+      "Keep original completion for a separate extraction-repair trajectory."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 99,
+    "review_limitations": "Review only establishes an extraction failure; all unsupported axes are null."
+  },
+  "training_approved": false
+}
