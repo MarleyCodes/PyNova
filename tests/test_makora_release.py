@@ -152,3 +152,13 @@ def test_makora_sft_requires_real_source_id_and_local_audit_before_gpu(tmp_path)
     }))
     with pytest.raises(ValueError,match="Invalid source identity"):
         trainer.verified_release(root)
+
+
+
+def test_unused_jit_definition_does_not_earn_sft_label():
+    code=RAW.replace(
+        "_mul_kernel[(triton.cdiv(x.numel(), 128),)](\n"
+        "            x, result, self.scale, x.numel(), 128)",
+        "# no GPU call; only torch eager path")
+    with pytest.raises(ValueError, match="missing_active_triton_jit_launch"):
+        mk.source_parts(code)
