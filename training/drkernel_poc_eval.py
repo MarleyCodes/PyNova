@@ -25,7 +25,7 @@ VERSION = "pynova_drkernel_sft_paired_eval_v1"
 NEW_TOKENS = 4096
 CONTEXT = 8192
 SEED = 20261117
-STATUSES = ("passed", "compile_failure", "incorrect_output", "runtime_failure")
+STATUSES = ("passed", "compile_failure", "incorrect_output", "runtime_failure", "static_safety_rejection")
 ARMS = ("base", "adapter")
 
 
@@ -255,8 +255,11 @@ def load_generation(directory: Path, split: str, arm: str, audit: dict,
 
 
 def load_verified_results(root: Path, split: str, generated: dict,
-                          contract_by_task: dict):
-    """Dataset owns execution. Require a signed-off SHA-identified receipt."""
+                          contract_by_task: dict, staged=None):
+    """Require independent Dataset GPU receipts OR narrowly reviewed static veto.
+
+    Static source vetoes are not GPU test results and never claim to be.
+    """
     data = regular(root / "results.jsonl")
     rows = [json_object(line) for line in data.splitlines()]
     output = {}
@@ -276,6 +279,22 @@ def load_verified_results(root: Path, split: str, generated: dict,
         if sha(raw) != row.get("receipt_sha256"):
             raise ValueError("Dataset candidate execution receipt SHA mismatch")
         proof = json_object(raw)
+        if row["status"] == "static_safety_rejection":
+            if (split != "dev" or staged is None
+                    or arm not in staged):
+                raise ValueError("Static veto only supported for the reviewed DEV sources")
+            from training.drkernel_poc_static_veto import (
+                verify_stage, make_receipt,
+            )
+            candidate, analysis, stage_sha = verify_stage(
+                staged[arm], arm, original, contract_by_task[uid], split)
+            expected_proof = make_receipt(
+                arm, original, contract_by_task[uid],
+                candidate, analysis, stage_sha)
+            if proof != expected_proof:
+                raise ValueError("Static safety receipt failed independent AST/source re-verification")
+            output[key] = "static_safety_rejection"
+            continue
         if (proof.get("schema_version") != "pynova_dataset_candidate_evaluation_v1"
                 or proof.get("split") != split
                 or proof.get("task_id") != uid or proof.get("arm") != arm
@@ -333,7 +352,10 @@ def paired_summary(results: dict, task_ids: list[str], bootstrap_seed=20261117):
                   "rate": buckets[arm]["passed"] / n,
                   "compile_failures": buckets[arm]["compile_failure"],
                   "incorrect_outputs": buckets[arm]["incorrect_output"],
-                  "runtime_failures": buckets[arm]["runtime_failure"]}
+                  "runtime_failures": buckets[arm]["runtime_failure"],
+                  "pre_execution_safety_rejections": buckets[arm]["static_safety_rejection"],
+                  "gpu_executed_outcome_count": (
+                      n - buckets[arm]["static_safety_rejection"])}
             for arm in ARMS
         },
         "wins": wins, "regressions": regressions,
@@ -353,7 +375,8 @@ def paired_summary(results: dict, task_ids: list[str], bootstrap_seed=20261117):
                                 else "both_fail")}
             for uid in task_ids
         ],
-        "measure": "single_generation_full_GPU_correctness_not_speed",
+        "measure": "single_generation_executable_correctness_with_pre_execution_safety_veto",
+        "static_veto_is_not_a_GPU_correctness_test": True,
         "no_model_improvement_inferred_from_training_loss": True,
     }
 
@@ -370,8 +393,11 @@ def analyze(args):
         generated[arm], hashes[arm] = load_generation(
             path, args.split, arm, audit, train, train_hash, items)
     contracts = {r["task_id"]: r["evaluation_contract_sha256"] for r in items}
+    stages = ({"base": args.stage_base, "adapter": args.stage_adapter}
+              if args.stage_base is not None and args.stage_adapter is not None
+              else None)
     verified, data_sha = load_verified_results(
-        args.evidence, args.split, generated, contracts)
+        args.evidence, args.split, generated, contracts, staged=stages)
     report = paired_summary(verified, [x["task_id"] for x in items])
     report.update({
         "schema_version": VERSION,
@@ -381,7 +407,12 @@ def analyze(args):
         "training_report_sha256": train_hash,
         "base_generation_results_sha256": hashes["base"],
         "adapter_generation_results_sha256": hashes["adapter"],
-        "dataset_gpu_evaluation_results_sha256": data_sha,
+        "evaluation_results_sha256": data_sha,
+        "all_evaluation_results_static_veto": all(
+            status == "static_safety_rejection" for status in verified.values()),
+        "dataset_gpu_evaluation_results_sha256": (
+            None if all(status == "static_safety_rejection"
+                        for status in verified.values()) else data_sha),
         "same_prompt_policy_both_arms": True,
         "identical_inference_quantization_and_budgets": True,
         "candidate_execution_performed_by_training": False,
@@ -443,6 +474,10 @@ def main(argv=None):
     p.add_argument("--base", type=Path)
     p.add_argument("--adapter", type=Path)
     p.add_argument("--evidence", type=Path)
+    p.add_argument("--stage-base", type=Path,
+                   help="Exact staged baseline source for independent static-veto verification")
+    p.add_argument("--stage-adapter", type=Path,
+                   help="Exact staged adapter source for independent static-veto verification")
     args = p.parse_args(argv)
     if args.phase == "generate":
         if args.arm is None:
