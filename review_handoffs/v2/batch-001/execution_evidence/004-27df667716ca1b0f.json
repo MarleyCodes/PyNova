@@ -1,0 +1,24 @@
+{
+  "candidate_feedback_id": "fe908ae02e9239cdfc595a9e7aca5ef6421050a8cd1073cb9419f30389a90997",
+  "candidate_feedback_raw": "Now you have received the server feedback for your last implementation. Based on that and all your previous responses, improve the implementation.\n\nHere is the server feedback. Please refer to this feedback to improve the implementation:\nServer feedback (status/metrics/errors):\n{\n  \"status\": \"error\"\n  \"error_message\": \"Submit failed: 400 - {\\\"detail\\\":\\\"Kernel code validation failed: Code must contain a 'ModelNew' class\\\"}\"\n}\n\n\nReturn an improved Triton implementation named `ModelNew` as a single ```python``` block. Let's think step by step.\n",
+  "candidate_id": "7e17324f1345040e285828dd3f86d2c78d2385032da53dd45b779caa57aa8afb",
+  "local_gpu_correctness_verified": false,
+  "note": "Read AFTER the independent static reviewer scores have been committed.",
+  "outcome_label": "unverified_or_other_failure",
+  "packet_id": "coldstart:00117:7e17324f1345040e285828dd3f86d2c78d2385032da53dd45b779caa57aa8afb",
+  "parent_id": "ref:b9b1c4638ef30fad689ec6e2a9f5badaa3e7bf6a5e3355653fafb0b3c3221e4e",
+  "schema_version": "pynova_separate_execution_evidence_v1",
+  "source": "coldstart",
+  "source_sha256": "4479d4e65fabba5b20515b12fed5b72377ea312dba28cbede9c6ef746e3ca9c7",
+  "upstream_execution_outcome": {
+    "compile": null,
+    "decoy_kernel": null,
+    "failure_attribution": "not_attributable_or_none",
+    "numerical_correctness": null,
+    "parse_status": "recovered_explicit_metrics",
+    "performance": null,
+    "runtime": null,
+    "status": "error",
+    "upstream_explicit_success": false
+  }
+}
