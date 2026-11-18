@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "repair",
+  "packet_id": "coldstart:00178:d86123ff5c7d2b40899aa5411c031669286b91b574ef5589b69f706609acd545",
+  "parent_id": "ref:d61814f37ec6ce61f5bbf7ad4e9a5b2ae5bfb4e9226dbc2217336754cf9a3c12",
+  "candidate_id": "d86123ff5c7d2b40899aa5411c031669286b91b574ef5589b69f706609acd545",
+  "source_sha256": "973939c56ecd5395b6d6bb8b40ad96a31f82e87c9a3bf8963916b50eef3b296c",
+  "reviewer_packet_path": "packets/016-2ca6306000463ea2.json",
+  "reviewer_packet_sha256": "4da5df9ed15300b7d95f171e0052efe7cbe451287284fd4e8e3b94ade17216b8",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 7.65,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "One complete repair candidate with tanh/BatchNorm fused eval kernel and training fallback is present.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Constructor num_features and forward(x) match; BN is stored as self.bn rather than reference self.batch_norm1d, changing state naming only.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 8,
+      "evidence": "For the provided [20,10] default training input, forward uses self.bn(torch.tanh(x)), matching the reference arithmetic. CUDA eval fuses tanh with running-stat affine normalization but omits gradient support.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 6,
+      "evidence": "2D tiled inference kernel, masks and parameter broadcasts are plausible, but BLOCK_N=BLOCK_C=128 on a 20x10 task is oversized and compilation/precision is not independently verified.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 7,
+      "evidence": "Fusing eval tanh and BN can remove a tensor intermediate; in training it deliberately uses the original PyTorch path and cannot claim Triton speedup.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Default training-mode output follows the PyTorch reference exactly at operation level.",
+      "CUDA eval has unverified tanh approximation and no autograd path.",
+      "State_dict key self.bn.* differs from self.batch_norm1d.*; separate from direct forward."
+    ],
+    "curation_recommendation": "manual_review",
+    "confidence_0_to_100": 85,
+    "review_limitations": "Previous feedback concerned a distinct earlier candidate, not this repair. No live compile."
+  },
+  "training_approved": false
+}
