@@ -466,6 +466,13 @@ def build(args):
     # Detect in-flight modifications even if the operator supplied an old hash.
     if file_hash(train)!=train_hash or file_hash(test)!=test_hash:
         raise ValueError("Dataset import artifacts changed during release build")
+    if (state["raw_candidates"]!=args.expected_train_rows
+            or test_count["raw"]!=args.expected_test_rows):
+        raise ValueError(
+            "Dataset upstream partition incomplete or changed: "
+            f"train={state['raw_candidates']}/{args.expected_train_rows}, "
+            f"test={test_count['raw']}/{args.expected_test_rows}; "
+            "preserve partial evidence and do not call it a training release")
     selected=[]
     for group,solutions in groups.items():
         ranked=sorted(solutions.values(),key=lambda x:(
@@ -615,6 +622,8 @@ def main(argv=None):
     b.add_argument("--train-sha256",required=True)
     b.add_argument("--test-sha256",required=True)
     b.add_argument("--source-revision",required=True)
+    b.add_argument("--expected-train-rows",type=int,default=544028)
+    b.add_argument("--expected-test-rows",type=int,default=57024)
     b.add_argument("--output",required=True,type=Path)
     b.add_argument("--max-tokens",type=int,default=8192)
     b.add_argument("--max-solutions-per-parent",type=int,default=10)
