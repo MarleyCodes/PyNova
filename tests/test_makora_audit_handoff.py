@@ -37,7 +37,9 @@ def fixture(tmp_path):
         }
         rows.append(row)
         tasks.append({
-            "task_id":tid,"parent_task_id":tid,"split":"train",
+            "task_id":tid,"parent_task_id":tid,"task_group_id":tid,
+            "split":"train",
+            "reference_python_text":reference,
             "reference_sha256":rh,
             "correctness_contract":{
                 "task_id":tid,"verification_status":"not_yet_instantiated",
