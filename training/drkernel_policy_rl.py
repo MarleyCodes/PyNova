@@ -79,6 +79,18 @@ def choose_shard(rows, index: int, target_parents: int = 128):
     }
 
 
+def enforce_same_dropout_policy(model):
+    """Match behavior sampling and policy-gradient likelihood, without RNG dropout."""
+    import torch
+    changed = 0
+    for module in model.modules():
+        if isinstance(module, torch.nn.Dropout):
+            if module.p != 0:
+                module.p = 0.0
+                changed += 1
+    return changed
+
+
 def gpu_preflight(torch, minimum_free_gib=12.0):
     if not torch.cuda.is_available():
         raise ValueError("CUDA not available")
@@ -214,6 +226,7 @@ def sample(args):
             is_trainable=True, local_files_only=True,
         )
     model.eval()
+    policy_dropout_overrides = enforce_same_dropout_policy(model)
     model.config.use_cache = True
     args.output.mkdir()
     (args.output / "responses").mkdir()
@@ -231,6 +244,8 @@ def sample(args):
         "policy_step": policy_step,
         "starting_checkpoint_kind": policy_start,
         "ancestor_adapter_sha256": ancestor_adapter_sha256,
+        "effective_dropout_probability": 0.0,
+        "dropout_modules_overridden": policy_dropout_overrides,
         "generation": GENERATION,
         "seed": args.seed,
         "distinct_train_parents": parents,
@@ -393,6 +408,7 @@ def update(args):
         local_files_only=True,
     )
     model.train()
+    enforce_same_dropout_policy(model)
     model.config.use_cache = False
     params = [p for p in model.parameters() if p.requires_grad]
     if not params:
