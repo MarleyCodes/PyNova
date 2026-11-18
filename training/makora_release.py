@@ -263,28 +263,45 @@ def pin_overlaps(files):
 
 
 def select_audit(items, cap=200):
-    """Freeze stratified, parent-distinct source selection before execution."""
-    selected=[]
+    """Deterministic, family-stratified audit: distinct parents first.
+
+    Once every represented parent has one candidate, fill the queue from
+    other SHA-distinct candidates. Never mutate input or use outcome data.
+    """
     strata=defaultdict(list)
     for x in items:
         strata[x["family"]].append(x)
     for v in strata.values():
         v.sort(key=lambda x:digest(
             (x["parent_task_id"]+"|"+x["target_sha256"]).encode()))
-    # Even round-robin across operation families; then distinct parents.
-    seen=set()
-    while len(selected)<cap:
-        progressed=False
-        for fam in sorted(strata):
-            while strata[fam] and strata[fam][0]["parent_task_id"] in seen:
-                strata[fam].pop(0)
-            if strata[fam] and len(selected)<cap:
-                x=strata[fam].pop(0)
-                selected.append(x)
-                seen.add(x["parent_task_id"])
-                progressed=True
-        if not progressed:
-            break
+    selected=[]
+    chosen=set()
+    per_parent=Counter()
+    for distinct_first in (True,False):
+        while len(selected)<cap:
+            progressed=False
+            for fam in sorted(strata):
+                batch=strata[fam]
+                choice=None
+                for j,item in enumerate(batch):
+                    if item["target_sha256"] in chosen:
+                        continue
+                    if distinct_first and per_parent[item["parent_task_id"]]:
+                        continue
+                    if per_parent[item["parent_task_id"]] >= MAX_CANDIDATES_PER_PARENT:
+                        continue
+                    choice=j
+                    break
+                if choice is not None:
+                    x=batch.pop(choice)
+                    selected.append(x)
+                    chosen.add(x["target_sha256"])
+                    per_parent[x["parent_task_id"]]+=1
+                    progressed=True
+                    if len(selected)==cap:
+                        break
+            if not progressed:
+                break
     return selected
 
 
