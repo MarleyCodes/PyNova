@@ -137,6 +137,7 @@ def load_task_bundle(root: Path):
             group = row.get("task_group_id")
             if (not all(isinstance(x, str) and x.strip()
                         for x in (task_id, parent, group))
+                    or not re.fullmatch(r"[A-Za-z0-9_.:-]+", task_id)
                     or row.get("split") != split or task_id in seen_task_ids):
                 raise ValueError("Duplicate/invalid task identity or split")
             if parent in parent_splits and parent_splits[parent] != split:
@@ -164,7 +165,8 @@ def load_task_bundle(root: Path):
     return manifest, tasks, digest(manifest_raw)
 
 
-def validate_rollouts(path: Path, manifest: dict, tasks: dict, task_digest: str):
+def validate_rollouts(path: Path, manifest: dict, tasks: dict, task_digest: str,
+                      *, require_source_files: bool = False):
     """Fresh, exact-policy sampled tokens; historical trajectories are NOT on-policy."""
     raw = read(path)
     samples = rows(path)
@@ -212,6 +214,18 @@ def validate_rollouts(path: Path, manifest: dict, tasks: dict, task_digest: str)
             raise ValueError("Historical/external tokens cannot masquerade as on-policy")
         if sample.get("source_executed") is not False:
             raise ValueError("Generation record cannot assert code execution")
+        if require_source_files:
+            from training.v43_git_review import parse_candidate
+            response_path = safe_child(path.parent / "responses",
+                                       sample["rollout_id"] + ".txt")
+            raw_response = read(response_path, 1_000_000)
+            if digest(raw_response) != sample["raw_response_sha256"]:
+                raise ValueError("Saved model response bytes differ from rollout")
+            text = raw_response.decode("utf-8")
+            candidate, status = parse_candidate(text)
+            if (digest(candidate.encode()) != sample["candidate_sha256"]
+                    or status != sample.get("generation_status")):
+                raise ValueError("Extracted source/parse state differs from original output")
         identity = (sample["base_revision_sha256"],
                     sample["tokenizer_sha256"],
                     sample["policy_adapter_sha256"],
@@ -494,7 +508,9 @@ def audit(args):
         "reward_combination": None,
     }
     if args.rollouts:
-        samples, roll_sha = validate_rollouts(args.rollouts, manifest, tasks, manifest_sha)
+        samples, roll_sha = validate_rollouts(
+            args.rollouts, manifest, tasks, manifest_sha,
+            require_source_files=True)
         stats["rollout_count"] = len(samples)
         stats["rollout_sha256"] = roll_sha
         stats["observed_costs"] = observed_costs(
