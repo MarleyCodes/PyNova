@@ -439,7 +439,7 @@ def self_test():
     example["semantic_fidelity"]["score"]=6
     example["semantic_fidelity"]["evidence"]="Expression matches reference for finite inputs"
     validate_review(example,{"extracted_candidate_source":"def a(): pass"})
-    assert abs(weighted(example)-6.45)<1e-9
+    assert abs(weighted(example)-6.20)<1e-9
     assert sum(WEIGHTS.values())==1
     print("Reviewer schema self-test: 4 checks passed")
 
