@@ -27,7 +27,7 @@ jobs:
       - name: Dataset manifest + assistant masking + paired outcome CPU tests
         run: python -m pytest -q tests/test_drkernel_poc.py
       - name: Compile without model downloads or candidate execution
-        run: python -m py_compile training/drkernel_poc_contract.py training/drkernel_poc_train.py training/drkernel_poc_eval.py training/drkernel_poc_smoke.py training/drkernel_poc_dataset53.py training/drkernel_poc_stage.py tests/test_drkernel_poc.py
+        run: python -m py_compile training/drkernel_poc_contract.py training/drkernel_poc_train.py training/drkernel_poc_eval.py training/drkernel_poc_smoke.py training/drkernel_poc_dataset53.py training/drkernel_poc_stage.py training/drkernel_poc_static_veto.py tests/test_drkernel_poc.py
 
   pinned-dataset53-integration:
     runs-on: ubuntu-latest
