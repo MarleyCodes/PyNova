@@ -19,7 +19,7 @@ import time
 from training.drkernel_corpus_bridge import (
     load_task_bundle, read, obj, digest, safe_child, require_sha,
 )
-from training.drkernel_poc_contract import tokenize_target
+from training.drkernel_poc_contract import tokenize_target, check_target
 from training.drkernel_poc_train import (
     load_trainable, snapshot_path, tokenizer_for, CONFIG,
 )
@@ -43,7 +43,12 @@ def verified_rows(task_bundle: Path):
         require_sha(expected_sha, "target source")
         if not isinstance(src, str) or digest(src.encode("utf-8")) != expected_sha:
             raise ValueError("ModelNew target source SHA mismatch")
-        evidence = obj(read(safe_child(task_bundle, proof_name), 2 * 1024 * 1024))
+        check_target(src)  # source AST only, never imports generated modules
+        evidence_raw = read(safe_child(task_bundle, proof_name),
+                            2 * 1024 * 1024)
+        if digest(evidence_raw) != row.get("target_evidence_sha256"):
+            raise ValueError("Dataset manifest did not pin the original GPU evidence bytes")
+        evidence = obj(evidence_raw)
         if (evidence.get("schema_version") != EVIDENCE_VERSION
                 or evidence.get("task_id") != row["task_id"]
                 or evidence.get("candidate_source_sha256") != expected_sha
@@ -70,8 +75,7 @@ def verified_rows(task_bundle: Path):
             "target_source": src,
             "target_sha256": expected_sha,
             "prompt": prompt_for(row),
-            "evidence_sha256": digest(read(
-                safe_child(task_bundle, proof_name), 2 * 1024 * 1024)),
+            "evidence_sha256": digest(evidence_raw),
         })
     independent_parents = {x["parent_task_id"] for x in eligible}
     return manifest, digest_manifest, eligible, independent_parents
