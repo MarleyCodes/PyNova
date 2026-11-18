@@ -397,3 +397,11 @@ def test_corpus_sft_imports_source_bound_dataset_verified_target(tmp_path):
     proof_file.write_text(json.dumps(proof))
     with pytest.raises(ValueError, match="manifest did not pin"):
         sft.verified_rows(dataset)
+
+
+
+def test_prompt_for_corpus_reuses_previous_drkernel_prompt_b(tmp_path):
+    from training.drkernel_poc_contract import build_prompt
+    task = row("train_001", "train", "parent_train")
+    assert runtime.prompt_for(task) == build_prompt(REFERENCE)
+    assert "NUMERICAL AND LAYOUT RULES" in runtime.prompt_for(task)
