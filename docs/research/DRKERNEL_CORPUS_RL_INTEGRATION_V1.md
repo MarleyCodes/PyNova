@@ -106,6 +106,9 @@ sufficient to rule out semantic leakage.
 - supports fresh **DrKernel-8B pinned Qwen3** NF4+rank8 LoRA generation
   directly from frozen base: initial B=0 LoRA policy is saved **before**
   stochastic sampling, rather than requiring a new SFT checkpoint;
+  reuses the evaluated v47 DrKernel prompt-B source guidance verbatim;
+  optionally starts a new, freshly sampled round from an exact prior
+  SFT adapter or a previous one-step RLOO adapter plus source report;
 - preserves full sampled token sequences, prompt lengths, response/source
   hashes and frozen generation parameters; 4 samples per task, temperature
   1.0, top-p 1.0, top-k 0; no generated-code execution;
