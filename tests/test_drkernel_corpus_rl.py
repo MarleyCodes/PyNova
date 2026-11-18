@@ -274,3 +274,79 @@ def test_versioned_rollout_source_identity_and_settings(tmp_path):
     put_jsonl(path, [r])
     with pytest.raises(ValueError, match="stochastic"):
         bridge.validate_rollouts(path, manifest, tasks, sha)
+
+
+
+def test_full_corpus_shards_do_not_split_parents():
+    originals = []
+    for i in range(257):
+        for variant in range(2):
+            originals.append({
+                "task_id": f"t{i}_{variant}",
+                "parent_task_id": f"family{i:03d}",
+                "task_group_id": f"family{i:03d}",
+            })
+    first, spec0 = runtime.choose_shard(originals, 0, 128)
+    second, spec1 = runtime.choose_shard(originals, 1, 128)
+    assert spec0["shard_count"] == spec1["shard_count"] == 2
+    parents0 = {x["parent_task_id"] for x in first}
+    parents1 = {x["parent_task_id"] for x in second}
+    assert not parents0.intersection(parents1)
+    assert parents0 | parents1 == {
+        x["parent_task_id"] for x in originals}
+    assert len(parents0) >= 100 and len(parents1) >= 100
+
+
+def test_actual_dataset_replay_hook_required_before_execution_pass(tmp_path):
+    _, _, tasks, sha = fixture(tmp_path)
+    r = rollout(tasks["dev"][0], sha, 0)
+    execution_path = tmp_path/"execution.jsonl"
+    put_jsonl(execution_path, [{
+        "schema_version": bridge.EXECUTION_VERSION,
+        "rollout_id": r["rollout_id"],
+        "task_id": r["task_id"],
+        "candidate_sha256": r["candidate_sha256"],
+        "raw_response_sha256": r["raw_response_sha256"],
+        "contract_sha256": r["contract_sha256"],
+        "status": "correctness_passed",
+        "dataset_audit_status": "independently_audited_from_worker_logs",
+        "audit_receipt_sha256": "2"*64,
+        "worker_log_sha256": "3"*64,
+        "triton_launches": 2,
+        "backend_trace_status": "actual_triton_execution_verified",
+    }])
+    replay_calls = []
+    def independently_replay(row, sample, task):
+        replay_calls.append(sample["rollout_id"])
+        return {
+            "source": "trusted_dataset_worker_replay",
+            "task_id": sample["task_id"],
+            "status": "correctness_passed",
+            "candidate_sha256": sample["candidate_sha256"],
+            "contract_sha256": task["correctness_contract"]["sha256"],
+            "worker_log_sha256": "3"*64,
+            "audit_receipt_sha256": "2"*64,
+            "numerical_reference_replayed": True,
+            "backend_trace_replayed": True,
+            "audited_triton_launch_count": 2,
+        }
+    outcomes = bridge.import_execution(
+        execution_path, {r["rollout_id"]: r}, tasks,
+        independent_replay=independently_replay)
+    assert replay_calls == [r["rollout_id"]]
+    assert outcomes[r["rollout_id"]]["gpu_verified"] is True
+    assert outcomes[r["rollout_id"]]["execution_success"] is True
+
+
+def test_report_costs_abstains_when_review_duration_missing(tmp_path):
+    path = tmp_path/"rollouts.jsonl"
+    put_jsonl(path, [{"rollout_id": "a"}])
+    reviews = tmp_path/"reviews.jsonl"
+    put_jsonl(reviews, [{"review_wall_seconds": 1.25},
+                        {"review_wall_seconds": 3.25}])
+    costs = bridge.observed_costs(path, reviews, None)
+    assert costs["review_wall_seconds"] == 4.5
+    assert costs["review_seconds_per_candidate"] == 2.25
+    assert costs["generation_wall_seconds"] is None
+    assert costs["execution_wall_seconds"] is None
+    assert costs["gpu_generation_cost_measured"] is False
