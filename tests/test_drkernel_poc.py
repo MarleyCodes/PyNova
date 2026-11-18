@@ -271,3 +271,39 @@ def test_stage_extracts_one_fence_only():
         ("```python\n" + TARGET + "```\n").encode("utf-8"))
     assert source == (TARGET.strip() + "\n").encode("utf-8")
     assert method == "single_python_fence"
+
+
+def test_stage_fenced_python_surrounded_by_model_commentary():
+    from training.drkernel_poc_stage import extract_exact
+    raw = ("I will implement this with Triton.\n\n```python\n"
+           + TARGET + "```\n\nThis handles NaNs.\n").encode("utf-8")
+    candidate, mode = extract_exact(raw)
+    assert mode == "single_python_fence"
+    assert candidate == (TARGET.strip() + "\n").encode("utf-8")
+    assert contract.sha(candidate) != contract.sha(raw)
+
+
+def test_stage_rejects_multiple_fences_without_joining_or_picking():
+    from training.drkernel_poc_stage import extract_exact
+    raw = ("```python\n" + TARGET + "```\n"
+           + "```python\n" + TARGET + "```\n").encode("utf-8")
+    with pytest.raises(ValueError, match="Multiple code fences"):
+        extract_exact(raw)
+
+
+def test_stage_rejects_unclosed_python_fence():
+    from training.drkernel_poc_stage import extract_exact
+    with pytest.raises(ValueError, match="Unclosed"):
+        extract_exact(("```python\n" + TARGET).encode("utf-8"))
+
+
+def test_stage_rejects_naked_prose_python_without_fence():
+    from training.drkernel_poc_stage import extract_exact
+    with pytest.raises(ValueError, match="Expected raw Python"):
+        extract_exact(("Here is the code:\n" + TARGET).encode("utf-8"))
+
+
+def test_stage_rejects_ambiguous_unlabeled_non_python_fence():
+    from training.drkernel_poc_stage import extract_exact
+    with pytest.raises(ValueError, match="Only a Python-labeled"):
+        extract_exact(("```javascript\n" + TARGET + "```").encode("utf-8"))
