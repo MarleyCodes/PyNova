@@ -13,26 +13,52 @@ from pathlib import Path
 
 
 def extract_response(raw: str) -> tuple[str, str]:
-    """Pure text extraction equivalent to Dataset's trusted native generator.
+    """Extract exactly one complete Python module from untrusted text.
 
-    Complete raw Python first, otherwise exactly one closed Python code fence.
-    No AST rewrites, code imports or execution.
+    Follow the established native DrKernel extraction policy: parse raw
+    Python first, otherwise accept precisely one fully closed Python fence
+    even when surrounded by model commentary. Never join multiple fences,
+    repair incomplete Python, execute/import source or discard provenance.
     """
     stripped = raw.strip()
     if not stripped:
         raise ValueError("Empty response")
     try:
         ast.parse(stripped)
-        return stripped, "raw_python"
     except SyntaxError:
         pass
-    lines = stripped.splitlines()
-    if (len(lines) < 3
-            or re.fullmatch(r"`{3}(?:python|python3|py)?",
-                            lines[0].strip(), re.IGNORECASE) is None
-            or lines[-1].strip() != "```"):
-        raise ValueError("Expected one complete Python code fence; no rewriting")
-    source = "\n".join(lines[1:-1]).strip()
+    else:
+        return stripped, "raw_python"
+
+    blocks = []
+    opened = None
+    lines = []
+    for line in raw.splitlines():
+        marker = re.fullmatch(r" {0,3}(`{3,}|~{3,})([^\r\n]*)", line)
+        if opened is None:
+            if marker:
+                fence, label = marker.groups()
+                opened = (fence, label.strip().lower())
+                lines = []
+        elif (marker and marker[1][0] == opened[0][0]
+              and len(marker[1]) >= len(opened[0])
+              and not marker[2].strip()):
+            blocks.append((opened[1], "\n".join(lines)))
+            opened = None
+        else:
+            lines.append(line)
+    if opened is not None:
+        raise ValueError("Unclosed code fence; incomplete response")
+    if len(blocks) > 1:
+        raise ValueError("Multiple code fences; ambiguous response")
+    if not blocks:
+        raise ValueError("Expected raw Python or one closed Python code fence")
+    label, source = blocks[0]
+    if label not in ("", "python", "python3", "py"):
+        raise ValueError("Only a Python-labeled or unlabeled code fence is accepted")
+    source = source.strip()
+    if not source:
+        raise ValueError("Empty Python code fence")
     ast.parse(source)
     return source, "single_python_fence"
 
