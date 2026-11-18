@@ -252,6 +252,8 @@ def run(args):
                 fields, parse_status = recover(raw)
                 metrics = outcome(fields, parse_status)
                 code = rec.get("source_python_text")
+                if isinstance(code, str) and code and digest(code.encode("utf-8")) != rec.get("source_sha256"):
+                    raise ValueError("Stored candidate source does not match its SHA-256")
                 static = bool((rec.get("static_checks") or {}).get("complete_static"))
                 label = ("explicit_compiled_correct" if metrics["upstream_explicit_success"]
                          else ("reported_incorrect" if metrics["numerical_correctness"] is False
