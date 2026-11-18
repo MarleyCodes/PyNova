@@ -311,3 +311,50 @@ There is intentionally **no command to run paid ChatGPT judging in a
 bulk loop**, no command to execute unreviewed kernels, and no command to
 choose a static/execution reward mixture. Dataset must provide exact
 GPU verification before the latter is justified.
+
+
+## 8. Substantial SFT from the same manifest (no prerequisite to RL)
+
+\`training.drkernel_corpus_sft\` now uses the **same** Dataset task bundle
+as direct RL. It accepts only TRAIN targets carrying
+\`target_source\`, \`target_sha256\`, and
+\`target_evidence_file\` at the task level. The Dataset-owned immutable
+evidence file must have schema
+\`pynova_dataset_verified_triton_modelnew_target_v1\`,
+correctness pass, exact source+contract identity, original worker-log and
+host-comparison identities, source approval, and explicitly audited
+actual Triton launches. This is a **Dataset attestation boundary**:
+Training checks file bytes and IDs but cannot independently replay the
+GPU until Dataset supplies a trusted general native auditor. User-visible
+reports MUST say that. Never treat an unaudited self-reported boolean as
+a measured speedup/reward.
+
+It reuses \`drkernel_poc_contract.tokenize_target\` for the **actual Qwen3
+chat-template assistant-only target mask**, and the completed
+\`drkernel_poc_train.load_trainable\` NF4 rank-8 QLoRA model. On a
+corpus with >=100 distinct **eligible** train parent IDs, it trains
+through the complete cohort with no dropped/truncated samples, saves a
+fresh adapter and reports actual GPU memory, seconds and losses. No
+feasibility smoke branch, extra checkpoint requirement or SFT dependency
+in the direct RL path.
+
+**CPU only** when Dataset delivers validated target receipts:
+\`\`\`bash
+cd ~/projects/pynova-corpus-rl-integration
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+DATASET="/replace/with/Dataset-delivered-versioned-corpus"
+python -m training.drkernel_corpus_sft audit --dataset "$DATASET"
+\`\`\`
+
+**Only after the audited source/contract count exceeds the explicit gate
+and the user approves a full GPU training run:**
+\`\`\`bash
+python -m training.drkernel_corpus_sft train --dataset "$DATASET" \
+  --output "experiments/drkernel-corpus-sft/full-corpus-v1" \
+  --epochs 1 --accum 2 --max-total-tokens 8192 --lr 0.0001
+\`\`\`
+
+No unreviewed source is imported/executed by the SFT trainer. The
+\`source-provenance\` receipts and source dataset are preserved unchanged.
+A separate frozen base/adapter evaluation under the same DEV/FINAL
+inference budgets is still required before claiming improved capability.
