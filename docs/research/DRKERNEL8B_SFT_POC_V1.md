@@ -36,7 +36,7 @@ No RL, no performance benchmark, no polynomial/handwritten repair promotion.
 
 ## ONE shared Dataset manifest: actual PR #53 delivery
 
-**Dataset PR #53 is authoritative, not a new Training-selected split.**
+**Dataset's clean PR #55 supersedes PR #53, retaining its frozen 1/1/2 manifest.**
 Training parses its existing files directly, using
 `training.drkernel_poc_dataset53.load_dataset53` and the
 `training.drkernel_poc_contract.load` dispatcher:
@@ -413,4 +413,86 @@ Training's paired result importer still requires an exact
 source-/test-contract-linked Dataset-owned receipt handoff.
 No model improvement or SFT eligibility is inferred from static
 validity or a source hash alone.
+
+
+## DEV safety-veto outcome and locked selection (first pilot)
+
+The operator generated **exactly one** DEV completion per arm using identical
+pinned DrKernel-8B settings. Both returned Python/Triton ModelNew code with
+\`structural_pass\`. The source review found a deterministic out-of-bounds
+CUDA pointer expression in **both** candidates for the native contract's
+multidimensional [2,3] input:
+
+- Baseline original response SHA:
+  \`54993a6a3145cf46aa571947dc48a94173d7937f8a2b346e47b35b5679fb1459\`
+  and exact extracted candidate SHA
+  \`e8a0a03e7aebfe8f57be19d0d61a598b745a97f04c690849a4a2f734ade9aa0a\`.
+- Adapter original response SHA:
+  \`9498e002fd4be157cb35732dd2b3da30e8b410ad5ff961bf1ffd2088a6f49fc8\`
+  and exact extracted candidate SHA
+  \`68a4e6b618c0cfefe94928e1f72550e7895a008417ea91703044576f10040c2a\`.
+- Both kernels use \`idx = offs * x_stride\`, \`tl.load(x_ptr + idx)\`,
+  and pass \`x.stride(0)\` (or \`x.contiguous().stride(0)\`) while
+  looping over flattened \`offs\`. For contiguous shape [2,3],
+  stride(0)=3, n=6, so logical offs=5 produces pointer index 15,
+  outside the 6-element input. The mask is only \`offs<n\`.
+  Calling \`x.contiguous()\` does not flatten a multidimensional tensor.
+
+**Do not run or approve these known unsafe GPU candidates.** They have not
+compiled or executed in a GPU container. Neither is a measured correctness
+pass, GPU failure, or compile failure. The correct classification is
+\`static_safety_rejection\` with zero attempted GPU cases per arm.
+
+Training's \`training.drkernel_poc_static_veto\` is a narrowly scoped,
+CPU-only source-review witness. It requires *exact* user-shared source
+SHAs, the archived original responses and staging receipts, and independently
+re-checks the relevant Triton JIT AST pattern. It writes a new immutable
+hash-bound local receipt bundle under Training ownership. This is **not**
+Dataset's independent GPU evidence, and MUST NOT be described as such.
+The paired evaluator independently rechecks both receipt sources and the
+witness when importing static rejection outcomes. No new source is executed
+or repaired.
+
+Run from the existing Training POC checkout, preserving immutable outputs:
+
+\`\`\`bash
+cd ~/projects/pynova-drkernel8b-poc
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+DATASET="$HOME/projects/pynova-dataset53/datasets/drkernel-modelnew-poc-v1"
+TRAIN="experiments/drkernel-sft-poc/train-20261118T010420717384091Z"
+python -m training.drkernel_poc_static_veto \
+  --dataset "$DATASET" --trained-run "$TRAIN" \
+  --base "$TRAIN/dev-base" --adapter "$TRAIN/dev-adapter" \
+  --stage-base "$TRAIN/dev-base-native" \
+  --stage-adapter "$TRAIN/dev-adapter-native" \
+  --output "$TRAIN/dev-static-veto-v1"
+
+python -m training.drkernel_poc_eval analyze --feasibility \
+  --dataset "$DATASET" --trained-run "$TRAIN" --split dev \
+  --base "$TRAIN/dev-base" --adapter "$TRAIN/dev-adapter" \
+  --stage-base "$TRAIN/dev-base-native" \
+  --stage-adapter "$TRAIN/dev-adapter-native" \
+  --evidence "$TRAIN/dev-static-veto-v1" \
+  --output "$TRAIN/dev-comparison.json"
+
+cat "$TRAIN/dev_selection.json"
+\`\`\`
+
+The predefined checkpoint selection rule uses DEV only:
+\`adapter\` if DEV wins > regressions; otherwise \`base\`.
+Here both are static vetoes, so wins=regressions=0 and **base wins the
+tie**. This is *not evidence that base is superior*, just a default
+model-selection decision with no demonstrated improvement. The final
+tasks remain sealed until the above evidence and selection report
+are actually written and hash-rechecked.
+
+After DEV selection is recorded, only then run the existing
+\`training.drkernel_poc_eval generate --feasibility\` on \`--split final\`
+with \`--dev-selection "$TRAIN/dev_selection.json"\` for both arms and
+new separate output directories. Final GPU safety review/correctness
+evaluation remains Dataset-owned. A later Dataset receipt contract
+may add static-review attestations, but this TRAINING pre-execution
+source review is not a substitute for independent GPU execution logs.
+The first experiment is 1/1/2 and feasibility-only, not a generalizable
+evidence claim.
 
