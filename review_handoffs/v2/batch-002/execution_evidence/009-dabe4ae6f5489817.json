@@ -1,0 +1,24 @@
+{
+  "candidate_feedback_id": null,
+  "candidate_feedback_raw": null,
+  "candidate_id": "04b53571a64a1d5fb895c37ddeb9691842baeb2c62a2b64942cc5de85f949be4",
+  "local_gpu_correctness_verified": false,
+  "note": "Read AFTER the independent static reviewer scores have been committed.",
+  "outcome_label": "unverified_or_other_failure",
+  "packet_id": "coldstart:00234:04b53571a64a1d5fb895c37ddeb9691842baeb2c62a2b64942cc5de85f949be4",
+  "parent_id": "ref:e3401d0519577ae9c64b88bfa252b799395af1577c2c0fc215ac20d0e5de1526",
+  "schema_version": "pynova_separate_execution_evidence_v1",
+  "source": "coldstart",
+  "source_sha256": "341d534b7e37090846842d4f8917d495d85a52c7881f46587b4fd740501361c9",
+  "upstream_execution_outcome": {
+    "compile": null,
+    "decoy_kernel": null,
+    "failure_attribution": "not_attributable_or_none",
+    "numerical_correctness": null,
+    "parse_status": "missing",
+    "performance": null,
+    "runtime": null,
+    "status": null,
+    "upstream_explicit_success": false
+  }
+}

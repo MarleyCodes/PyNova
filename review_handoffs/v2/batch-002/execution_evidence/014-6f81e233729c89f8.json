@@ -1,0 +1,24 @@
+{
+  "candidate_feedback_id": "75583edae7c5ec1e91f2c783914f5d54714b8471c3c4791c009c8e41fe5a1f06",
+  "candidate_feedback_raw": "Now you have received the server feedback for your last implementation. Based on that and all your previous responses, improve the implementation.\n\nHere is the server feedback. Please refer to this feedback to improve the implementation:\nServer feedback (status/metrics/errors):\n{\n  \"status\": \"no_code\"\n  \"error_message\": \"No code block found in response\"\n}\n\n\nReturn an improved Triton implementation named `ModelNew` as a single ```python``` block. Let's think step by step.\n",
+  "candidate_id": "190c52b7080913cf43f6671c295a083525b6dbc7305704a5204964b64f175990",
+  "local_gpu_correctness_verified": false,
+  "note": "Read AFTER the independent static reviewer scores have been committed.",
+  "outcome_label": "unverified_or_other_failure",
+  "packet_id": "coldstart:00096:190c52b7080913cf43f6671c295a083525b6dbc7305704a5204964b64f175990",
+  "parent_id": "ref:3c342b251398521ab34bce203384f6c6c792c9a3a80758d6d09a53a2112adf03",
+  "schema_version": "pynova_separate_execution_evidence_v1",
+  "source": "coldstart",
+  "source_sha256": null,
+  "upstream_execution_outcome": {
+    "compile": null,
+    "decoy_kernel": null,
+    "failure_attribution": "generation_or_extraction",
+    "numerical_correctness": null,
+    "parse_status": "recovered_explicit_metrics",
+    "performance": null,
+    "runtime": null,
+    "status": "no_code",
+    "upstream_explicit_success": false
+  }
+}

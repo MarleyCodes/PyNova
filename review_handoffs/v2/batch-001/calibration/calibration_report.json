@@ -1,0 +1,117 @@
+{
+  "created_utc": "2026-11-18T20:32:21.612345+00:00",
+  "disagreements_requiring_inspection": 1,
+  "disagreements_sha256": "e6cd32d181782d77ef38327c8037682d186c83c2e40b158d6dff80daf3f6e68f",
+  "joined_candidates": 12,
+  "limits": [
+    "Upstream passing an exact harness does not imply universal semantic, gradient, or state compatibility.",
+    "Static reviewer scores do not prove a GPU candidate fails or passes.",
+    "Makora latency is an outcome proxy, not an independently reported numerical check in these records.",
+    "Twelve sampled, deliberately stratified packets cannot estimate corpus-wide error rates.",
+    "DrKernel-8B was already exposed to coldstart upstream material.",
+    "No SFT label, RL reward calibration, or model training changed automatically.",
+    "No generated Triton code executed."
+  ],
+  "linked_evidence_sha256": "71f32edcf1d71e640f24d9f66bdb781c7e20cf4dc87963a1737db5f55e6b1f6a",
+  "outcomes": {
+    "measured_latency_only_no_explicit_numerical_label": 4,
+    "upstream_infrastructure_or_queue": 2,
+    "upstream_reported_compiled_and_correct": 2,
+    "upstream_reported_numerical_failure": 2,
+    "upstream_unknown_or_unattributed_failure": 2
+  },
+  "recommendations": {
+    "exclude_from_positive_sft": 10,
+    "manual_review": 1,
+    "retain_as_candidate": 1
+  },
+  "schema_version": "pynova_blinded_review_execution_calibration_v1",
+  "source_outcome_mean_scores": [
+    {
+      "mean_score_fully_scored": 5.275,
+      "n_fully_scored": 2,
+      "n_reviewed": 2,
+      "source": "coldstart",
+      "upstream_outcome_group": "upstream_infrastructure_or_queue"
+    },
+    {
+      "mean_score_fully_scored": 6.925,
+      "n_fully_scored": 2,
+      "n_reviewed": 2,
+      "source": "coldstart",
+      "upstream_outcome_group": "upstream_reported_compiled_and_correct"
+    },
+    {
+      "mean_score_fully_scored": 4.825,
+      "n_fully_scored": 2,
+      "n_reviewed": 2,
+      "source": "coldstart",
+      "upstream_outcome_group": "upstream_reported_numerical_failure"
+    },
+    {
+      "mean_score_fully_scored": 5.45,
+      "n_fully_scored": 1,
+      "n_reviewed": 2,
+      "source": "coldstart",
+      "upstream_outcome_group": "upstream_unknown_or_unattributed_failure"
+    },
+    {
+      "mean_score_fully_scored": 5.475,
+      "n_fully_scored": 4,
+      "n_reviewed": 4,
+      "source": "makora",
+      "upstream_outcome_group": "measured_latency_only_no_explicit_numerical_label"
+    }
+  ],
+  "source_outcome_recommendation_matrix": [
+    {
+      "count": 2,
+      "reviewer_recommendation": "exclude_from_positive_sft",
+      "source": "coldstart",
+      "upstream_outcome_group": "upstream_infrastructure_or_queue"
+    },
+    {
+      "count": 1,
+      "reviewer_recommendation": "exclude_from_positive_sft",
+      "source": "coldstart",
+      "upstream_outcome_group": "upstream_reported_compiled_and_correct"
+    },
+    {
+      "count": 1,
+      "reviewer_recommendation": "retain_as_candidate",
+      "source": "coldstart",
+      "upstream_outcome_group": "upstream_reported_compiled_and_correct"
+    },
+    {
+      "count": 2,
+      "reviewer_recommendation": "exclude_from_positive_sft",
+      "source": "coldstart",
+      "upstream_outcome_group": "upstream_reported_numerical_failure"
+    },
+    {
+      "count": 2,
+      "reviewer_recommendation": "exclude_from_positive_sft",
+      "source": "coldstart",
+      "upstream_outcome_group": "upstream_unknown_or_unattributed_failure"
+    },
+    {
+      "count": 3,
+      "reviewer_recommendation": "exclude_from_positive_sft",
+      "source": "makora",
+      "upstream_outcome_group": "measured_latency_only_no_explicit_numerical_label"
+    },
+    {
+      "count": 1,
+      "reviewer_recommendation": "manual_review",
+      "source": "makora",
+      "upstream_outcome_group": "measured_latency_only_no_explicit_numerical_label"
+    }
+  ],
+  "source_review_batch_manifest_sha256": "29c89c8413ab93157b5c791d6f5b51e5170358aedccd9302d47b4268479829f8",
+  "source_review_summary_sha256": "b5b4ad40c6dc90a2f9ea7db87faae21ef3cce44a3d164b52295533d9c30cb635",
+  "sources": {
+    "coldstart": 8,
+    "makora": 4
+  },
+  "status": "completed_exploratory_not_ground_truth"
+}

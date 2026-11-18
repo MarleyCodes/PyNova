@@ -1,0 +1,28 @@
+{
+  "candidate_feedback_id": "94164f8866e2ed14c2f6a60127183ad1111d179a4c3182233570582fde5e9da6",
+  "candidate_feedback_raw": "Now you have received the server feedback for your last implementation. Based on that and all your previous responses, improve the implementation.\n\nHere is the server feedback. Please refer to this feedback to improve the implementation:\nServer feedback (status/metrics/errors):\n{\n  \"task_id\": \"client_827184_533_4_retry_0_1cfed0ce\"\n  \"status\": \"completed\"\n  \"compiled\": true\n  \"correctness\": true\n  \"decoy_kernel\": false\n  \"reference_runtime\": 0.0365\n  \"kernel_runtime\": 0.0598\n  \"speedup\": 0.6103678929765886\n  \"metadata\": {\"device\": \"cuda:5\", \"gpu_name\": \"NVIDIA H100 80GB HBM3\", \"backend\": \"triton\", \"num_perf_trials\": 100, \"hardware\": \"NVIDIA H100 80GB HBM3\", \"correctness_trials\": \"(5 / 5)\", \"profiling\": {\"top_10_kernels\": [], \"total_cuda_time_us\": 0, \"total_cpu_time_us\": 1381.8279999999995, \"kernel_count\": 0, \"memory_stats\": {\"allocated_bytes\": 1176184320, \"reserved_bytes\": 1176502272, \"max_allocated_bytes\": 1176460800}}, \"num_correct_trials\": 5, \"reference_task_id\": \"client_827184_533_4_retry_0_1cfed0ce_ref\", \"kernel_task_id\": \"client_827184_533_4_retry_0_1cfed0ce_kernel\"}\n  \"error_message\": null\n  \"error_code\": null\n  \"submitted_at\": null\n  \"completed_at\": null\n  \"processing_time\": null\n  \"status_snapshot\": {\"task_id\": \"client_827184_533_4_retry_0_1cfed0ce\", \"status\": \"completed\", \"progress\": null, \"estimated_completion\": null, \"queue_position\": null, \"assigned_device\": null}\n}\n\n\nReturn an improved Triton implementation named `ModelNew` as a single ```python``` block. Let's think step by step.\n",
+  "candidate_id": "c5a067acc9aeeabf964306c4074d673a95b0eadb611c88b7f430f9b51e2f062a",
+  "local_gpu_correctness_verified": false,
+  "note": "Read AFTER the independent static reviewer scores have been committed.",
+  "outcome_label": "explicit_compiled_correct",
+  "packet_id": "coldstart:00144:c5a067acc9aeeabf964306c4074d673a95b0eadb611c88b7f430f9b51e2f062a",
+  "parent_id": "ref:c73a94087678bea3ba7e6ef668cc8efa016e07d43cd92594bb8ea9f8fef45aef",
+  "schema_version": "pynova_separate_execution_evidence_v1",
+  "source": "coldstart",
+  "source_sha256": "55dcda4369797da39e1b77599b4e241a92f6d04897449476f1aded1278124510",
+  "upstream_execution_outcome": {
+    "compile": true,
+    "decoy_kernel": false,
+    "failure_attribution": "not_attributable_or_none",
+    "numerical_correctness": true,
+    "parse_status": "recovered_explicit_metrics",
+    "performance": {
+      "hardware_portable": false,
+      "speedup": 0.6103678929765886,
+      "unit": "ratio"
+    },
+    "runtime": null,
+    "status": "completed",
+    "upstream_explicit_success": true
+  }
+}

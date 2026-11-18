@@ -1,0 +1,19 @@
+{
+  "candidate_feedback_id": null,
+  "candidate_feedback_raw": null,
+  "candidate_id": "17940f620e9b194b4af04823400fa04d90a96b93166a1993c45494517354140a",
+  "local_gpu_correctness_verified": false,
+  "note": "Read AFTER the independent static reviewer scores have been committed.",
+  "outcome_label": "upstream_measured_latency_correctness_implicit",
+  "packet_id": "makora:00001:17940f620e9b194b4af04823400fa04d90a96b93166a1993c45494517354140a",
+  "parent_id": "ref:d3a80ee6b99e88d325bb86a1deaf00a1b134265fc6c84e669502370feb471494",
+  "schema_version": "pynova_separate_execution_evidence_v1",
+  "source": "makora",
+  "source_sha256": "ec73024bdc2d1e13b3ad6886b78300b95668669b28097cc022cef59684e41743",
+  "upstream_execution_outcome": {
+    "compile": null,
+    "numerical_correctness": null,
+    "performance": null,
+    "status": "measured_latency_reported"
+  }
+}
