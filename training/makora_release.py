@@ -535,7 +535,14 @@ def build(args):
     dump("makora_train_final_reference_tasks.jsonl",[
         {"parent_task_id":p,"split":"final","reference_sha256":digest(references[p[7:]].encode())}
         for p in sorted(final_parents)])
-    dump("known_overlap_candidates.jsonl",[])  # detailed overlap in evidence
+    overlap_rows=[]
+    with evidence.open(encoding="utf8") as f:
+        for line in f:
+            item=json.loads(line)
+            if item.get("reason") in (
+                "known_overlap_external_or_eval","overlap_upstream_test"):
+                overlap_rows.append(item)
+    dump("known_overlap_candidates.jsonl",overlap_rows)
     audit=select_audit(train_rows,args.audit_cases)
     dump("audit_selection.jsonl",[
         {"task_id":x["task_id"],"parent_task_id":x["parent_task_id"],
@@ -566,6 +573,7 @@ def build(args):
         "near_duplicate_group_count":len(set(near_groups.values())),
         "near_duplicate_anctry_split_protected":True,
         "exclusion_reasons":dict(reasons),
+        "known_overlap_candidate_count":len(overlap_rows),
         "overlap_audits_present":overlap_counts,
         "overlap_audits_missing":sorted(set((
             "coldstart","drkernel_rl","existing_eval","validation"))
