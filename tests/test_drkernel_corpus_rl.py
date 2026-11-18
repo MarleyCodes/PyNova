@@ -395,5 +395,5 @@ def test_corpus_sft_imports_source_bound_dataset_verified_target(tmp_path):
     # A self-edited evidence file must fail back-end trace checks.
     proof["actual_triton_launch_trace_verified"] = False
     proof_file.write_text(json.dumps(proof))
-    with pytest.raises(ValueError, match="Incomplete Dataset-owned"):
+    with pytest.raises(ValueError, match="manifest did not pin"):
         sft.verified_rows(dataset)
