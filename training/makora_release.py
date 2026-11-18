@@ -80,6 +80,36 @@ def lineno(n):
     return min([n.lineno]+[d.lineno for d in decorators])
 
 
+def verify_candidate_dependencies(candidate: str) -> None:
+    """Fail closed when module globals needed by ModelNew are missing.
+
+    Uses stdlib symtable only. This is static completeness, not verified
+    importability, GPU safety or numerical correctness.
+    """
+    import symtable
+    module=symtable.symtable(candidate,"<inert candidate>","exec")
+    defined={s.get_name() for s in module.get_symbols()
+             if s.is_assigned() or s.is_imported() or s.is_namespace()}
+    safe=set(dir(builtins)) | {"__name__","__file__","__package__"}
+    missing=set()
+    def inspect(scope):
+        for symbol in scope.get_symbols():
+            if (symbol.is_global() and symbol.is_referenced()
+                    and symbol.get_name() not in defined
+                    and symbol.get_name() not in safe):
+                missing.add(symbol.get_name())
+        for child in scope.get_children():
+            inspect(child)
+    inspect(module)
+    if missing:
+        raise ValueError("missing_candidate_global_dependencies:"+",".join(
+            sorted(missing)[:12]))
+    if any(isinstance(n,ast.Call) and isinstance(n.func,ast.Name)
+           and n.func.id in {"exec","eval","compile","__import__"}
+           for n in ast.walk(ast.parse(candidate))):
+        raise ValueError("candidate_uses_dynamic_code_execution")
+
+
 def source_parts(raw):
     """Conservative AST partition at original Model+helpers boundary.
 
@@ -171,6 +201,9 @@ def source_parts(raw):
     for n in src.body:
         if isinstance(n,ast.Expr) and not isinstance(n.value,ast.Constant):
             raise ValueError("candidate_top_level_side_effect")
+    verify_candidate_dependencies(candidate)
+    if "<<<" in raw or "cuda_runtime.h" in raw:
+        raise ValueError("native_cuda_cpp_outside_scope")
     return ref, candidate
 
 
