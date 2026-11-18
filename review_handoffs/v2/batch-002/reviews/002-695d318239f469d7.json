@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00032:a1b2a4e3a1042af09ba7e0d9466c14650e0d5cd4985769c75642b8ae0dfb40a0",
+  "parent_id": "ref:06c94c4309c32d4f72a727ea28506228ca6347652689a8cfb2ac1320d79e2346",
+  "candidate_id": "a1b2a4e3a1042af09ba7e0d9466c14650e0d5cd4985769c75642b8ae0dfb40a0",
+  "source_sha256": "d3189db49654c1fd0cd4a3f321e3f843236dacaefc9bac277e469dcd627514d3",
+  "reviewer_packet_path": "packets/002-695d318239f469d7.json",
+  "reviewer_packet_sha256": "9429cdf4e5450b3c8d88901a305d70c6e266504a6a338eb78dda1ddac1a778b2",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 3.85,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Complete module and fused-kernel definition extracted from the response.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "ModelNew initializes the same adaptive pool and convolution and retains a PyTorch fallback for training and non-CUDA inputs.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 2,
+      "evidence": "For the stated (2,2) pooling and convolution the intended four-region weighted reduction is algebraically consistent with a [B,Cout,1,1] result. The CUDA candidate cannot reach that result as written.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 1,
+      "evidence": "The JIT signature takes B,C_IN,H,W as positional parameters but launch supplies B,Cin,H,W and also C_IN=Cin; this binds the same parameter twice and is a concrete launch error. Casting x to fp32 after fetching its original strides is another issue for non-fp32/noncontiguous inputs.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 5,
+      "evidence": "Computing weighted adaptive-pooled regions without materializing the pooled map has potential, but the launch defect prevents a valid demonstration.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "critical",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Definite duplicate kernel argument: C_IN is both positional and keyword at the launch call.",
+      "Optional import guard leaves @triton.jit unguarded if Triton is unavailable.",
+      "Input/weight strides are read before dtype conversion, which can invalidate strides after copying."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 97,
+    "review_limitations": "No execution; duplicate binding is determined directly from Python call/signature."
+  },
+  "training_approved": false
+}
