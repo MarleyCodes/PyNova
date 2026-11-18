@@ -115,3 +115,40 @@ def test_local_import_inspection_does_not_modify_artifacts(tmp_path):
     assert r["manifest_status"]["status"]=="in_progress"
     assert (p/"sft_direct.jsonl").read_bytes()==before
     assert "sft_direct.jsonl" in str(r["artifacts"])
+
+
+
+def test_makora_sft_requires_real_source_id_and_local_audit_before_gpu(tmp_path):
+    from training import makora_sft as trainer
+    root=tmp_path/"release"
+    root.mkdir()
+    ref,src=mk.source_parts(RAW)
+    task={
+        "task_id":"m:abc","parent_task_id":"m:abc",
+        "target_source":src,"target_sha256":mk.digest(src.encode()),
+        "reference_python_text":ref,"reference_sha256":mk.digest(ref.encode()),
+        "split":"train","evidence_status":"upstream_latency_unverified",
+        "local_gpu_verified":False,
+    }
+    f=root/"sft_train.jsonl"
+    f.write_text(json.dumps(task)+"\n")
+    (root/"manifest.json").write_text(json.dumps({
+        "schema_version":mk.VERSION,
+        "upstream_dataset":mk.UPSTREAM,
+        "accepted_train_pairs":1,
+        "files":{"sft_train.jsonl":{"sha256":mk.file_hash(f)}},
+    }))
+    meta,rows,parents=trainer.verified_release(root)
+    assert len(rows)==1 and parents["m:abc"]==1
+    with pytest.raises(ValueError,match="not yet delivered"):
+        trainer.read_audit(root,None,True)
+    task["local_gpu_verified"]=True
+    f.write_text(json.dumps(task)+"\n")
+    (root/"manifest.json").write_text(json.dumps({
+        "schema_version":mk.VERSION,
+        "upstream_dataset":mk.UPSTREAM,
+        "accepted_train_pairs":1,
+        "files":{"sft_train.jsonl":{"sha256":mk.file_hash(f)}},
+    }))
+    with pytest.raises(ValueError,match="Invalid source identity"):
+        trainer.verified_release(root)
