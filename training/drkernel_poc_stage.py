@@ -6,12 +6,44 @@ native_runner owns source approval, bounded Docker evaluation and raw receipts.
 from __future__ import annotations
 
 import argparse
+import ast
 import json
+import re
 from pathlib import Path
-from typing import NamedTuple
 
-from autokernel.drkernel import extract_response
-from autokernel.native_contracts import validate_source
+
+def extract_response(raw: str) -> tuple[str, str]:
+    """Pure text extraction equivalent to Dataset's trusted native generator.
+
+    Complete raw Python first, otherwise exactly one closed Python code fence.
+    No AST rewrites, code imports or execution.
+    """
+    stripped = raw.strip()
+    if not stripped:
+        raise ValueError("Empty response")
+    try:
+        ast.parse(stripped)
+        return stripped, "raw_python"
+    except SyntaxError:
+        pass
+    pattern = re.compile(r"\\A\\s*\x60{3}(?:python|py|python3)?[^\\S\\r\\n]*\\r?\\n(.*?)\\r?\\n\x60{3}\\s*\\Z", re.DOTALL | re.IGNORECASE)
+    match = pattern.fullmatch(raw)
+    if match is None:
+        raise ValueError("Expected one complete Python code fence; no rewriting")
+    source = match.group(1).strip()
+    ast.parse(source)
+    return source, "single_python_fence"
+
+
+def validate_source(source: str) -> None:
+    tree = ast.parse(source)
+    classes = [node for node in tree.body
+               if isinstance(node, ast.ClassDef) and node.name == "ModelNew"]
+    if len(classes) != 1 or not any(
+            isinstance(node, ast.FunctionDef) and node.name == "forward"
+            for node in classes[0].body):
+        raise ValueError("Expected exactly one top-level ModelNew.forward")
+
 
 from training.drkernel_poc_contract import load, regular, sha
 from training.drkernel_poc_eval import load_generation, read_train
