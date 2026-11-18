@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "makora",
+  "mode": "direct",
+  "packet_id": "makora:00012:c1bef2078dd228bb965a360196e48c9f45007389aabfe14ecbe02357dfce2978",
+  "parent_id": "ref:b05ead83fa54772f1334760949b99230a84eff0030a2f6f5288ef651bb0d4024",
+  "candidate_id": "c1bef2078dd228bb965a360196e48c9f45007389aabfe14ecbe02357dfce2978",
+  "source_sha256": "17d732474671709248e551b01390cc94d444a66c82649a7a53b9b697ceab635f",
+  "reviewer_packet_path": "packets/019-3e3eb19cae1383a1.json",
+  "reviewer_packet_sha256": "9c1a5dc813dd26b1b51524e398622e5dc9fc42f282426ad63e73951479f2d801",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 8.75,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "One complete row-wise online log-softmax kernel and ModelNew extracted.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "ModelNew keeps dim argument and forward(x) shape; for default dim=1 the kernel operates on each [4096,393216] row.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 9,
+      "evidence": "The running-max/rescaled-sum online reduction is mathematically stable, and the second pass computes x-m-log(sum_exp); this equals row-wise log_softmax on the provided positive floating input.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 8,
+      "evidence": "Each row length 393216 is divisible by chosen BLOCK_SIZE=4096, so unmasked loads in both passes are in range for the declared workload. Other widths and CPU use are not generalized.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 8,
+      "evidence": "Online normalization avoids a giant per-row tile while retaining numerical stability; the double read is a reasonable streaming tradeoff.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "low",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "For n_cols=393216, all 4096-element tiled loads are exactly in range.",
+      "Online rescaling of the accumulated exponential sum is the standard stable logsumexp pattern.",
+      "Non-divisible width or CPU inputs are unsupported in this specialization, outside provided GPU workload."
+    ],
+    "curation_recommendation": "retain_as_candidate",
+    "confidence_0_to_100": 90,
+    "review_limitations": "No local compiler, benchmark, or numerical comparison against torch.log_softmax."
+  },
+  "training_approved": false
+}
