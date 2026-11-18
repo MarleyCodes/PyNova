@@ -161,14 +161,17 @@ def reference_run(torch,mod,meta):
         init=tuple(init);inputs=tuple(inputs)
         model=mod.Model(*init).to("cuda").eval()
         cuda_inputs=tuple(gpu_tree(torch,x) for x in inputs)
+        original_inputs=cpu_tree(torch,cuda_inputs)
+        original_state=cpu_tree(torch,model.state_dict())
         with torch.inference_mode():
             expected=model(*cuda_inputs)
             torch.cuda.synchronize()
-        state=cpu_tree(torch,model.state_dict())
         payload={
-            "inputs":cpu_tree(torch,cuda_inputs),
+            "inputs":original_inputs,
+            "reference_inputs_after":cpu_tree(torch,cuda_inputs),
             "init":cpu_tree(torch,init),
-            "state":state,
+            "state":original_state,
+            "reference_state_after":cpu_tree(torch,model.state_dict()),
             "expected":cpu_tree(torch,expected),
         }
         if not list(tensors(torch,payload["expected"])):
@@ -207,7 +210,6 @@ def candidate_run(torch,mod,meta):
             input_args=gpu_tree(torch,fixture["inputs"])
             if not isinstance(input_args,(list,tuple)):
                 raise ValueError("saved_inputs_not_sequence")
-            originals=cpu_tree(torch,input_args)
             stats["enabled"]=True
             before=stats["calls"]
             try:
@@ -219,9 +221,24 @@ def candidate_run(torch,mod,meta):
             delta=stats["calls"]-before
             try:
                 close_tree(torch,output,fixture["expected"],rtol=2e-3,atol=2e-3)
-                for actual,origin in zip(tensors(torch,input_args),tensors(torch,originals)):
+                # Match source reference mutation semantics, not a blanket
+                # no-input-mutation assumption. Source helpers are untrusted.
+                expected_inputs=fixture["reference_inputs_after"]
+                if len(list(tensors(torch,input_args)))!=len(list(tensors(torch,expected_inputs))):
+                    raise AssertionError("input_structure_mismatch")
+                for actual,expected_input in zip(
+                        tensors(torch,input_args),tensors(torch,expected_inputs)):
                     torch.testing.assert_close(
-                        actual.cpu(),origin,rtol=0,atol=0,equal_nan=True)
+                        actual.cpu(),expected_input,rtol=0,atol=0,equal_nan=True)
+                actual_state=candidate.state_dict()
+                expected_state=fixture["reference_state_after"]
+                if set(actual_state)!=set(expected_state):
+                    raise WorkerInfrastructureFailure(
+                        "state_comparison_not_applicable")
+                for name in actual_state:
+                    torch.testing.assert_close(
+                        actual_state[name].cpu(),expected_state[name],
+                        rtol=0,atol=0,equal_nan=True)
                 if delta==0:
                     raise AssertionError("candidate_did_not_launch_triton")
                 if kernel_events==0:
