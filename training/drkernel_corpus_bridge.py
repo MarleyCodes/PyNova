@@ -361,14 +361,14 @@ def rloo_plan(rollouts: dict, reviews: dict, *, current_step: int | None = None,
             sample, review, review["review_training_reward"]))
     active, groups, skipped = active_advantages(selected)
     plan = [{
-        "rollout_id": item[0]["challenge_id"],
-        "task_id": item[0]["task_id"],
-        "task_group_id": item[0]["task_group_id"],
+        "rollout_id": task["challenge_id"],
+        "task_id": task["task_id"],
+        "task_group_id": task["task_group_id"],
         "advantage": advantage,
         "review_reward": value,
-        "policy_adapter_sha256": item[1]["policy_adapter_sha256"],
-        "sampled_policy_step": item[1]["sampled_policy_step"],
-    } for item, _, _, value, advantage in active]
+        "policy_adapter_sha256": trace["policy_adapter_sha256"],
+        "sampled_policy_step": trace["sampled_policy_step"],
+    } for task, trace, _, value, advantage in active]
     return {
         "policy": "v46_rloo_review_only_unmixed_v1",
         "update_plan_is_not_a_weight_update": True,
