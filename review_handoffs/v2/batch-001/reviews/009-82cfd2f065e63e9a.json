@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v1",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "extraction": 0.1,
+    "interface": 0.2,
+    "semantic_fidelity": 0.45,
+    "backend_feasibility": 0.2,
+    "optimization_idea": 0.05
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v1"
+  },
+  "created_utc": "2026-11-18T20:24:25.174Z",
+  "source": "makora",
+  "mode": "direct",
+  "packet_id": "makora:00004:0619efd49dc9880988ce906961d8371f2a16b1e44905b955ee7cf0a07644bab7",
+  "parent_id": "ref:d0ac46d32386f23e5cb23bd80575dba6ceaf3b1fc410e3a6051890286655a33b",
+  "candidate_id": "0619efd49dc9880988ce906961d8371f2a16b1e44905b955ee7cf0a07644bab7",
+  "source_sha256": "78f03f29809fa9abf299cfef2ed109a3be3046424be859e43edc9c88ab907748",
+  "reviewer_packet_path": "packets/009-82cfd2f065e63e9a.json",
+  "reviewer_packet_sha256": "298efe7614866f9549e21128ae896e1d7288b195277cf378a15188ff4d7846c9",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 6.05,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Complete BasicBlockNew, Conv3x3Triton and three module-level Triton kernels are present; raw code extraction appears intact.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "interface": {
+      "score": 7,
+      "evidence": "ModelNew constructor and forward(x) match the ResNet-like reference. Replacing Conv2d modules changes state_dict key layout and implicit module behavior; Triton kernels do not provide normal torch autograd.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "semantic_fidelity": {
+      "score": 5,
+      "evidence": "Forward operations largely mirror conv-BN-ReLU-residual-pool-FC, but standard trainable weight gradients through custom Triton convolution/add/pooling are not preserved, and state compatibility was not shown.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "backend_feasibility": {
+      "score": 6,
+      "evidence": "Tiled 3x3 tensor-core convolution and fused add+ReLU are plausible; adaptive pooling serially loops across every spatial element, and launch behavior/numerical precision are untested.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "Replacing repeated 3x3 conv and residual additions with Triton could help, but the serial pooling reduction is an obvious throughput risk.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "risk_triage": "high",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "No autograd integration for new conv/pooling kernels in a trainable residual network.",
+      "State_dict keys are changed for the replaced convolution modules.",
+      "Adaptive average pooling loops over all spatial positions serially per channel tile."
+    ],
+    "curation_recommendation": "manual_review",
+    "confidence_0_to_100": 82,
+    "review_limitations": "Static analysis only; forward comparison would require aligned model weights and execution in a pinned harness."
+  },
+  "training_approved": false
+}
