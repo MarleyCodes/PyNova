@@ -191,3 +191,39 @@ def test_reject_missing_candidate_dependency_and_dynamic_code():
         mk.source_parts(RAW.replace(
             "result = torch.empty_like(x)",
             "exec('pass')\n        result = torch.empty_like(x)"))
+
+
+def test_duplicate_kernel_argument_rejected_without_aborting_corpus():
+    # Real Makora failure: ast.parse() accepts duplicate parameters but
+    # symtable.symtable() (compiler symbol analysis) raises SyntaxError.
+    malformed = RAW.replace(
+        "def _mul_kernel(X, Y, S: tl.constexpr, N: tl.constexpr, B: tl.constexpr):",
+        "def _mul_kernel(X, Y, D, D, S: tl.constexpr, N: tl.constexpr, B: tl.constexpr):",
+    )
+    assert malformed != RAW
+    ast.parse(malformed)
+    assert mk.reference_identity(malformed) == mk.reference_identity(RAW)
+
+    results = []
+    for source in (malformed, RAW):
+        try:
+            results.append(("admitted", mk.source_parts(source)))
+        except ValueError as exc:
+            results.append(("excluded", str(exc)))
+    assert results[0] == ("excluded", "candidate_duplicate_argument_name")
+    assert results[1][0] == "admitted"
+    assert "class ModelNew" in results[1][1][1]
+
+
+def test_test_split_reference_overlap_survives_invalid_target():
+    invalid = RAW.replace(
+        "def _mul_kernel(X, Y, S: tl.constexpr, N: tl.constexpr, B: tl.constexpr):",
+        "def _mul_kernel(X, Y, D, D, S: tl.constexpr, N: tl.constexpr, B: tl.constexpr):",
+    )
+    # The target cannot be accepted for SFT; its *reference* must still
+    # exclude matching train parents from a contaminated training split.
+    train_ref, _ = mk.source_parts(RAW)
+    test_id = mk.reference_identity(invalid)
+    assert mk.reference_identity(train_ref) == test_id
+    with pytest.raises(ValueError, match="candidate_duplicate_argument_name"):
+        mk.source_parts(invalid)
