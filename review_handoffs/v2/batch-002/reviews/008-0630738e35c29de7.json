@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "repair",
+  "packet_id": "coldstart:00190:c9ca62d81bd2dc19da6b5951452fbd4550661e8923c6db01ce1cb736762c6506",
+  "parent_id": "ref:63b73f622231198863aaba03536d4fb11e86d45b77570941efce0624f4d63b96",
+  "candidate_id": "c9ca62d81bd2dc19da6b5951452fbd4550661e8923c6db01ce1cb736762c6506",
+  "source_sha256": "e74224fc63780081a07db2f330017da6d73bbe852a1f51c904912c7cb40aafb4",
+  "reviewer_packet_path": "packets/008-0630738e35c29de7.json",
+  "reviewer_packet_sha256": "9bf81cd8df121381dd03e5d77fc8f4e5fda8489c174dd1437ebaba2cb3dc115e",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 6.25,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Full three-kernel staged reduction and normalization plus ModelNew and previous repair context are extracted.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Constructor/forward shape and unsqueeze_dim match, but reference owns a BatchNorm1d module while candidate defines independent parameters and buffers.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 5,
+      "evidence": "The CUDA training path uses per-channel mean and biased variance for output normalization; running_var is updated with that biased variance whereas BatchNorm1d uses an unbiased estimator for running variance. Eval and track_running_stats=False behaviors also diverge.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 6,
+      "evidence": "Partial-sum tiles and strided loads are plausible for the provided N=128,L=1024 case (T=128 below fixed finalize limit 1024). However no JIT compile or numerical stability checks were made.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "Multi-stage reduction avoids atomics but requires multiple launches and sizeable intermediate buffers, so speed benefit is speculative.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "high",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Running variance update uses biased variance rather than the unbiased running-stat estimator.",
+      "The finalize kernel reads at most 1024 partial tiles; longer input lengths can silently omit data.",
+      "Separate parameter/buffer names are not directly state_dict-compatible with reference BatchNorm1d."
+    ],
+    "curation_recommendation": "manual_review",
+    "confidence_0_to_100": 87,
+    "review_limitations": "No CUDA tests; in-contract forward training output may match within tolerances despite running-state mismatch."
+  },
+  "training_approved": false
+}
