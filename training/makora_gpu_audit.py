@@ -170,6 +170,8 @@ def case_data(stage_path,index):
     if not 0<=index<200:
         raise ValueError("Candidate index must be 0..199")
     folder=stage_path/"cases"/f"{index:03d}"
+    if stage_path.is_symlink() or folder.is_symlink():
+        raise ValueError("Symlinked stage/case directory rejected")
     meta=json.loads(checked(folder/"case.json",100_000))
     if meta["audit_index"]!=index:
         raise ValueError("Case index identity drift")
@@ -231,6 +233,33 @@ def approve(stage_path,index,reference_sha,target_sha,reviewed):
     return approval
 
 
+def reject_static(stage_path,index):
+    """Record known static safety disqualification without running anything."""
+    folder,meta=case_data(stage_path,index)
+    if not (meta["reference_risks"] or meta["candidate_risks"]):
+        raise ValueError("No static safety finding: cannot fabricate rejection")
+    if (folder/"approval.json").exists() or (folder/"result.json").exists():
+        raise ValueError("Prior approval/result exists; do not overwrite")
+    result={
+        "schema_version":VERSION,"audit_index":index,
+        "task_id":meta["task_id"],"parent_task_id":meta["parent_task_id"],
+        "target_sha256":meta["target_sha256"],
+        "reference_sha256":meta["reference_sha256"],
+        "worker_sha256":file_hash(WORKER),
+        "status":"static_safety_rejection",
+        "actual_triton_execution_verified":False,
+        "gpu_executed":False,
+        "review_and_execution_status":"rejected_by_static_host_screen",
+        "reference_risks":meta["reference_risks"],
+        "candidate_risks":meta["candidate_risks"]}
+    with (folder/"result.json").open("x") as f:
+        json.dump(result,f,sort_keys=True,indent=2,allow_nan=False)
+        f.write("\n")
+    print(json.dumps({"case":index,"status":"static_safety_rejection",
+                      "executed":False},indent=2))
+    return result
+
+
 def verify_approval(stage_path,index):
     folder,meta=case_data(stage_path,index)
     approval=json.loads(checked(folder/"approval.json",100_000))
@@ -251,7 +280,8 @@ def docker_cmd(stage_dir,mode,image_id,name):
     # Distinct containers: reference never mounts candidate, candidate never
     # mounts reference. Candidate accesses only readonly reference fixtures.
     source="reference.py" if mode=="reference" else "candidate.py"
-    result_mode="rw" if mode=="reference" else "readonly"
+    result_mount=(f"type=bind,src={stage_dir/'results'},dst=/results" +
+                  (",readonly" if mode=="candidate" else ""))
     code=[
         "docker","run","--rm","--pull=never","--name",name,
         "--gpus","all","--network","none","--read-only",
@@ -265,7 +295,7 @@ def docker_cmd(stage_dir,mode,image_id,name):
         "--mount",f"type=bind,src={stage_dir/'worker.py'},dst=/work/worker.py,readonly",
         "--mount",f"type=bind,src={stage_dir/'case.json'},dst=/work/case.json,readonly",
         "--mount",f"type=bind,src={stage_dir/source},dst=/work/{source},readonly",
-        "--mount",f"type=bind,src={stage_dir/'results'},dst=/results,{result_mode}",
+        "--mount",result_mount,
         "--workdir","/tmp","--entrypoint","python",
         image_id,"-I","-B","/work/worker.py"]
     return code
@@ -485,6 +515,9 @@ def main(argv=None):
     a.add_argument("--reference-sha256",required=True)
     a.add_argument("--target-sha256",required=True)
     a.add_argument("--reviewed-exact-sources",action="store_true")
+    a=sub.add_parser("reject-static")
+    a.add_argument("--stage",type=Path,required=True)
+    a.add_argument("--index",type=int,required=True)
     a=sub.add_parser("run")
     a.add_argument("--stage",type=Path,required=True)
     a.add_argument("--index",type=int,required=True)
@@ -501,6 +534,8 @@ def main(argv=None):
     elif args.action=="approve":
         approve(args.stage,args.index,args.reference_sha256,
                 args.target_sha256,args.reviewed_exact_sources)
+    elif args.action=="reject-static":
+        reject_static(args.stage,args.index)
     elif args.action=="run":
         execute(args.stage,args.index,args.image_id,args.timeout,
                 args.acknowledge_gpu_container_risk)
