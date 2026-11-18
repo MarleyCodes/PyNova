@@ -180,9 +180,50 @@ def sample(args):
         if len(ids) + GENERATION["max_new_tokens"] > GENERATION["max_context_tokens"]:
             raise ValueError(f"Prompt exceeds frozen context: {row['task_id']}")
         inputs.append((row, prompt, ids))
+    policy_step = 0
+    policy_start = "released_base_with_zero_B_initial_QLoRA"
+    ancestor_adapter_sha256 = None
+    if args.starting_adapter is not None:
+        if args.starting_policy_report is None:
+            raise ValueError("An adapter requires a source SFT/RL policy report")
+        report = obj(read(args.starting_policy_report, 1_000_000))
+        kind = report.get("status")
+        if kind == "one_on_policy_RLOO_update":
+            if report.get("version") != RUNTIME:
+                raise ValueError("RL ancestor implementation version mismatch")
+            policy_step = report["updated_policy_step"]
+            expected_sha = report["final_adapter_sha256"]
+        elif kind == "completed_full_corpus_SFT":
+            if (report.get("model") != MODEL or
+                    report.get("revision") != REVISION):
+                raise ValueError("SFT ancestor pinned model differs")
+            policy_step = 0
+            expected_sha = report["adapter_sha256"]
+        else:
+            raise ValueError("Unknown SFT/RL ancestor provenance")
+        if (type(policy_step) is not int or policy_step < 0 or
+                digest(read(args.starting_adapter / "adapter_model.safetensors",
+                            256 * 1024 * 1024)) != expected_sha):
+            raise ValueError("Adapter ancestry/source SHA mismatch")
+        policy_start = kind
+        ancestor_adapter_sha256 = expected_sha
+    elif args.starting_policy_report is not None:
+        raise ValueError("Source report requires original adapter")
     pre = gpu_preflight(torch)
     torch.manual_seed(args.seed)
-    model = load_trainable(tokenizer_snapshot)
+    if args.starting_adapter is None:
+        model = load_trainable(tokenizer_snapshot)
+    else:
+        from peft import PeftModel, prepare_model_for_kbit_training
+        model = load_model(tokenizer_snapshot)
+        model = prepare_model_for_kbit_training(
+            model, use_gradient_checkpointing=True,
+            gradient_checkpointing_kwargs={"use_reentrant": False},
+        )
+        model = PeftModel.from_pretrained(
+            model, str(args.starting_adapter),
+            is_trainable=True, local_files_only=True,
+        )
     model.eval()
     model.config.use_cache = True
     args.output.mkdir()
@@ -198,7 +239,9 @@ def sample(args):
         "model": MODEL, "revision": REVISION,
         "tokenizer_sha256": tok_sha,
         "starting_adapter_sha256": adapter_sha,
-        "policy_step": 0,
+        "policy_step": policy_step,
+        "starting_checkpoint_kind": policy_start,
+        "ancestor_adapter_sha256": ancestor_adapter_sha256,
         "generation": GENERATION,
         "seed": args.seed,
         "distinct_train_parents": parents,
@@ -235,7 +278,7 @@ def sample(args):
                 _, status = parse_candidate(raw)
                 rollout = make_rollout(
                     row, task_sha, prompt, raw, output_ids, prefix,
-                    adapter_sha, tok_sha, 0, i, status)
+                    adapter_sha, tok_sha, policy_step, i, status)
                 rid = rollout["rollout_id"]
                 response_file = args.output / "responses" / (rid + ".txt")
                 with response_file.open("x", encoding="utf8") as f:
@@ -306,7 +349,9 @@ def update(args):
             or policy.get("starting_adapter_sha256") != policy_sha
             or policy.get("task_manifest_sha256") != task_sha
             or generated.get("task_manifest_sha256") != task_sha
-            or policy.get("policy_step") != 0):
+            or type(policy.get("policy_step")) is not int
+            or policy.get("policy_step") < 0
+            or first.get("sampled_policy_step") != policy["policy_step"]):
         raise ValueError("Original sampled policy provenance is incomplete or stale")
     starting = source_run / "starting_adapter"
     if digest(read(starting/"adapter_model.safetensors", 256*1024*1024)) != policy_sha:
@@ -388,6 +433,7 @@ def update(args):
     model.save_pretrained(final_adapter, safe_serialization=True)
     report = {
         "version": RUNTIME, "status": "one_on_policy_RLOO_update",
+        "model": MODEL, "revision": REVISION,
         "source_rollouts_sha256": sha_roll,
         "source_reviews_sha256": digest(read(args.reviews)),
         "initial_adapter_sha256": policy_sha,
@@ -423,6 +469,8 @@ def main(argv=None):
     ro.add_argument("--seed", type=int, default=20261118)
     ro.add_argument("--shard-index", type=int, default=0)
     ro.add_argument("--shard-target-parents", type=int, default=128)
+    ro.add_argument("--starting-adapter", type=Path)
+    ro.add_argument("--starting-policy-report", type=Path)
     ro.add_argument("--samples-per-task", type=int, default=4)
     up = sub.add_parser("update")
     up.add_argument("--dataset", type=Path, required=True)
