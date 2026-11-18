@@ -60,6 +60,25 @@ def verify_full_train_corpus(tasks):
     return len(parents)
 
 
+def choose_shard(rows, index: int, target_parents: int = 128):
+    """Deterministic parent-disjoint sized batches; no artificial tiny pilot."""
+    if not 100 <= target_parents <= 1024 or type(index) is not int or index < 0:
+        raise ValueError("Invalid corpus shard parameters")
+    parents = sorted({r["parent_task_id"] for r in rows})
+    if len(parents) < MIN_PARENTS:
+        raise ValueError("Corpus has too few independent task parents")
+    shard_count = max(1, len(parents) // target_parents)
+    if index >= shard_count:
+        raise ValueError("Requested shard index outside accepted corpus partition")
+    selected = {p for i, p in enumerate(parents) if i % shard_count == index}
+    if len(selected) < MIN_PARENTS:
+        raise ValueError("Selected shard too small for a model run")
+    return [r for r in rows if r["parent_task_id"] in selected], {
+        "shard_index": index, "shard_count": shard_count,
+        "shard_parent_count": len(selected), "target_parents": target_parents,
+    }
+
+
 def gpu_preflight(torch, minimum_free_gib=12.0):
     if not torch.cuda.is_available():
         raise ValueError("CUDA not available")
@@ -141,6 +160,8 @@ def sample(args):
     from training.drkernel_corpus_bridge import rows
     manifest, tasks, task_sha = load_task_bundle(args.dataset)
     parents = verify_full_train_corpus(tasks)
+    selected_rows, shard = choose_shard(
+        tasks["train"], args.shard_index, args.shard_target_parents)
     if args.split != "train":
         raise ValueError("RL rollouts are train-only; use separate frozen eval for dev/final")
     if args.samples_per_task != GENERATION["samples_per_task"]:
@@ -151,7 +172,7 @@ def sample(args):
     tok_sha = tokenizer_hash(tokenizer_snapshot)
     # Tokenize the full Dataset task inventory BEFORE taking GPU time.
     inputs = []
-    for row in tasks["train"]:
+    for row in selected_rows:
         prompt = prompt_for(row)
         ids = tok.apply_chat_template(
             [{"role": "user", "content": prompt}],
@@ -181,6 +202,7 @@ def sample(args):
         "generation": GENERATION,
         "seed": args.seed,
         "distinct_train_parents": parents,
+        "shard": shard,
         "candidate_source_executed": False,
         "gpu_memory_preflight": pre,
         "started_utc": now(),
@@ -398,6 +420,8 @@ def main(argv=None):
     ro.add_argument("--split", choices=("train",), default="train")
     ro.add_argument("--output", type=Path, required=True)
     ro.add_argument("--seed", type=int, default=20261118)
+    ro.add_argument("--shard-index", type=int, default=0)
+    ro.add_argument("--shard-target-parents", type=int, default=128)
     ro.add_argument("--samples-per-task", type=int, default=4)
     up = sub.add_parser("update")
     up.add_argument("--dataset", type=Path, required=True)
