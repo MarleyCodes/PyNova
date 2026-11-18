@@ -252,7 +252,7 @@ def test_synthetic_smoke_is_inert_short_modelnew_training_text():
 
 def test_stage_exact_source_without_execution():
     from training.drkernel_poc_stage import extract_exact
-    raw = (TARGET + "\n").encode("utf-8")
+    raw = TARGET.encode("utf-8")
     candidate, mode = extract_exact(raw)
     assert candidate == raw
     assert mode == "raw_python"
