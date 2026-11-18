@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00112:e0ad717db1261aa34257d579fb7a88d8b15efe8c13753b4aedccee0edaeee135",
+  "parent_id": "ref:93e81c275e3c58b6f24683ce83cdd7589529810c39a8664147144af5b308ef64",
+  "candidate_id": "e0ad717db1261aa34257d579fb7a88d8b15efe8c13753b4aedccee0edaeee135",
+  "source_sha256": "6380343f84538025dbd059234019b5981527e180a77425fa1ec66ba9318d961a",
+  "reviewer_packet_path": "packets/013-218e983b41259d29.json",
+  "reviewer_packet_sha256": "e1f79d4caa2fc78a53b740f3b26ebc4e07f8567dc9d7051d5c13a633875cbfff",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 7.6,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "The source includes ModelNew and a generic product/sigmoid kernel, but retains reference scaffolding.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Constructor/forward match; the provided [16,1,32,32] tensor is handled by a shortcut, not the Triton kernel.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 9,
+      "evidence": "For C=1, torch.prod(x,dim=1,keepdim=True) is x, and sigmoid(x) exactly matches the reference forward under the supplied input contract.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 5,
+      "evidence": "The C>1 Triton reduction is structurally plausible for CUDA, but no fallback exists for C>1 CPU inputs and no backend compile was verified; neither affects the C=1 branch.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 1,
+      "evidence": "The supplied task invokes ordinary torch.sigmoid and performs no GPU kernel optimization; a valid degenerate simplification is not evidence of improved Triton-generation skill.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "The exact supplied contract triggers only C==1 shortcut and does not invoke Triton.",
+      "torch.sigmoid(x) correctly replaces a one-element channel product followed by sigmoid.",
+      "General C>1 path lacks a CPU fallback; do not treat that as an observed target failure."
+    ],
+    "curation_recommendation": "manual_review",
+    "confidence_0_to_100": 92,
+    "review_limitations": "No Triton execution; review is contract-aware but this is a low-value kernel SFT target."
+  },
+  "training_approved": false
+}
