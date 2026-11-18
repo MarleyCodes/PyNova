@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00261:cbdc0999f3544dc152d8f1682772448db466446304204ec3716252646ce72e61",
+  "parent_id": "ref:bfafa77938e3db648b0305c8eb5588832c91673ec2ff9b051f31ed3bd974cdd1",
+  "candidate_id": "cbdc0999f3544dc152d8f1682772448db466446304204ec3716252646ce72e61",
+  "source_sha256": "7e12a9ffc510f2bc0e4d21f3b16b67657755b794a2fe2545a84857f1788d5d44",
+  "reviewer_packet_path": "packets/001-07a5d95f20743b06.json",
+  "reviewer_packet_sha256": "8d2c37687d551193b8a52e3ca74fe8b2a1c55a46250fe7724b092973fa255f24",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 7.9,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "A complete Triton JIT and ModelNew were extracted without mixing prose into source.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "Constructor has no arguments; forward(x) returns a tensor with the same NCHW shape and dtype, and the CPU fallback retains the original operations.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 8,
+      "evidence": "The source maps output (n,c,h,w) to input (N-1-n,C-1-c,h,w) and then computes exp(x)-1, matching the two flips for the given shape. Using exp-minus-one rather than expm1 can lose precision near zero.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 7,
+      "evidence": "Masked input/output loads support non-multiple-of-block widths; kernel autotuning is plausible but not compiled here. Grid divides W by 1, not BLOCK_W, launching 16 redundant width programs for W=16.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 4,
+      "evidence": "Fusing expm1 and flips avoids an intermediate, but the 16-fold oversized grid and loss of specialized expm1 weaken the speed/accuracy case.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "The launched width grid uses triton.cdiv(W,1) instead of triton.cdiv(W,BLOCK_W), creating redundant programs and writes.",
+      "The exp-minus-one substitution is less stable near zero than torch.expm1; check tolerances.",
+      "The input-flip channel/batch indices match the supplied axes."
+    ],
+    "curation_recommendation": "retain_as_candidate",
+    "confidence_0_to_100": 86,
+    "review_limitations": "Static reasoning; unverified Triton autotuning, numerical tolerance, and throughput."
+  },
+  "training_approved": false
+}
