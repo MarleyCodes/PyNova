@@ -1,0 +1,70 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00118:3a95d079db1e9c3fdebc6af203a21fdb40c849c980968b4c73461aff973460ce",
+  "parent_id": "ref:bcec1c33323daa7b6b0ba13c55767d09c6fd5c0e435303962b8f8f1d28681399",
+  "candidate_id": "3a95d079db1e9c3fdebc6af203a21fdb40c849c980968b4c73461aff973460ce",
+  "source_sha256": null,
+  "reviewer_packet_path": "packets/005-148ca99661060e59.json",
+  "reviewer_packet_sha256": "ee63488bda3ba803873ff4b9bb524671d377eea903c1f86ff6123aa2af579340",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": null,
+  "review": {
+    "reviewability": "extraction_only",
+    "extraction": {
+      "score": 1,
+      "evidence": "The accepted extracted_candidate_source is null, despite the raw response containing a plan; no canonical source was selected for a ModelNew target.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": null,
+      "evidence": "There is no accepted extracted module to score against the constructor.",
+      "uncertainty": "No canonical extracted code; scoring would invent unsupported evidence."
+    },
+    "semantic_fidelity": {
+      "score": null,
+      "evidence": "Cannot assess semantic equivalence without the exact extracted source.",
+      "uncertainty": "No canonical extracted code; scoring would invent unsupported evidence."
+    },
+    "backend_feasibility": {
+      "score": null,
+      "evidence": "Cannot determine compilation feasibility without a selected code artifact.",
+      "uncertainty": "No canonical extracted code; scoring would invent unsupported evidence."
+    },
+    "optimization_idea": {
+      "score": null,
+      "evidence": "An optimization claim cannot be scored without accepted source.",
+      "uncertainty": "No canonical extracted code; scoring would invent unsupported evidence."
+    },
+    "risk_triage": "unassessable",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "No extracted candidate source: null is not a valid positive SFT target.",
+      "Retain raw completion for extraction repair; do not replace missing scores with zero."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 99,
+    "review_limitations": "Only extraction failure can be scored; no candidate code executed."
+  },
+  "training_approved": false
+}
