@@ -307,3 +307,105 @@ def test_stage_rejects_ambiguous_unlabeled_non_python_fence():
     from training.drkernel_poc_stage import extract_exact
     with pytest.raises(ValueError, match="Only a Python-labeled"):
         extract_exact(("```javascript\n" + TARGET + "```").encode("utf-8"))
+
+
+UNSAFE_TRITON_STRIDED = """
+import torch
+import triton
+import triton.language as tl
+
+if True:
+    @triton.jit
+    def compute(x_ptr, out_ptr, n_elements, x_stride, BLOCK: tl.constexpr):
+        offs = tl.program_id(0)*BLOCK + tl.arange(0, BLOCK)
+        mask = offs < n_elements
+        idx = offs * x_stride
+        values = tl.load(x_ptr + idx, mask=mask, other=0.0)
+        tl.store(out_ptr + offs, values, mask=mask)
+
+class ModelNew(torch.nn.Module):
+    def forward(self, x):
+        out = torch.empty_like(x)
+        compute[(triton.cdiv(x.numel(), 128),)](
+            x, out, x.numel(), x.stride(0), BLOCK=128)
+        return out
+"""
+
+
+def test_static_veto_detects_exact_multidim_stride0_pointer_error():
+    from training.drkernel_poc_static_veto import evidence_from_ast, REASON
+    proof = evidence_from_ast(UNSAFE_TRITON_STRIDED.encode())
+    assert proof["rule_id"] == REASON
+    assert proof["witness"]["numel"] == 6
+    assert proof["witness"]["computed_pointer_offset"] == 15
+    assert proof["witness"]["last_valid_contiguous_storage_offset"] == 5
+    assert proof["gpu_executed"] is False
+
+
+def test_static_veto_catches_contiguous_2d_input_variant():
+    from training.drkernel_poc_static_veto import evidence_from_ast
+    source = (UNSAFE_TRITON_STRIDED
+              .replace("out = torch.empty_like(x)",
+                       "x_contig = x.contiguous()\n        out = torch.empty_like(x_contig)")
+              .replace("x, out, x.numel(), x.stride(0),",
+                       "x_contig, out, x.numel(), x_contig.stride(0),"))
+    proof = evidence_from_ast(source.encode())
+    assert proof["rule_id"] == "flattened_multidim_stride0_out_of_bounds"
+
+
+def test_static_veto_refuses_safe_linear_index():
+    from training.drkernel_poc_static_veto import evidence_from_ast
+    source = UNSAFE_TRITON_STRIDED.replace(
+        "idx = offs * x_stride", "idx = offs"
+    )
+    with pytest.raises(ValueError, match="No unique evidence"):
+        evidence_from_ast(source.encode())
+
+
+def test_paired_summary_counts_unevaluated_gpu_cases_separately():
+    results = {
+        ("drkernel_7665_nanmask", "base"): "static_safety_rejection",
+        ("drkernel_7665_nanmask", "adapter"): "static_safety_rejection",
+    }
+    scored = compare.paired_summary(results, ["drkernel_7665_nanmask"])
+    assert scored["wins"] == 0
+    assert scored["regressions"] == 0
+    assert scored["both_fail"] == 1
+    assert scored["correctness"]["base"]["pre_execution_safety_rejections"] == 1
+    assert scored["correctness"]["adapter"]["pre_execution_safety_rejections"] == 1
+    assert scored["correctness"]["base"]["gpu_executed_outcome_count"] == 0
+    assert scored["correctness"]["adapter"]["gpu_executed_outcome_count"] == 0
+    assert scored["paired_rate_difference"] == 0
+    assert scored["mcnemar_exact_two_sided_p"] == 1
+
+
+def test_dev_selection_binds_file_hash_and_tie_rule(tmp_path):
+    from training.drkernel_poc_eval import selection_valid
+    from training.drkernel_poc_contract import sha as digest
+    report = {
+        "split": "dev", "dataset_manifest_sha256": "a"*64,
+        "adapter_sha256": "b"*64, "feasibility_only": True,
+        "n_paired": 1, "wins": 0, "regressions": 0,
+    }
+    raw = (json.dumps(report) + "\n").encode()
+    (tmp_path / "dev-comparison.json").write_bytes(raw)
+    selection = {
+        "schema_version": "pynova_drkernel_dev_selection_v1",
+        "source_split": "dev", "selected_arm": "base",
+        "dataset_manifest_sha256": "a"*64,
+        "adapter_sha256": "b"*64,
+        "final_was_not_inspected_for_selection": True,
+        "selection_policy": "single_pilot_adapter_only_if_net_correctness_wins_positive",
+        "dev_result_filename": "dev-comparison.json",
+        "dev_result_sha256": digest(raw),
+    }
+    path = tmp_path / "dev_selection.json"
+    path.write_text(json.dumps(selection))
+    audit = {"manifest_sha256": "a"*64, "feasibility_only": True,
+             "split_counts": {"dev": 1}}
+    train = {"adapter_sha256": "b"*64}
+    assert selection_valid(path, audit, train)["selected_arm"] == "base"
+    selection["selected_arm"] = "adapter"
+    path.write_text(json.dumps(selection))
+    with pytest.raises(ValueError, match="contradicts"):
+        selection_valid(path, audit, train)
