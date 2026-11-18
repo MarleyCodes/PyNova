@@ -95,6 +95,54 @@ def parse_inputs(a: Path, b: Path):
         raise ValueError("v2 SFT total mismatch")
     return ma,mb,ma_path,mb_path
 
+
+def get_required_b_parents(b: Path, manifest: dict):
+    """Read only the original SFT row identities, never optimize unrelated RL tasks."""
+    needed=set()
+    for name in B_PATHS:
+        n=0
+        for row in jsonl(b/name):
+            metadata=row.get("metadata")
+            if not isinstance(metadata,dict):
+                raise ValueError("Missing B SFT metadata in "+name)
+            parent=metadata.get("parent_id")
+            if not isinstance(parent,str) or not parent:
+                raise ValueError("B SFT row missing parent in "+name)
+            needed.add(parent)
+            n+=1
+        if n != manifest["source_exports"][name]["rows"]:
+            raise ValueError("B SFT row-count mismatch in "+name)
+    expected=manifest["distinct_sft_parent_groups"]["combined"]
+    if len(needed)!=expected:
+        raise ValueError(f"B SFT parents {len(needed)} != manifest {expected}")
+    return needed
+
+
+def reference_map_for_required_parents(task_rows, required):
+    """Reject missing/duplicate required references; skip unrelated RL tasks inertly."""
+    found={}
+    for row in task_rows:
+        parent=row.get("parent_id")
+        if parent not in required:
+            continue
+        if parent in found:
+            raise ValueError("Duplicate required B reference parent: "+parent)
+        source=row.get("reference_python_text") or row.get("python_reference_text")
+        if not isinstance(source,str):
+            raise ValueError("Missing source for required B reference parent: "+parent)
+        try:
+            found[parent]=canonical_reference(source)
+        except (SyntaxError,ValueError,RecursionError) as e:
+            raise ValueError("Invalid required B reference parent: "+parent) from e
+    missing=required-set(found)
+    if missing:
+        raise ValueError(
+            f"Required B SFT parents not found in RL catalog ({len(missing)}): "+
+            ", ".join(sorted(missing)[:10])
+        )
+    return found
+
+
 def selftest():
     code="import torch\nclass Model: pass\ndef get_inputs(): return []\ndef get_init_inputs(): return []"
     a=canonical_reference(code)
@@ -105,7 +153,18 @@ def selftest():
     try:canonical_reference("class Model: pass")
     except ValueError:pass
     else:raise AssertionError("Missing helper not caught")
-    print("Combined QLoRA candidate export self-test: 4 checks passed")
+    toy=[
+        {"parent_id":"unrelated","reference_python_text":"class Model: pass"},
+        {"parent_id":"needed","reference_python_text":code},
+    ]
+    assert reference_map_for_required_parents(toy,{"needed"}) == {"needed":a}
+    try: reference_map_for_required_parents(toy,{"missing"})
+    except ValueError: pass
+    else: raise AssertionError("Absent required parent not caught")
+    try: reference_map_for_required_parents(toy+toy[-1:],{"needed"})
+    except ValueError: pass
+    else: raise AssertionError("Duplicate required parent not caught")
+    print("Combined QLoRA candidate export self-test: 7 checks passed")
 
 def main(args):
     a=args.makora.expanduser().resolve()
@@ -142,16 +201,14 @@ def main(args):
                 or row.get("evidence_status")!="upstream_latency_unverified":
             raise ValueError("Unexpected A evidence or partition")
         a_train_parents.add(key)
-    # B original references and exact B parent identity, independent of source naming.
-    b_tasks={}
-    for row in jsonl(b/"rl/tasks.jsonl"):
-        parent=row["parent_id"]
-        if parent in b_tasks:
-            raise ValueError("Duplicate B reference parent")
-        text=row.get("reference_python_text") or row.get("python_reference_text")
-        if not isinstance(text,str):
-            raise ValueError("B parent has no text")
-        b_tasks[parent]=canonical_reference(text)
+    # Index ONLY parents actually represented in B SFT. The RL task pool has
+    # 74,696 entries, many not present in these 9,115 SFT examples; some of
+    # those unrelated tasks have no source helpers and must not block export.
+    required_b_parents=get_required_b_parents(b,mb)
+    b_tasks=reference_map_for_required_parents(
+        jsonl(b/"rl/tasks.jsonl"), required_b_parents
+    )
+    print("Required B SFT reference parents checked:", len(b_tasks), flush=True)
     source_counts=Counter()
     dispositions=Counter()
     blocked_by_source=Counter()
