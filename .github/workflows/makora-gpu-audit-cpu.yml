@@ -4,7 +4,7 @@ on:
   push:
     paths:
       - 'training/makora_gpu_audit.py'
-      - 'training/_makora_gpu_worker.py tools/makora_review_bundle.py'
+      - 'training/_makora_gpu_worker.py'
       - 'tests/test_makora_gpu_audit.py'
       - 'tests/test_makora_review_bundle.py'
       - 'tools/makora_review_bundle.py'
@@ -31,4 +31,4 @@ jobs:
       - name: Test full frozen 200-stage, hash-gated approvals and no-execution guarantees
         run: python -m pytest -q tests/test_makora_gpu_audit.py tests/test_makora_audit_handoff.py tests/test_makora_review_bundle.py
       - name: Compile worker and controller inertly
-        run: python -m py_compile training/makora_gpu_audit.py training/_makora_gpu_worker.py
+        run: python -m py_compile training/makora_gpu_audit.py training/_makora_gpu_worker.py tools/makora_review_bundle.py
