@@ -1,0 +1,117 @@
+"""No GPU, no candidate import: Makora upstream-partition/source-release tests."""
+import ast
+import json
+from pathlib import Path
+
+import pytest
+
+from training import makora_release as mk
+
+RAW = """
+import torch
+import torch.nn as nn
+
+class Model(nn.Module):
+    def __init__(self, scale=1):
+        super().__init__()
+        self.scale = scale
+
+    def forward(self, x):
+        return x * self.scale
+
+def get_inputs():
+    return [torch.randn((2, 3))]
+
+def get_init_inputs():
+    return [1]
+
+import triton
+import triton.language as tl
+
+@triton.jit
+def _mul_kernel(X, Y, S: tl.constexpr, N: tl.constexpr, B: tl.constexpr):
+    i = tl.program_id(0) * B + tl.arange(0, B)
+    a = tl.load(X + i, mask=i < N, other=0)
+    tl.store(Y + i, a*S, mask=i < N)
+
+class ModelNew(nn.Module):
+    def __init__(self, scale=1):
+        super().__init__()
+        self.scale = scale
+
+    def forward(self, x):
+        result = torch.empty_like(x)
+        _mul_kernel[(triton.cdiv(x.numel(), 128),)](
+            x, result, self.scale, x.numel(), 128)
+        return result
+""".strip()
+
+
+def test_extract_complete_pytorch_and_modelnew_without_leakage():
+    ref, candidate = mk.source_parts(RAW)
+    assert "class Model(" in ref
+    assert "def get_init_inputs" in ref
+    assert "class ModelNew(" not in ref
+    assert "def _mul_kernel" not in ref
+    assert "class ModelNew(" in candidate
+    assert "def _mul_kernel" in candidate
+    assert "import triton.language as tl" in candidate
+    assert len(list(ast.walk(ast.parse(ref)))) > 0
+    assert len(list(ast.walk(ast.parse(candidate)))) > 0
+
+
+def test_malformed_modelnew_or_missing_launch_never_sft_positive():
+    with pytest.raises(ValueError, match="missing_active_triton_jit_launch"):
+        mk.source_parts(RAW.replace(
+            "_mul_kernel[(triton.cdiv(x.numel(), 128),)](",
+            "_mul_kernel(",
+        ))
+    with pytest.raises(ValueError, match="missing_unique"):
+        mk.source_parts(RAW.replace("class ModelNew", "class OtherModel"))
+
+
+def test_no_import_boundary_splitting():
+    s = RAW.replace("import triton\n", "import triton\nimport torch\n")
+    ref, candidate=mk.source_parts(s)
+    assert "class ModelNew" not in ref
+    assert "import torch" in candidate
+
+
+def test_ast_parent_dedup_and_family_classifier():
+    ref, _=mk.source_parts(RAW)
+    assert mk.reference_identity(ref) == mk.reference_identity(ref.replace(
+        "return x * self.scale", "return x*self.scale"))
+    assert mk.family(ref) in ("other","elementwise")
+
+
+def test_freeze_stratified_audit_no_candidate_execution():
+    source=[]
+    for i in range(300):
+        source.append({
+            "task_id":f"m:{i}","parent_task_id":f"m:{i}",
+            "target_sha256":f"{i:064x}",
+            "family":("matmul" if i % 2 else "reduction"),
+        })
+    selection=mk.select_audit(source, cap=200)
+    assert len(selection)==200
+    assert len({x["parent_task_id"] for x in selection})==200
+    assert mk.select_audit(source, cap=200)==selection
+
+
+def test_local_import_inspection_does_not_modify_artifacts(tmp_path):
+    root=tmp_path/"pynova-corpus-v1"
+    p=root/"processed/train"
+    p.mkdir(parents=True)
+    (p/"sft_direct.jsonl").write_text(
+        json.dumps({"schema_version":"pynova_corpus_linked_v1",
+                    "prompt":"example","target":"example"})+"\n")
+    (root/"manifest.json").write_text(
+        json.dumps({"schema_version":"pynova_corpus_linked_v1","status":"in_progress"}))
+    class A:
+        dataset_root=root
+    before=(p/"sft_direct.jsonl").read_bytes()
+    r=mk.inspect(A())
+    assert r["no_download_or_ingestion"] is True
+    assert r["manifest_status"]["status"]=="in_progress"
+    assert (p/"sft_direct.jsonl").read_bytes()==before
+    assert "sft_direct.jsonl" in str(r["artifacts"])
