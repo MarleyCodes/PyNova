@@ -456,6 +456,51 @@ def collect(stage_path,release,output):
                 row.get("worker_sha256")!=m["worker_sha256"]):
             raise ValueError("Source-bound GPU result identity mismatch")
         status=row["status"]
+        if row.get("gpu_executed") is True:
+            approval=verify_approval(stage_path,index)
+            if (row.get("source_review_sha256")!=
+                    file_hash(folder/"approval.json")):
+                raise ValueError("GPU result source-review receipt is mismatched")
+            if not re.fullmatch(r"sha256:[0-9a-f]{64}",
+                                row.get("image_id","")):
+                raise ValueError("Missing pinned GPU container image identity")
+            for mode in ("reference","candidate"):
+                log=folder/(mode+".log")
+                receipt=row.get(mode+"_worker")
+                if receipt is None:
+                    if mode=="reference" and not log.exists():
+                        raise ValueError("Missing first reference-mode log")
+                    if mode=="candidate" and (
+                            log.exists() or row.get(mode+"_log_sha256")):
+                        raise ValueError("Unexpected incomplete candidate receipt")
+                    continue
+                raw=checked(log,2_000_000).decode("utf8",errors="replace")
+                if (sha(raw.encode())!=row.get(mode+"_log_sha256") or
+                        parse_worker(raw,meta,mode)!=receipt):
+                    raise ValueError("Raw worker log/receipt mismatch")
+            if status=="correctness_passed":
+                ref=row.get("reference_worker")
+                cand=row.get("candidate_worker")
+                if (not isinstance(ref,dict) or
+                        ref.get("status")!="reference_generated" or
+                        len(ref.get("cases",[]))!=3 or
+                        not isinstance(cand,dict) or
+                        cand.get("status")!="correctness_passed" or
+                        cand.get("actual_triton_execution_verified") is not True or
+                        len(cand.get("cases",[]))!=3 or
+                        any(x.get("status")!="passed" or
+                                x.get("triton_jit_returns",0)<1 or
+                                x.get("cuda_profiler_events",0)<1
+                            for x in cand["cases"])):
+                    raise ValueError("Positive GPU status lacks complete raw evidence")
+        else:
+            if (status!="static_safety_rejection" or
+                    not (meta["reference_risks"] or meta["candidate_risks"]) or
+                    (folder/"approval.json").exists() or
+                    (folder/"reference.log").exists() or
+                    (folder/"candidate.log").exists() or
+                    row.get("actual_triton_execution_verified") is not False):
+                raise ValueError("Non-executed outcome is not a valid static rejection")
         if status not in {
             "correctness_passed","numerical_mismatch","compile_failure",
             "runtime_failure","static_safety_rejection",
