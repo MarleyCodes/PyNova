@@ -144,14 +144,29 @@ def source_parts(raw):
             and isinstance(d.value,ast.Name) and d.value.id=="triton"
             for d in n.decorator_list):
             jit_names.add(n.name)
-    # Referenced module functions that wrap Triton kernels are permitted,
-    # but an unused dummy @triton.jit is not a positive training target.
-    triton_launch = any(isinstance(n,ast.Call)
-                        and isinstance(n.func,ast.Subscript)
-                        and isinstance(n.func.value,ast.Name)
-                        and n.func.value.id in jit_names
-                        for n in ast.walk(src))
-    if not jit_names or not triton_launch:
+    # Only count launches reachable from ModelNew.forward through direct
+    # helper calls. A dummy unused @jit is never a positive SFT candidate.
+    helpers={n.name:n for n in src.body if isinstance(n,ast.FunctionDef)}
+    for n in models[0].body:
+        if isinstance(n,ast.FunctionDef):
+            helpers["self."+n.name]=n
+    def reachable_launch(node, visited):
+        for call in (n for n in ast.walk(node) if isinstance(n,ast.Call)):
+            f=call.func
+            if (isinstance(f,ast.Subscript) and
+                    isinstance(f.value,ast.Name) and f.value.id in jit_names):
+                return True
+            direct=(f.id if isinstance(f,ast.Name) else
+                    "self."+f.attr if isinstance(f,ast.Attribute)
+                    and isinstance(f.value,ast.Name) and f.value.id=="self"
+                    else None)
+            if direct and direct in helpers and direct not in visited:
+                if reachable_launch(helpers[direct],visited|{direct}):
+                    return True
+        return False
+    forward=next(n for n in models[0].body
+                 if isinstance(n,ast.FunctionDef) and n.name=="forward")
+    if not jit_names or not reachable_launch(forward,{"self.forward"}):
         raise ValueError("missing_active_triton_jit_launch")
     for n in src.body:
         if isinstance(n,ast.Expr) and not isinstance(n.value,ast.Constant):
