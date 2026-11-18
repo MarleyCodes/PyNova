@@ -1,0 +1,291 @@
+{
+  "schema_version": "pynova_review_batch_summary_v2",
+  "batch": "batch-002",
+  "source_branch": "feat/pynova-review-batch-001",
+  "source_manifest_version": "pynova_github_review_handoff_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "reviewer_identity": "ChatGPT / GPT-6",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "review_records_verified": 24,
+  "fully_scored": 22,
+  "extraction_only_or_partial": 2,
+  "review_recommendations": {
+    "exclude_from_positive_sft": 4,
+    "manual_review": 10,
+    "retain_as_candidate": 10
+  },
+  "risk_triage_distribution": {
+    "critical": 2,
+    "high": 2,
+    "low": 6,
+    "medium": 12,
+    "unassessable": 2
+  },
+  "source_counts": {
+    "coldstart": 16,
+    "makora": 8
+  },
+  "mean_weighted_review_score_full_only": 7.4727,
+  "source_mean_weighted_review_score_full_only": {
+    "coldstart": 7.4964,
+    "makora": 7.4313
+  },
+  "items": [
+    {
+      "stem": "001-07a5d95f20743b06",
+      "candidate_id": "cbdc0999f3544dc152d8f1682772448db466446304204ec3716252646ce72e61",
+      "source": "coldstart",
+      "mode": "direct",
+      "score": 7.9,
+      "recommendation": "retain_as_candidate",
+      "risk": "medium",
+      "review_path": "reviews/001-07a5d95f20743b06.json"
+    },
+    {
+      "stem": "002-695d318239f469d7",
+      "candidate_id": "a1b2a4e3a1042af09ba7e0d9466c14650e0d5cd4985769c75642b8ae0dfb40a0",
+      "source": "coldstart",
+      "mode": "direct",
+      "score": 3.85,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "critical",
+      "review_path": "reviews/002-695d318239f469d7.json"
+    },
+    {
+      "stem": "003-3f4ee0350b22581a",
+      "candidate_id": "c8660a7e10b16952aea6d9dea32cc0227d4bb752424e53af30c0057edf4e50cc",
+      "source": "coldstart",
+      "mode": "direct",
+      "score": 7,
+      "recommendation": "manual_review",
+      "risk": "medium",
+      "review_path": "reviews/003-3f4ee0350b22581a.json"
+    },
+    {
+      "stem": "004-21f915003aff124b",
+      "candidate_id": "f03a07f12f2f6a826b5c60f1107c0629c3b2c55d51fd9854c051a83431ffdd03",
+      "source": "coldstart",
+      "mode": "direct",
+      "score": 7.85,
+      "recommendation": "manual_review",
+      "risk": "medium",
+      "review_path": "reviews/004-21f915003aff124b.json"
+    },
+    {
+      "stem": "005-148ca99661060e59",
+      "candidate_id": "3a95d079db1e9c3fdebc6af203a21fdb40c849c980968b4c73461aff973460ce",
+      "source": "coldstart",
+      "mode": "direct",
+      "score": null,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "unassessable",
+      "review_path": "reviews/005-148ca99661060e59.json"
+    },
+    {
+      "stem": "006-a45443a1d4c253ee",
+      "candidate_id": "792d1ac2b3a49d1c73003abb5c1df9ec6d11f20e6cebeaf7374e3e35ecf1cdfc",
+      "source": "coldstart",
+      "mode": "repair",
+      "score": 8.2,
+      "recommendation": "retain_as_candidate",
+      "risk": "low",
+      "review_path": "reviews/006-a45443a1d4c253ee.json"
+    },
+    {
+      "stem": "007-ca39237f08e8840c",
+      "candidate_id": "9e5f444f8c2faa500314bf56fe691829b4e1a50d3b3267c95b89f2277881eebb",
+      "source": "coldstart",
+      "mode": "repair",
+      "score": 7.4,
+      "recommendation": "manual_review",
+      "risk": "medium",
+      "review_path": "reviews/007-ca39237f08e8840c.json"
+    },
+    {
+      "stem": "008-0630738e35c29de7",
+      "candidate_id": "c9ca62d81bd2dc19da6b5951452fbd4550661e8923c6db01ce1cb736762c6506",
+      "source": "coldstart",
+      "mode": "repair",
+      "score": 6.25,
+      "recommendation": "manual_review",
+      "risk": "high",
+      "review_path": "reviews/008-0630738e35c29de7.json"
+    },
+    {
+      "stem": "009-dabe4ae6f5489817",
+      "candidate_id": "04b53571a64a1d5fb895c37ddeb9691842baeb2c62a2b64942cc5de85f949be4",
+      "source": "coldstart",
+      "mode": "repair",
+      "score": 8.25,
+      "recommendation": "retain_as_candidate",
+      "risk": "low",
+      "review_path": "reviews/009-dabe4ae6f5489817.json"
+    },
+    {
+      "stem": "010-275bc6b02f0d7c3c",
+      "candidate_id": "7da31a4648d69b4ce224c956dc00c889b58b2f86f815efec5e36dbd4546d290d",
+      "source": "coldstart",
+      "mode": "direct",
+      "score": 8,
+      "recommendation": "retain_as_candidate",
+      "risk": "medium",
+      "review_path": "reviews/010-275bc6b02f0d7c3c.json"
+    },
+    {
+      "stem": "011-ef411a1521849d44",
+      "candidate_id": "5776e6a6e101c4de76227baa214e5ab9b0b14d4443745f991652b5f4a6950147",
+      "source": "coldstart",
+      "mode": "direct",
+      "score": 7.6,
+      "recommendation": "manual_review",
+      "risk": "medium",
+      "review_path": "reviews/011-ef411a1521849d44.json"
+    },
+    {
+      "stem": "012-6c848adbaa451e34",
+      "candidate_id": "fe909e86e74c62bc68fbd2c7df7e956ebbfbba503e4644601dba6439683e3d22",
+      "source": "coldstart",
+      "mode": "direct",
+      "score": 8.75,
+      "recommendation": "retain_as_candidate",
+      "risk": "low",
+      "review_path": "reviews/012-6c848adbaa451e34.json"
+    },
+    {
+      "stem": "013-218e983b41259d29",
+      "candidate_id": "e0ad717db1261aa34257d579fb7a88d8b15efe8c13753b4aedccee0edaeee135",
+      "source": "coldstart",
+      "mode": "direct",
+      "score": 7.6,
+      "recommendation": "manual_review",
+      "risk": "medium",
+      "review_path": "reviews/013-218e983b41259d29.json"
+    },
+    {
+      "stem": "014-6f81e233729c89f8",
+      "candidate_id": "190c52b7080913cf43f6671c295a083525b6dbc7305704a5204964b64f175990",
+      "source": "coldstart",
+      "mode": "direct",
+      "score": null,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "unassessable",
+      "review_path": "reviews/014-6f81e233729c89f8.json"
+    },
+    {
+      "stem": "015-95fc2b25af28e6e7",
+      "candidate_id": "c5a067acc9aeeabf964306c4074d673a95b0eadb611c88b7f430f9b51e2f062a",
+      "source": "coldstart",
+      "mode": "repair",
+      "score": 8.65,
+      "recommendation": "retain_as_candidate",
+      "risk": "low",
+      "review_path": "reviews/015-95fc2b25af28e6e7.json"
+    },
+    {
+      "stem": "016-2ca6306000463ea2",
+      "candidate_id": "d86123ff5c7d2b40899aa5411c031669286b91b574ef5589b69f706609acd545",
+      "source": "coldstart",
+      "mode": "repair",
+      "score": 7.65,
+      "recommendation": "manual_review",
+      "risk": "medium",
+      "review_path": "reviews/016-2ca6306000463ea2.json"
+    },
+    {
+      "stem": "017-e770e39addf956b0",
+      "candidate_id": "17940f620e9b194b4af04823400fa04d90a96b93166a1993c45494517354140a",
+      "source": "makora",
+      "mode": "direct",
+      "score": 8.1,
+      "recommendation": "retain_as_candidate",
+      "risk": "medium",
+      "review_path": "reviews/017-e770e39addf956b0.json"
+    },
+    {
+      "stem": "018-20087cd5b79c3f15",
+      "candidate_id": "7f681358df18a96d2d66366c604a053f9bed0c0405e250750dc95df6ac885a4c",
+      "source": "makora",
+      "mode": "direct",
+      "score": 7.25,
+      "recommendation": "manual_review",
+      "risk": "medium",
+      "review_path": "reviews/018-20087cd5b79c3f15.json"
+    },
+    {
+      "stem": "019-3e3eb19cae1383a1",
+      "candidate_id": "c1bef2078dd228bb965a360196e48c9f45007389aabfe14ecbe02357dfce2978",
+      "source": "makora",
+      "mode": "direct",
+      "score": 8.75,
+      "recommendation": "retain_as_candidate",
+      "risk": "low",
+      "review_path": "reviews/019-3e3eb19cae1383a1.json"
+    },
+    {
+      "stem": "020-97e6afc757edc821",
+      "candidate_id": "9329bb16514f5df381d076382ef1991069bddfec9ad06380d24bf9da887ae6af",
+      "source": "makora",
+      "mode": "direct",
+      "score": 7.5,
+      "recommendation": "manual_review",
+      "risk": "medium",
+      "review_path": "reviews/020-97e6afc757edc821.json"
+    },
+    {
+      "stem": "021-011d338322e1471f",
+      "candidate_id": "abf7780ceb9fc88ae648ff9b257c42bac43e776f3de2c5f6fbaa3654274ec7c8",
+      "source": "makora",
+      "mode": "direct",
+      "score": 4.2,
+      "recommendation": "exclude_from_positive_sft",
+      "risk": "critical",
+      "review_path": "reviews/021-011d338322e1471f.json"
+    },
+    {
+      "stem": "022-5eb50285b2740713",
+      "candidate_id": "ce9e57b0e81d7d69e515d797b2438643a05718b1356131d5551ec38ffa3cd5d8",
+      "source": "makora",
+      "mode": "direct",
+      "score": 8.75,
+      "recommendation": "retain_as_candidate",
+      "risk": "low",
+      "review_path": "reviews/022-5eb50285b2740713.json"
+    },
+    {
+      "stem": "023-3718285b1be00635",
+      "candidate_id": "8125af054ab813b3ba9618ef0ae3bb75d9cc7954124fc91a506115fb1af97725",
+      "source": "makora",
+      "mode": "direct",
+      "score": 6.1,
+      "recommendation": "manual_review",
+      "risk": "high",
+      "review_path": "reviews/023-3718285b1be00635.json"
+    },
+    {
+      "stem": "024-523365b7bff1e9c3",
+      "candidate_id": "7296cb705207ed2bfe43dddb4035e70683184337470cf80992fb8db1e5e4953f",
+      "source": "makora",
+      "mode": "direct",
+      "score": 8.8,
+      "recommendation": "retain_as_candidate",
+      "risk": "medium",
+      "review_path": "reviews/024-523365b7bff1e9c3.json"
+    }
+  ],
+  "notes": [
+    "All 24 review files were separately fetched from GitHub and their manifest identities and weighted sums checked after commit.",
+    "Target-candidate upstream outcomes were not inspected while scoring; preceding repair feedback was available as task context.",
+    "This stratified calibration batch is not an independent random sample for corpus-wide quality estimates.",
+    "The v2 scope policy separates defects under the provided task contract from additional compatibility risks.",
+    "Any missing accepted extracted source yields null unsupported axis scores.",
+    "Recommendations are provisional static opinions, not observed GPU correctness failures nor training approvals.",
+    "No candidate code was executed or model training performed."
+  ]
+}
