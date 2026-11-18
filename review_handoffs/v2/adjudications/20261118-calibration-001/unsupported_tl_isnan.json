@@ -1,0 +1,35 @@
+{
+  "schema_version": "pynova_reviewer_adjudication_v1",
+  "status": "post_hoc_evidence_annotated_no_originals_modified",
+  "batch": "batch-002",
+  "candidate_id": "fe909e86e74c62bc68fbd2c7df7e956ebbfbba503e4644601dba6439683e3d22",
+  "source_sha256": "463b5c78583cabcaa63f9e68f4f77bd1588d0d60e5b6b7f19f8935e2a4c199cc",
+  "review": {
+    "path": "review_handoffs/v2/batch-002/reviews/012-6c848adbaa451e34.json",
+    "git_blob_sha": "d8b2ff33b277895ff29c4301b52cc5c49ddcc82e",
+    "original_weighted_score": 8.75,
+    "original_recommendation": "retain_as_candidate"
+  },
+  "execution": {
+    "path": "review_handoffs/v2/batch-002/execution_evidence/012-6c848adbaa451e34.json",
+    "git_blob_sha": "168c490bd57fbdf6b2b456115b476e3b9eaa7fda",
+    "upstream_status": "completed",
+    "upstream_compiled_field": true,
+    "upstream_correctness_field": false,
+    "upstream_runtime_error_name": "builtins.AttributeError",
+    "upstream_runtime_traceback_terminal": "AttributeError: module 'triton.language' has no attribute 'isnan'",
+    "upstream_traceback_stage": "triton/runtime/jit.py -> compiler dependency analysis before kernel execution",
+    "upstream_hardware": "NVIDIA H100 80GB HBM3",
+    "locally_revalidated": false
+  },
+  "adjudication": {
+    "category": "static_reviewer_missed_unsupported_triton_api",
+    "finding": "The candidate explicitly calls tl.isnan(x). The preserved upstream traceback shows Triton dependency analysis raised AttributeError because its triton.language lacked isnan. The original feedback sets compiled=true but the traceback indicates a JIT compilation-path failure, with no completed kernel numerical comparison. Thus the v2 calibration's upstream_reported_numerical_failure group is too coarse.",
+    "recommendation": "Preserve upstream fields and the original reviewer JSON. Add separate diagnosis of backend/API compatibility failure; candidate is not an approved positive SFT example under the upstream environment. Use trusted backend-version symbol analysis and treat it as a repair candidate pending retest.",
+    "observed_backend_failure_upstream": true,
+    "proven_numerical_mismatch": false,
+    "training_approval": false
+  },
+  "original_review_changed": false,
+  "original_execution_changed": false
+}
