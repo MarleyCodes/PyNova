@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00240:7da31a4648d69b4ce224c956dc00c889b58b2f86f815efec5e36dbd4546d290d",
+  "parent_id": "ref:01bb9b3118d61bf1594a2c7acb44bed3c90e8d09f667cf8fcc32c9b9c95f55ec",
+  "candidate_id": "7da31a4648d69b4ce224c956dc00c889b58b2f86f815efec5e36dbd4546d290d",
+  "source_sha256": "bacf096e2564e62a39227404875f855d1e2413d59270b3cbc7c8535e23e90dd9",
+  "reviewer_packet_path": "packets/010-275bc6b02f0d7c3c.json",
+  "reviewer_packet_sha256": "472acb18316d01d79825502b7c186b082e0ae93b435b91a884199b35b338891e",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 8,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "The selected source contains a complete Triton kernel, ModelNew and custom-autograd wrapper.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "ModelNew keeps original add_shape and polar_shape parameter names, forward(x), and complex output allocation.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 8,
+      "evidence": "Under the supplied equal 1x10 shapes, (x+add)*cos(angle)+i*(x+add)*sin(angle) implements torch.polar; custom backward reflects real/imaginary gradients. General broadcasting is intentionally sent to fallback.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 7,
+      "evidence": "Separate real/imag float32 buffers and torch.complex recomposition are plausible; numerical differences from torch.polar and gradient conventions require direct validation.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "The fusion removes PyTorch add and polar elementwise intermediates but still allocates three outputs and invokes torch.complex; net speed not established.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "The supplied equal-shape scalar/vector parameters are handled by the Triton fast path.",
+      "The custom gradient needs comparison to PyTorch complex autograd conventions.",
+      "Real/imag composition adds a postprocessing op, limiting claimed fusion savings."
+    ],
+    "curation_recommendation": "retain_as_candidate",
+    "confidence_0_to_100": 82,
+    "review_limitations": "Static plausibility only; no CUDA compile or autograd numerical tests."
+  },
+  "training_approved": false
+}
