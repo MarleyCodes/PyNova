@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "makora",
+  "mode": "direct",
+  "packet_id": "makora:00017:8125af054ab813b3ba9618ef0ae3bb75d9cc7954124fc91a506115fb1af97725",
+  "parent_id": "ref:6bdcd06722b992517197e3b7d5c8ddfd997bffa4b007f1263638cc4a918427ee",
+  "candidate_id": "8125af054ab813b3ba9618ef0ae3bb75d9cc7954124fc91a506115fb1af97725",
+  "source_sha256": "a50d9a57849d5d8becb915fa760d95d100c9d03d85e1b6e6674f71ff258961a5",
+  "reviewer_packet_path": "packets/023-3718285b1be00635.json",
+  "reviewer_packet_sha256": "6e5cb044708535875af39e5f45eaf4b01edd4ad283d8ac143f83be986dd2ba28",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 6.1,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Both custom ReLU and add+ReLU kernels and full ModelNew class were extracted.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Original conv/BatchNorm/downsample constructor and forward shapes are retained, but ModelNew creates a dedicated CUDA stream eagerly and depends on CUDA availability.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 5,
+      "evidence": "The residual main path uses the same conv/BN/ReLU sequence and fuses final add+ReLU. However the downsample branch is scheduled on a new stream with no explicit wait for x's producing stream before reads; stream dependencies are not correctly established.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 5,
+      "evidence": "Kernel indexing is straightforward on contiguous tensors, but unsynchronized stream input lifetimes and lack of autograd through in-place Triton modifications create correctness/safety concerns that need isolation.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 7,
+      "evidence": "Overlap of skip-branch compute with main branch and fused residual activation could improve GPU utilization if stream synchronization were correct.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "high",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "torch.cuda.Stream() is constructed unconditionally in ModelNew.__init__.",
+      "The new skip-branch stream starts using x without first waiting for the stream that produced x.",
+      "Current stream waits for the skip branch at the end, but this alone does not establish the initial producer dependency."
+    ],
+    "curation_recommendation": "manual_review",
+    "confidence_0_to_100": 89,
+    "review_limitations": "A concurrency race is source-grounded; whether it manifests on the harness depends on runtime scheduling."
+  },
+  "training_approved": false
+}
