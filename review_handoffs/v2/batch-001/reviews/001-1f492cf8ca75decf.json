@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v1",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "extraction": 0.1,
+    "interface": 0.2,
+    "semantic_fidelity": 0.45,
+    "backend_feasibility": 0.2,
+    "optimization_idea": 0.05
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v1"
+  },
+  "created_utc": "2026-11-18T20:24:25.174Z",
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00268:fbcc36b0f47613d1446c948f939377ca9cd8159666ba8ac6721ba7afe4a16b79",
+  "parent_id": "ref:e3313fb557fe4a6e511854ab982b6aeee77dd0fb31e20898c0aed13d868ce892",
+  "candidate_id": "fbcc36b0f47613d1446c948f939377ca9cd8159666ba8ac6721ba7afe4a16b79",
+  "source_sha256": "1c8c8f2d7d96199e0c73af2e60d94c2cb6c056e1c30376a16446272fabc2a48f",
+  "reviewer_packet_path": "packets/001-1f492cf8ca75decf.json",
+  "reviewer_packet_sha256": "39ba2e77ebf8348271cc6dd97e08ee39ff4bd0fe830b2dac41f3bdc3e5102178",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 5.6,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Full importable Python with a top-level Triton kernel, ModelNew, constructor and forward; raw answer also includes explanatory prose appropriately excluded.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "interface": {
+      "score": 6,
+      "evidence": "The num_parameters constructor and forward(x) signature match, but self.param_dict with named scalar Parameters is replaced by self.params, breaking parameter naming and state_dict compatibility.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "semantic_fidelity": {
+      "score": 4,
+      "evidence": "Reference adds each learned scalar sequentially after ReLU; candidate sums them first then adds once, changing floating-point rounding and module state representation. Values may differ even when the algebraic sum agrees.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "backend_feasibility": {
+      "score": 7,
+      "evidence": "Masked tl.load/store and custom autograd backward are plausible, but bias.item() synchronizes CUDA to the host per forward, and a zero-element grid needs handling.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "ReLU and parameter bias addition are fused, reducing passes over x, but the sum and CPU scalar extraction can erase performance gains.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "risk_triage": "high",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Original ParameterDict parameter names and structure are not preserved.",
+      "Sequential additions become a single summed bias, changing floating-point evaluation order.",
+      "bias.item() forces a device-to-host scalar conversion before every Triton launch."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 91,
+    "review_limitations": "No execution, gradient check, state_dict comparison, or tolerance testing. Static review only."
+  },
+  "training_approved": false
+}
