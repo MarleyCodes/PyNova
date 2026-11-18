@@ -10,6 +10,7 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
+from training.makora_release import reference_identity
 
 VERSION = "pynova_makora_quality_audit_handoff_v1"
 RELEASE_VERSION = "pynova_makora_training_release_v1"
@@ -74,11 +75,19 @@ def handoff(root: Path, output: Path):
         if (row.get("split")!="train"
                 or row.get("evidence_status")!="upstream_latency_unverified"
                 or row.get("local_gpu_verified") is not False
-                or sha256(row.get("target_source","").encode())!=key[1]
-                or sha256(row.get("reference_python_text","").encode())
+                or not isinstance(row.get("reference_python_text"),str)
+                or not isinstance(row.get("target_source"),str)
+                or sha256(row["target_source"].encode())!=key[1]
+                or sha256(row["reference_python_text"].encode())
                 !=row.get("reference_sha256")
                 or row.get("parent_task_id")!=row.get("task_id")):
             raise ValueError("SFT source identity or evidence status drift")
+        try:
+            task_ast_id=reference_identity(row["reference_python_text"])
+        except (ValueError,SyntaxError,RecursionError,MemoryError) as exc:
+            raise ValueError("SFT source reference task is not parseable") from exc
+        if row["task_id"]!="makora:"+task_ast_id:
+            raise ValueError("SFT task ID differs from its Model/input-helper AST")
         candidates[key]=row
     task_contract={}
     for row in json_lines(root/"rl_train_tasks.jsonl"):
@@ -87,9 +96,18 @@ def handoff(root: Path, output: Path):
             raise ValueError("Duplicate RL task ID")
         if (row.get("split")!="train"
                 or row.get("parent_task_id")!=tid
+                or not isinstance(row.get("reference_python_text"),str)
+                or sha256(row["reference_python_text"].encode())!=
+                row.get("reference_sha256")
                 or row.get("correctness_contract",{}).get("verification_status")
                 !="not_yet_instantiated"):
             raise ValueError("RL task must still require trusted Dataset contract")
+        try:
+            task_ast_id=reference_identity(row["reference_python_text"])
+        except (ValueError,SyntaxError,RecursionError,MemoryError) as exc:
+            raise ValueError("RL reference task is not parseable") from exc
+        if tid!="makora:"+task_ast_id:
+            raise ValueError("RL task ID differs from its Model/input-helper AST")
         task_contract[tid]=row
     frozen=list(json_lines(root/"audit_selection.jsonl"))
     if len(frozen)!=manifest.get("stratified_audit_candidates"):
@@ -104,8 +122,17 @@ def handoff(root: Path, output: Path):
         selected.add(key)
         row=candidates[key]
         task=task_contract.get(row["task_id"])
-        if task is None or task["reference_sha256"]!=row["reference_sha256"]:
-            raise ValueError("Missing or mismatched original RL reference task")
+        if task is None:
+            raise ValueError("Missing original RL reference task")
+        # Release groups by Model + get_inputs + get_init_inputs AST, *not*
+        # the full emitted reference text: per-solution extra imports may
+        # legitimately change the full SHA without changing those definitions.
+        # Both full sources and SHA-256 are validated above. The handoff
+        # executes neither and retains the exact candidate-paired reference.
+        if (row["task_group_id"]!=task.get("task_group_id")
+                or reference_identity(task["reference_python_text"])!=
+                   reference_identity(row["reference_python_text"])):
+            raise ValueError("RL Model/input-helper ancestry mismatch")
         for field in ("parent_task_id","family"):
             if row.get(field)!=choice.get(field):
                 raise ValueError(f"Audit source mismatch: {field}")
@@ -124,6 +151,11 @@ def handoff(root: Path, output: Path):
             "operation_family":row["family"],
             "reference_python_text":row["reference_python_text"],
             "reference_sha256":row["reference_sha256"],
+            "rl_task_reference_sha256":task["reference_sha256"],
+            "reference_variant_status":(
+                "exact_source_match" if
+                task["reference_sha256"]==row["reference_sha256"] else
+                "same_model_helpers_ast_different_reference_text"),
             "target_source":row["target_source"],
             "target_sha256":row["target_sha256"],
             "initialization_input_helpers_from_reference":True,
@@ -146,6 +178,8 @@ def handoff(root: Path, output: Path):
             f.write(json.dumps(row,sort_keys=True,ensure_ascii=False,
                                allow_nan=False)+"\n")
     families=dict(Counter(x["operation_family"] for x in linked))
+    reference_variants=dict(Counter(x["reference_variant_status"]
+                                    for x in linked))
     handoff_manifest={
         "schema_version":VERSION,
         "source_release_manifest_sha256":release_sha,
@@ -157,6 +191,8 @@ def handoff(root: Path, output: Path):
         "candidate_count":len(linked),
         "distinct_parent_count":len(parents),
         "operation_family_counts":families,
+        "reference_variant_counts":reference_variants,
+        "all_references_match_original_Model_and_helper_AST":True,
         "upstream_latency_is_not_local_correctness":True,
         "dataset_native_execution_contract_status":"pending",
         "source_review_required_before_execution":True,
@@ -179,6 +215,7 @@ def handoff(root: Path, output: Path):
         "candidates":len(linked),
         "unique_parents":len(parents),
         "families":families,
+        "reference_variants":reference_variants,
         "audit_inputs":str(source_path),
         "audit_inputs_sha256":handoff_manifest["audit_inputs_sha256"],
         "manifest":str(out),
