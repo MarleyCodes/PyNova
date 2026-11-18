@@ -195,3 +195,103 @@ Makora old candidates are historical SFT/reviewer-calibration examples;
 fresh DrKernel sampled token IDs/checkpoint are mandatory for policy
 gradient. Local worker rewards use **local** performance, never the
 unscaled Makora \`y\`.
+
+
+## 2026-11-18: full Makora release exists — freeze source-bound audit handoff
+
+Operator's first completed Makora release inspection confirms:
+- \`token_lengths.count = 2,205\` complete prompt-plus-target sequences
+  (includes admitted train/dev/final; **not** a count of independently
+  verified training targets);
+- token lengths min 693, median 2,380, p90 4,336, p99 6,309,
+  max 8,116 (8,192 maximum; no truncation);
+- \`audit_selection.jsonl\` SHA-256
+  \`ced35e3a95a4ce06bf63ae52fb58058279c288de8bcf63bb05e803bb212c1f\`,
+  **200 distinct candidates from 200 distinct parent tasks**.
+- Audit family distribution: activation 33, convolution 19,
+  elementwise 1, matmul 34, normalization 17, other 67,
+  reduction 18, softmax 11.
+- Frozen \`sft_train.jsonl\` SHA-256
+  \`03e8d345000567027d928b6bcb12afdc396585c1a807a0a89dfbb2c8dee7480b\`;
+  \`rl_train_tasks.jsonl\` SHA-256
+  \`8757d97996fe907a52dd0552847a23777b1504c83560ac93f164d455d570ca5c\`;
+  \`candidate_evidence.jsonl\` SHA-256
+  \`9f44004e8643511144be00973e6ad614287d5a7548d2c029ad0a17280b3fdf33\`;
+  \`known_overlap_candidates.jsonl\` SHA-256
+  \`8f8dc6c051bdb9cb26417d78f6534e7005150ecf96861bdfbccb2c754f06aad9\`.
+
+Actual \`accepted_train_pairs\`, \`accepted_train_parent_groups\`,
+full exclusion histogram, and unresolved overlap audit list remain to be
+read from the local \`manifest.json\`, not guessed from token count.
+
+New \`training.makora_audit_handoff\` joins the **existing** frozen release
+to 200 source-complete, immutable, hash-verified audit inputs with original
+\`Model\`/helpers and full \`ModelNew\` implementation. It never regenerates
+the queue, imports source or runs CUDA, and it fails closed if release files
+differ from original frozen manifest.
+
+### Commands: next useful CPU handoff (no new import)
+
+\`\`\`bash
+(
+set -euo pipefail
+source ~/projects/autokernel-v40/.venv-drkernel/bin/activate
+cd ~/projects/pynova-makora-release-v1
+git diff --quiet
+git diff --cached --quiet
+git fetch origin feat/makora-only-training-release-v1
+git merge --ff-only FETCH_HEAD
+python -m pytest -q tests/test_makora_release.py tests/test_makora_audit_handoff.py
+
+RELEASE="$HOME/pynova-corpus-v1/releases/makora-only-v1"
+HANDOFF="$HOME/pynova-corpus-v1/releases/makora-only-v1-audit-handoff"
+
+test -f "$RELEASE/manifest.json"
+test ! -e "$HANDOFF"
+python -m training.makora_audit_handoff \
+ --release "$RELEASE" --output "$HANDOFF"
+
+python - "$RELEASE" "$HANDOFF" <<'PY'
+import json,sys
+from pathlib import Path
+root,hand=map(Path,sys.argv[1:])
+m=json.loads((root/"manifest.json").read_text())
+a=json.loads((hand/"audit_handoff_manifest.json").read_text())
+print("Accepted TRAIN pairs:",m["accepted_train_pairs"])
+print("Accepted TRAIN parent groups:",m["accepted_train_parent_groups"])
+print("Reserved DEV / FINAL:",
+      m["reserved_dev_groups"],m["reserved_final_groups"])
+print("Overlap audits missing:",m["overlap_audits_missing"])
+print("Full exclusion histogram:",m["exclusion_reasons"])
+print("AUDIT INPUTS:",hand/"audit_inputs.jsonl")
+print("AUDIT INPUT SHA:",a["audit_inputs_sha256"])
+print("AUDIT CANDIDATES:",a["candidate_count"])
+print("AUDIT UNIQUE PARENTS:",a["distinct_parent_count"])
+PY
+)
+\`\`\`
+
+### Dataset-owned execution handoff contract
+
+Dataset should consume **only** the sealed
+\`makora-only-v1-audit-handoff/audit_inputs.jsonl\` candidate identities
+and frozen companion manifest (not rerun an independent sampler); for each
+candidate, generate explicit trusted worker contract + original input
+helpers and source-bound approval, inspect source risks, run only approved
+code in isolation, prove actual Triton launches and correctness against
+reference, distinguish compilation/runtime/numerical/infra results.
+Measure local speed only for correct launched candidates. Retain raw
+logs and SHA, candidate and contract identity, worker image/source.
+Save a separate immutable audit result; do NOT edit the frozen release
+or audit-handoff input.
+
+The current Dataset runner has only a small number of task contracts,
+so a **general ModelNew harness** and verified backend launch trace is
+a substantive prerequisite. Do not run generated code outside that
+harness or claim 200 executions from merely creating source bundles.
+
+The old DrKernel coldstart and RL data remain contamination-only;
+the v46 nuanced review, RLOO, local execution reward v2 and PR #45
+in-context repair remain separate and unchanged. There has been no
+new model update, paid judging, candidate execution or performance
+measurement in this release-handoff step.
