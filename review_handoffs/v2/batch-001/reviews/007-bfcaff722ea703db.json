@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v1",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "extraction": 0.1,
+    "interface": 0.2,
+    "semantic_fidelity": 0.45,
+    "backend_feasibility": 0.2,
+    "optimization_idea": 0.05
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v1"
+  },
+  "created_utc": "2026-11-18T20:24:25.174Z",
+  "source": "coldstart",
+  "mode": "repair",
+  "packet_id": "coldstart:00155:6364dbbe0595801723d05f3d028dc56183daa7bf21cf7432509f6475ab5fa086",
+  "parent_id": "ref:34bf1f20df319edf93078a0f1e6d181cb7a43e246694ac3324c90c6087cfd70b",
+  "candidate_id": "6364dbbe0595801723d05f3d028dc56183daa7bf21cf7432509f6475ab5fa086",
+  "source_sha256": "16b7c312fc3dde54ea23e7ef9f8a1637d89bab668e5a00a8d3be6e7f8bb55753",
+  "reviewer_packet_path": "packets/007-bfcaff722ea703db.json",
+  "reviewer_packet_sha256": "a026cb9e59beed79a253e63631c27fff1d5db07f9f0d4de3471420aa0c67bae9",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 5.5,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Full repaired source includes a SELU/BatchNorm fusion kernel, ModelNew and fallbacks; nothing important appears truncated.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Preserves num_features and a BatchNorm2d module with training fallback, though it adds optional init arguments absent from the reference and bypasses autograd in its CUDA eval path.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "semantic_fidelity": {
+      "score": 5,
+      "evidence": "SELU constants and BN affine transform are conceptually correct in evaluation, but precomputing scale/bias in the input dtype changes rounding and CUDA eval loses parameter gradients. Training path follows the reference.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "backend_feasibility": {
+      "score": 2,
+      "evidence": "Autotune configurations specify BLOCK_W while _launch also passes BLOCK_W=128, a likely duplicate-argument failure. tl.dtype(x) is also a suspect/nonstandard Triton dtype conversion expression.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "optimization_idea": {
+      "score": 7,
+      "evidence": "Precomputing per-channel normalization and fusing SELU with BN can reduce memory traffic; no speed credit is inferred from prior feedback.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "risk_triage": "high",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Autotune BLOCK_W supplied both through triton.Config and call-site keyword.",
+      "tl.dtype(x) is a likely invalid Triton expression for selecting an output dtype.",
+      "Inference GPU path breaks gradients with respect to BatchNorm parameters."
+    ],
+    "curation_recommendation": "exclude_from_positive_sft",
+    "confidence_0_to_100": 91,
+    "review_limitations": "Candidate not compiled. This review does not borrow the preceding candidate's success claim."
+  },
+  "training_approved": false
+}
