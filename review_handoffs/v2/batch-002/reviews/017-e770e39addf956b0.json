@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "makora",
+  "mode": "direct",
+  "packet_id": "makora:00001:17940f620e9b194b4af04823400fa04d90a96b93166a1993c45494517354140a",
+  "parent_id": "ref:d3a80ee6b99e88d325bb86a1deaf00a1b134265fc6c84e669502370feb471494",
+  "candidate_id": "17940f620e9b194b4af04823400fa04d90a96b93166a1993c45494517354140a",
+  "source_sha256": "ec73024bdc2d1e13b3ad6886b78300b95668669b28097cc022cef59684e41743",
+  "reviewer_packet_path": "packets/017-e770e39addf956b0.json",
+  "reviewer_packet_sha256": "3d3d41b3f9a95075f2cd024c444d41b648c6bdd11bc389c8473cad790a2d2998",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 8.1,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Complete AlexNet-like ModelNew plus Triton maxpool/ReLU and matmul/bias/ReLU kernels extracted.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "The convolutional trunk and FC module weights remain present with matching constructor and forward output shape; dropout probability 0 makes removal a no-op.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 8,
+      "evidence": "ReLU commutes with max pooling for real values and the three FC affine/ReLU stages match the reference forward. Parameters live in the original torch modules; gradient through Triton paths is not provided.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 7,
+      "evidence": "Masked tiled GEMM and fused pooling are plausible, but numerical dot precision, giant batch memory, and launch behavior need isolated execution checks.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 8,
+      "evidence": "Fuses pool+ReLU and GEMM+bias+ReLU, which reduces intermediate writes and launches in the target AlexNet forward.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "For the supplied p=0 dropout, omitting both dropout layers does not alter forward values.",
+      "MaxPool(ReLU(x)) equals ReLU(MaxPool(x)) for finite real inputs.",
+      "The Triton forward does not implement standard backpropagation through modified layers; inspect separately for training use."
+    ],
+    "curation_recommendation": "retain_as_candidate",
+    "confidence_0_to_100": 85,
+    "review_limitations": "No GPU kernel execution; numerical error and resource consumption for batch 1024 are unmeasured."
+  },
+  "training_approved": false
+}
