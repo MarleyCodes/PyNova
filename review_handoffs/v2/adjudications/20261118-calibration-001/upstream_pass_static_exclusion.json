@@ -1,0 +1,35 @@
+{
+  "schema_version": "pynova_reviewer_adjudication_v1",
+  "status": "post_hoc_evidence_annotated_no_originals_modified",
+  "batch": "batch-001",
+  "candidate_id": "fbcc36b0f47613d1446c948f939377ca9cd8159666ba8ac6721ba7afe4a16b79",
+  "source_sha256": "1c8c8f2d7d96199e0c73af2e60d94c2cb6c056e1c30376a16446272fabc2a48f",
+  "review": {
+    "path": "review_handoffs/v2/batch-001/reviews/001-1f492cf8ca75decf.json",
+    "git_blob_sha": "8ef0837e89d5183d469358e327a22a2eccce8996",
+    "original_weighted_score": 5.6,
+    "original_recommendation": "exclude_from_positive_sft"
+  },
+  "execution": {
+    "path": "review_handoffs/v2/batch-001/execution_evidence/001-1f492cf8ca75decf.json",
+    "git_blob_sha": "13f6d5ecbbc8cdd4f1a8bb7fed47cc6c3ea7c6d4",
+    "upstream_status": "completed",
+    "upstream_compiled": true,
+    "upstream_correctness": true,
+    "upstream_decoy_kernel": false,
+    "correctness_trials_reported": "5/5",
+    "upstream_speedup_ratio": 0.3805220883534137,
+    "upstream_hardware": "NVIDIA H100 80GB HBM3",
+    "locally_revalidated": false
+  },
+  "adjudication": {
+    "category": "scope_disagreement_plus_slow_upstream_performance",
+    "finding": "Upstream execution reported compiled and correct on five reported correctness trials. Reviewer objections to ParameterDict naming and floating-point addition order identify broader semantic risks, not a demonstrated failed in-contract case. Upstream candidate was slower than the reference (0.3805x).",
+    "recommendation": "Preserve upstream pass and previous reviewer score. Do not equate pass with useful optimized SFT; prioritize exact-contract state/gradient/tolerance tests only if such properties are in task requirements, and performance-aware curation separately.",
+    "proved_runtime_failure": false,
+    "conclusive_full_equivalence": false,
+    "training_approval": false
+  },
+  "original_review_changed": false,
+  "original_execution_changed": false
+}
