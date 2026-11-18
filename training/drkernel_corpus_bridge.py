@@ -272,7 +272,8 @@ def quality_any_risk(record):
     return quality_from_axes(record["axes"])
 
 
-def import_execution(execution_file: Path, rollouts: dict, tasks: dict):
+def import_execution(execution_file: Path, rollouts: dict, tasks: dict,
+                     independent_replay=None):
     """Link Dataset's auditor-backed outcomes; do NOT independently award pass.
 
     This bridge requires an external Dataset-issued audit proof. Structural
@@ -301,26 +302,42 @@ def import_execution(execution_file: Path, rollouts: dict, tasks: dict):
         authenticated = (item.get("dataset_audit_status") ==
                          "independently_audited_from_worker_logs")
         verified = False
+        backend_launches = None
         if status in ("correctness_passed", "correctness_failed",
                       "candidate_execution_failed"):
             require_sha(item.get("audit_receipt_sha256"), "Dataset audit receipt")
             require_sha(item.get("worker_log_sha256"), "worker evidence")
             if not authenticated:
                 raise ValueError("No independent Dataset audit for candidate result")
-            # Do not automatically trust third-party JSON as a GPU execution
-            # certificate. Result awaits Dataset-side audit verification.
-            verified = item.get("independent_audit_replayed_by_training") is True
-            if verified:
-                # Replay must be supplied by a verified native runner connector,
-                # not a caller-controlled boolean. This flag is not presently
-                # trusted as a certificate; remain conservative.
-                verified = False
+            # Only a separately trusted Dataset-owned replay function may
+            # promote execution results. Never trust self-attesting booleans.
+            if independent_replay is not None:
+                evidence = independent_replay(item, sample, task)
+                if (not isinstance(evidence, dict)
+                        or evidence.get("source") != "trusted_dataset_worker_replay"
+                        or evidence.get("task_id") != sample["task_id"]
+                        or evidence.get("status") != status
+                        or evidence.get("candidate_sha256") != sample["candidate_sha256"]
+                        or evidence.get("contract_sha256") !=
+                        task["correctness_contract"]["sha256"]
+                        or evidence.get("worker_log_sha256") !=
+                        item["worker_log_sha256"]
+                        or evidence.get("audit_receipt_sha256") !=
+                        item["audit_receipt_sha256"]
+                        or evidence.get("numerical_reference_replayed") is not True):
+                    raise ValueError("Independent execution replay has invalid identity")
+                backend_launches = evidence.get("audited_triton_launch_count")
+                verified = (type(backend_launches) is int
+                            and backend_launches >= 1
+                            and evidence.get("backend_trace_replayed") is True)
         if status == "correctness_passed":
             if (item.get("triton_launches") is None
                     or type(item.get("triton_launches")) is not int
                     or item["triton_launches"] < 1
                     or item.get("backend_trace_status") != "actual_triton_execution_verified"):
                 raise ValueError("Unexecuted Triton or reference-only fallback cannot pass")
+            if verified and item["triton_launches"] != backend_launches:
+                raise ValueError("Reported backend launches disagree with audited evidence")
         results[rid] = {
             "status": status, "claimed_auditor": authenticated,
             "gpu_verified": verified, "execution_success": (
@@ -329,6 +346,7 @@ def import_execution(execution_file: Path, rollouts: dict, tasks: dict):
             "infrastructure_failure": status == "infrastructure_failure",
             "backend_launches_reported": item.get("triton_launches"),
             "requires_dataset_audit_replay": not verified,
+            "audited_triton_launch_count": backend_launches,
         }
     return results
 
