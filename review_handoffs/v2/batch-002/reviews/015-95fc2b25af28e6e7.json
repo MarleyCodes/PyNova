@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "repair",
+  "packet_id": "coldstart:00144:c5a067acc9aeeabf964306c4074d673a95b0eadb611c88b7f430f9b51e2f062a",
+  "parent_id": "ref:c73a94087678bea3ba7e6ef668cc8efa016e07d43cd92594bb8ea9f8fef45aef",
+  "candidate_id": "c5a067acc9aeeabf964306c4074d673a95b0eadb611c88b7f430f9b51e2f062a",
+  "source_sha256": "55dcda4369797da39e1b77599b4e241a92f6d04897449476f1aded1278124510",
+  "reviewer_packet_path": "packets/015-95fc2b25af28e6e7.json",
+  "reviewer_packet_sha256": "45e8476a45fc8fea0baf831a2a7fbd2484e2bf2e15350847279b467d969756b0",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 8.65,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "The repair contains a complete fused absolute-value mean-reduction kernel and matching ModelNew.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "ModelNew accepts in_features and reduces dim=in_features-1; for specified in_features=3 that is H axis=2, retaining output [N,C,W].",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 9,
+      "evidence": "For [16,3,32,32], masked H-row accumulation of abs(x) divided by H directly matches torch.abs(x).mean(dim=2) within fp32 roundoff.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 8,
+      "evidence": "The 32-row unrolled reduction with BLOCK_W=32 fits the target and pointer strides are derived after making x contiguous; gradient-requiring cases fall back to PyTorch.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 6,
+      "evidence": "Fuses abs with the reduction and writes [N,C,W] directly, though full static unrolling raises compilation size and may be slower for some shapes.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "low",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Correct reduction axis: in_features=3 gives dim=2, not dim=3.",
+      "Source explicitly falls back to reference PyTorch for gradients and unspecialized shapes.",
+      "Static-unrolled H loop can inflate compilation work for larger H."
+    ],
+    "curation_recommendation": "retain_as_candidate",
+    "confidence_0_to_100": 92,
+    "review_limitations": "No independent GPU numerical or speed check of the current repair candidate."
+  },
+  "training_approved": false
+}
