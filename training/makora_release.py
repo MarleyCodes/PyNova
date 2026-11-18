@@ -446,10 +446,12 @@ def build(args):
         raw=raw_program(row)
         if raw:
             try:
-                ref,_=source_parts(raw)
-                test_ids.add(reference_identity(ref))
+                # Test ancestry is defined by the *reference*, even if its
+                # candidate is malformed or lacks a working ModelNew.
+                # Do not gate contamination checks on solution validity.
+                test_ids.add(reference_identity(raw))
                 test_count["parseable"]+=1
-            except ValueError:
+            except (ValueError, SyntaxError, RecursionError, MemoryError):
                 test_count["unparseable"]+=1
     # Tokenizer is the actual local released DrKernel-8B snapshot.
     tokroot,_=snapshot_path()
