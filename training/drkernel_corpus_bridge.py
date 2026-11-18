@@ -443,6 +443,42 @@ def reviewer_execution_alignment(rollouts: dict, reviews: dict, execution: dict)
     }
 
 
+def observed_costs(rollout_file: Path, reviews_file: Path | None,
+                   execution_file: Path | None):
+    """Account only recorded time/cost; never invent reviewer throughput."""
+    rollouts = rows(rollout_file)
+    output = {"generation_wall_seconds": None,
+              "review_wall_seconds": None,
+              "execution_wall_seconds": None,
+              "update_wall_seconds": None,
+              "review_seconds_per_candidate": None,
+              "reviewed_candidates_with_timing": 0,
+              "gpu_generation_cost_measured": False}
+    report = rollout_file.parent / "generation_report.json"
+    if report.is_file():
+        info = obj(read(report, 2_000_000))
+        if (info.get("rollouts_sha256") == digest(read(rollout_file))
+                and info.get("status") == "completed"):
+            value = info.get("costs", {}).get("generation_wall_seconds")
+            if type(value) in (int, float) and math.isfinite(value) and value > 0:
+                output["generation_wall_seconds"] = value
+                output["gpu_generation_cost_measured"] = True
+    for key, path in (("review", reviews_file), ("execution", execution_file)):
+        if path is None:
+            continue
+        events = rows(path)
+        values = [x.get(key + "_wall_seconds") for x in events]
+        valid = [float(x) for x in values
+                 if type(x) in (int, float) and math.isfinite(x) and x >= 0]
+        if len(valid) == len(events):
+            output[key + "_wall_seconds"] = sum(valid)
+            if key == "review":
+                output["reviewed_candidates_with_timing"] = len(valid)
+                output["review_seconds_per_candidate"] = (
+                    sum(valid)/len(valid) if valid else None)
+    return output
+
+
 def audit(args):
     manifest, tasks, manifest_sha = load_task_bundle(args.dataset)
     stats = {
@@ -461,6 +497,8 @@ def audit(args):
         samples, roll_sha = validate_rollouts(args.rollouts, manifest, tasks, manifest_sha)
         stats["rollout_count"] = len(samples)
         stats["rollout_sha256"] = roll_sha
+        stats["observed_costs"] = observed_costs(
+            args.rollouts, args.reviews, args.execution)
         stats["rollout_origin_counts"] = dict(Counter(x["origin"] for x in samples.values()))
         reviews = import_reviews(args.reviews, samples, tasks) if args.reviews else {}
         execution = import_execution(args.execution, samples, tasks) if args.execution else {}
