@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v1",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "rubric_weights": {
+    "extraction": 0.1,
+    "interface": 0.2,
+    "semantic_fidelity": 0.45,
+    "backend_feasibility": 0.2,
+    "optimization_idea": 0.05
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v1"
+  },
+  "created_utc": "2026-11-18T20:24:25.174Z",
+  "source": "coldstart",
+  "mode": "repair",
+  "packet_id": "coldstart:00287:b59f6298a1b39fb4806b6fb7c78beecb5028a264ef401fdd0a5aca81c8d3417a",
+  "parent_id": "ref:74312c1bbbb987301a351890e937354dce0d7d07e76b8ea15cb4b861e3487c88",
+  "candidate_id": "b59f6298a1b39fb4806b6fb7c78beecb5028a264ef401fdd0a5aca81c8d3417a",
+  "source_sha256": "f6c1efc9ae078c264d18ae60bbb59a1688a4a8335b1c06368faf3f30f305ac19",
+  "reviewer_packet_path": "packets/006-e1e3dfa3380ed2ea.json",
+  "reviewer_packet_sha256": "5c40a87ef4aab763c981b260330fca6a8fff158bfe4e4ae5d111b5638cdef52b",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 8.25,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "One complete, top-level @triton.jit tile kernel and ModelNew are extracted from a repair response; prior feedback and reference task are identifiable.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "Preserves (max_clip_value,shift_amount), forward(x), roll dims=(1,2), and CPU fallback. CUDA input is materialized contiguous; no reference module parameters are required.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "semantic_fidelity": {
+      "score": 8,
+      "evidence": "Output index (b,c,h,w) reads input (b,c-shift_c,h-shift_h,w) modulo C/H and applies tl.minimum with max_clip, matching clip(max) then roll for ordinary nonempty NCHW inputs. Autograd and empty dimensions are unhandled in CUDA.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "backend_feasibility": {
+      "score": 8,
+      "evidence": "Masked loads and stores, normalized shifts, and safe tail indexing are plausible. Runtime division/modulo and H==0/C==0 launch behavior remain unverified.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "optimization_idea": {
+      "score": 7,
+      "evidence": "Fuses clipping with rolling and uses 2D tiles to limit intermediate allocation; no independent latency evidence.",
+      "uncertainty": "Static source reasoning only; no local candidate execution or proof of correctness."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "Index mapping implements the specified channel/height roll, not a width shift.",
+      "Prior feedback documents a preceding candidate only; it is not used as this candidate's correctness label.",
+      "Current CUDA path has no custom gradient and should be checked for empty dimensions or unusual dtypes."
+    ],
+    "curation_recommendation": "retain_as_candidate",
+    "confidence_0_to_100": 83,
+    "review_limitations": "Static plausibility does not establish correct GPU execution, autograd, or performance."
+  },
+  "training_approved": false
+}
