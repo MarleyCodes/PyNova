@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "makora",
+  "mode": "direct",
+  "packet_id": "makora:00037:7f681358df18a96d2d66366c604a053f9bed0c0405e250750dc95df6ac885a4c",
+  "parent_id": "ref:d4a8f40d65757a10baabfb9da94cd90b0944e9500b76f133db83091e581af6b5",
+  "candidate_id": "7f681358df18a96d2d66366c604a053f9bed0c0405e250750dc95df6ac885a4c",
+  "source_sha256": "74da9a093d6ce3a444901fe1c6db0964ac637b23b0f80c08c2fc08f3136a3e04",
+  "reviewer_packet_path": "packets/018-20087cd5b79c3f15.json",
+  "reviewer_packet_sha256": "4d9c21051a929a06ff2184bacc8e661c9908e8dd2a15f5b29dc418d7deae841f",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 7.25,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Complete custom DenseBlock/Transition stack, Triton kernels and ModelNew are extracted.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 8,
+      "evidence": "Init signature and classifier dimensions are modeled after DenseNet121, though renamed transition/batchnorm members alter state_dict compatibility.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 7,
+      "evidence": "Training DenseBlock concatenation and 1x1 Conv/AvgPool reordering preserve the mathematical forward structure under default shape; floating-point and running-stat behavior can differ. TritonBnRelu calls F.batch_norm without updating num_batches_tracked.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 6,
+      "evidence": "Multiple sophisticated kernel paths and in-place/copy operations complicate backend trust. No execution of the source was performed, and the eval fused transition must be checked against the real PyTorch order.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 8,
+      "evidence": "Fuses BN/ReLU/pooling/1x1 conv and uses preallocated concatenation storage, potentially reducing transient allocations and launches.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "medium",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "The rearrangement of bias-free 1x1 convolution and average pooling is mathematically valid, but numerical rounding may change.",
+      "TritonBnRelu training calls F.batch_norm without incrementing num_batches_tracked as nn.BatchNorm2d does.",
+      "Extensive fused kernels, buffer slicing and state-management changes demand target-contract execution tests."
+    ],
+    "curation_recommendation": "manual_review",
+    "confidence_0_to_100": 79,
+    "review_limitations": "Static model-level review; no claim about this very large graph's compilation or correctness."
+  },
+  "training_approved": false
+}
