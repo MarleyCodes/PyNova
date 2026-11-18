@@ -1,0 +1,71 @@
+{
+  "schema_version": "pynova_chatgpt_static_review_v2",
+  "event_type": "review",
+  "rubric_version": "pynova_review_5axis_v1",
+  "review_scope_policy_version": "pynova_contract_aware_scoring_v2",
+  "rubric_weights": {
+    "backend_feasibility": 0.2,
+    "extraction": 0.1,
+    "interface": 0.2,
+    "optimization_idea": 0.05,
+    "semantic_fidelity": 0.45
+  },
+  "reviewer_identity": {
+    "provider": "ChatGPT",
+    "model": "GPT-6",
+    "interface": "GitHub-connected conversation",
+    "reviewer_version": "pynova_5axis_semantic_reviewer_v2_contract_aware"
+  },
+  "source": "coldstart",
+  "mode": "direct",
+  "packet_id": "coldstart:00083:fe909e86e74c62bc68fbd2c7df7e956ebbfbba503e4644601dba6439683e3d22",
+  "parent_id": "ref:bd15cb7501ffd5a4a9287fc0b37a717c997266109cc82282e74bafd1b385d760",
+  "candidate_id": "fe909e86e74c62bc68fbd2c7df7e956ebbfbba503e4644601dba6439683e3d22",
+  "source_sha256": "463b5c78583cabcaa63f9e68f4f77bd1588d0d60e5b6b7f19f8935e2a4c199cc",
+  "reviewer_packet_path": "packets/012-6c848adbaa451e34.json",
+  "reviewer_packet_sha256": "fecfd51df2bac0577632cc43f6dbe2c3169569a43342fbc6104799f4b02bab20",
+  "candidate_execution_outcome_blinded": true,
+  "local_gpu_correctness_verified": false,
+  "reviewer_is_execution_evidence": false,
+  "review_status": "completed_static_review",
+  "weighted_review_score_0_to_10": 8.75,
+  "review": {
+    "reviewability": "full",
+    "extraction": {
+      "score": 9,
+      "evidence": "Full kernel plus custom autograd wrapper and ModelNew source was extracted.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "interface": {
+      "score": 9,
+      "evidence": "No-argument constructor and forward(x) are preserved; output dtype/shape is allocated from input.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "semantic_fidelity": {
+      "score": 9,
+      "evidence": "For the specified float32 values, sign then clamp yields 1 for positive and 0 for negative inputs. Kernel applies the equivalent comparison, explicitly preserving NaN; zero and negative zero map to zero.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "backend_feasibility": {
+      "score": 8,
+      "evidence": "Masked vectorized load/store and a single launch are straightforward. The @triton.jit decorator is not guarded against a missing Triton import, but the intended GPU environment has Triton.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "optimization_idea": {
+      "score": 8,
+      "evidence": "One fused pass computes sign/clamp without an intermediate, reducing memory traffic compared with two separate operators.",
+      "uncertainty": "Static assessment only; verify in approved isolated execution for definitive claims."
+    },
+    "risk_triage": "low",
+    "failure_attribution": "unknown",
+    "concrete_findings": [
+      "The supplied values map to the expected {0,1} result with correct dtype.",
+      "NaN propagation is intentionally preserved in the kernel.",
+      "Zero-gradient custom backward matches sign/clamp almost everywhere; corner derivatives and non-Triton import are secondary."
+    ],
+    "curation_recommendation": "retain_as_candidate",
+    "confidence_0_to_100": 90,
+    "review_limitations": "No actual Triton compilation or numerical test performed."
+  },
+  "training_approved": false
+}
