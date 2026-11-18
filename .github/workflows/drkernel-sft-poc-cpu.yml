@@ -4,12 +4,16 @@ on:
   push:
     paths:
       - 'training/drkernel_poc_*.py'
+      - 'training/drkernel_bulk_*.py'
       - 'tests/test_drkernel_poc.py'
+      - 'tests/test_drkernel_bulk.py'
       - '.github/workflows/drkernel-sft-poc-cpu.yml'
   pull_request:
     paths:
       - 'training/drkernel_poc_*.py'
+      - 'training/drkernel_bulk_*.py'
       - 'tests/test_drkernel_poc.py'
+      - 'tests/test_drkernel_bulk.py'
       - '.github/workflows/drkernel-sft-poc-cpu.yml'
 
 permissions:
@@ -25,9 +29,9 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install pytest
       - name: Dataset manifest + assistant masking + paired outcome CPU tests
-        run: python -m pytest -q tests/test_drkernel_poc.py
+        run: python -m pytest -q tests/test_drkernel_poc.py tests/test_drkernel_bulk.py
       - name: Compile without model downloads or candidate execution
-        run: python -m py_compile training/drkernel_poc_contract.py training/drkernel_poc_train.py training/drkernel_poc_eval.py training/drkernel_poc_smoke.py training/drkernel_poc_dataset53.py training/drkernel_poc_stage.py training/drkernel_poc_static_veto.py training/drkernel_poc_final_static.py tests/test_drkernel_poc.py
+        run: python -m py_compile training/drkernel_poc_contract.py training/drkernel_poc_train.py training/drkernel_poc_eval.py training/drkernel_poc_smoke.py training/drkernel_poc_dataset53.py training/drkernel_poc_stage.py training/drkernel_poc_static_veto.py training/drkernel_poc_final_static.py training/drkernel_bulk_contract.py training/drkernel_bulk_tokens.py training/drkernel_bulk_memory.py training/drkernel_bulk_train.py tests/test_drkernel_poc.py tests/test_drkernel_bulk.py
 
   pinned-dataset53-integration:
     runs-on: ubuntu-latest
