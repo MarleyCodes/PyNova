@@ -382,6 +382,8 @@ def test_corpus_sft_imports_source_bound_dataset_verified_target(tmp_path):
     }
     proof_file = dataset/"source-proof.json"
     proof_file.write_text(json.dumps(proof))
+    records[0]["target_evidence_sha256"] = bridge.digest(proof_file.read_bytes())
+    put_jsonl(path, records)
     old = json.loads((dataset/"manifest.json").read_text())
     old["files"]["train"]["sha256"] = bridge.digest(path.read_bytes())
     (dataset/"manifest.json").write_text(json.dumps(old))
