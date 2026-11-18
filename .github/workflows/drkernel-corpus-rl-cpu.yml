@@ -1,0 +1,36 @@
+name: DrKernel corpus RL integration CPU contracts
+
+on:
+  push:
+    paths:
+      - 'training/drkernel_corpus_bridge.py'
+      - 'training/drkernel_policy_rl.py'
+      - 'training/drkernel_corpus_sft.py'
+      - 'tests/test_drkernel_corpus_rl.py'
+      - 'docs/research/DRKERNEL_CORPUS_RL_INTEGRATION_V1.md'
+      - '.github/workflows/drkernel-corpus-rl-cpu.yml'
+  pull_request:
+    paths:
+      - 'training/drkernel_corpus_bridge.py'
+      - 'training/drkernel_policy_rl.py'
+      - 'training/drkernel_corpus_sft.py'
+      - 'tests/test_drkernel_corpus_rl.py'
+      - 'docs/research/DRKERNEL_CORPUS_RL_INTEGRATION_V1.md'
+      - '.github/workflows/drkernel-corpus-rl-cpu.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  corpus-rl-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest
+      - name: Parse and compile source without Torch, CUDA or model downloads
+        run: python -m py_compile training/drkernel_corpus_bridge.py training/drkernel_policy_rl.py training/drkernel_corpus_sft.py tests/test_drkernel_corpus_rl.py
+      - name: Versioned Dataset boundary, original v46 rubric, stale on-policy and execution evidence tests
+        run: python -m pytest -q tests/test_drkernel_corpus_rl.py
