@@ -189,14 +189,15 @@ def run(args):
                       "optimizer_steps":plan_steps,
                       "source_rows":info["accepted_rows"],
                       "time_budget_hours":args.hours}),flush=True)
+    # Seed BEFORE constructing LoRA layers, not merely before the first step.
+    torch.manual_seed(args.seed)
+    torch.cuda.manual_seed_all(args.seed)
     root,tok=model_root()
     model=trainable_model(root)
     params=[p for p in model.parameters() if p.requires_grad]
     if not params:raise ValueError("No trainable LoRA parameters")
     optim=torch.optim.AdamW(params,lr=args.lr,weight_decay=.01)
     model.train()
-    torch.manual_seed(args.seed)
-    torch.cuda.manual_seed_all(args.seed)
     torch.cuda.reset_peak_memory_stats(0)
     offsets_list=offsets(src,expected)
     started=time.monotonic()
