@@ -177,7 +177,7 @@ def tokenized(tok,msgs):
 
 def sliding_windows(full,prefix,max_seq,assistant_span):
     """Exactly-once assistant token labels; original left context is clipped."""
-    if not 0<prefix<len(full) or 0<assistant_span<max_seq:
+    if not (0 < prefix < len(full) and 0 < assistant_span < max_seq):
         raise ValueError("Invalid window configuration")
     for begin in range(prefix,len(full),assistant_span):
         end=min(len(full),begin+assistant_span)
@@ -379,7 +379,16 @@ def self_test():
     assert sum(x["assistant_tokens"] for x in chunks)==23
     assert [x["original_assistant_start"] for x in chunks]==[0,5,10,15,20]
     assert all(len(x["input_ids"])<=12 for x in chunks)
-    print("Full-corpus QA/window pack self-test: 6 checks passed")
+    assert all(x["assistant_tokens"]==len(x["input_ids"])-x["prefix_length"] for x in chunks)
+    assert [t for x in chunks for t in x["input_ids"][x["prefix_length"]:]] == seq[8:]
+    for bad_prefix,bad_max,bad_span in ((0,12,5),(31,12,5),(8,12,12),(8,12,0)):
+        try:
+            list(sliding_windows(seq,bad_prefix,bad_max,bad_span))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid window configuration not rejected")
+    print("Full-corpus QA/window pack self-test: 9 checks passed")
 
 if __name__=="__main__":
     ap=argparse.ArgumentParser(description=__doc__)
