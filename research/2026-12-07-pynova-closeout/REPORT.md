@@ -343,3 +343,30 @@ For full **training reproduction**: reconstruct upstream source snapshots from p
 This was a valuable **negative exploratory result for one specific local SFT-plus-online-RLOO implementation**, paired with a strong external frozen-candidate reference. The corrected on-policy branch did not demonstrate a benefit over its own SFT baseline (4/49 vs 5/49), and the GPT-6 candidate set passed 44/49 on the same scorable task specifications.
 
 **Closing this research branch is justified.** The data **do not** show that locally deployed models can *never* approach GPT-6, nor that all RL for GPU kernels is ineffective. Exact replication of this study requires the additional artifact capture listed above; until then the report is rigorous about the evidence **available**, while explicitly listing what cannot yet be independently reproduced.
+
+
+## 18. Essential unmodified DrKernel-8B control (V8 addendum; PENDING GPU evaluation)
+
+**Historical evidence found after the original closeout:** DrKernel-8B *was* evaluated earlier in this project, but **not on the final 50-task V7 development benchmark**. A 19 November static-generation experiment on 17 tasks reported **12/17 parseable Python responses**, **10/17 with a valid \`ModelNew\` interface**, and **0/17 meeting the conservative static Triton pattern gate** for the *unmodified* DrKernel-8B. These are **source-level diagnostics, not GPU-verified correctness scores**, and they used different prompts and inference conditions. A separate 18 November three-task proof-of-concept did not produce GPU-verified successes and should not be treated as a measured GPU pass@1. Related historical source code: \`tools/pynova_paired_generation_benchmark_v1.py\`, which explicitly states that it performs generation/static checks only.
+
+**The matched base-model control is now specified for execution as \`pynova_benchmark_base_drkernel_v8.py\`.** It uses the original pinned foundation \`hkust-nlp/drkernel-8b\` revision \`990fe42cd4970686b50d9e84f25043270618ed7f\` **without any PEFT adapter**, and copies the exact frozen V7 task file (SHA-256 \`6964f6861a7c624ea535200dcab007d25a689a77744d5e21d0a8f50ebd3dfe1f\`). It uses the same Qwen3 chat template with thinking disabled, NF4 double quantization/bfloat16, SDPA, 4,096 generated tokens, sampling \`temperature=1, top_k=0, top_p=1\`, per-task seed \`20261202 + 1000*index\`, exact trusted code extraction/static gate, 600-second Docker worker and numerical correctness checks as V7. It creates **a separate immutable suite**, \`~/pynova-training-runs/benchmark-unmodified-drkernel-v8/\`, so the prior results are unchanged.
+
+**No base-model GPU correctness number should be entered here until the actual V8 worker output is available.** After generating and evaluating the frozen 50 base responses, V8's \`report\` action constructs \`five_arm_final_report.json\` and \`five_arm_final_report.md\` by joining per-task evaluations from (1) unmodified base; (2) SFT; (3) pilot RL; (4) recovered RL; (5) GPT-6. All paired comparisons use the exact same reference hash and independently exclude task-specific infrastructure failures. The previously shared task \`dev-ac1742d898bc\` is *not automatically dropped from the new base arm* if it produces a normal scored status; denominators may differ accordingly. V8 also calculates exact paired McNemar p-values and bootstrap intervals.
+
+**Until that baseline is run, the scientifically accurate conclusion remains:** our *additional* RL was not demonstrated to improve on our SFT checkpoint; we cannot determine whether SFT itself improved on, matched or degraded the original DrKernel-8B. The result is **not a completed five-arm model study**.
+
+To reproduce the base benchmark in WSL after downloading the versioned V8 script:
+
+\`\`\`bash
+cd ~/projects/autokernel-v40
+source .venv-drkernel/bin/activate
+BASE=/mnt/c/Users/marle/Downloads/pynova_benchmark_base_drkernel_v8.py
+python "$BASE" selftest
+python "$BASE" prepare
+python "$BASE" generate
+python "$BASE" status
+python "$BASE" evaluate --acknowledge-gpu-risk
+python "$BASE" report
+\`\`\`
+
+After reviewing and verifying V8's generated report, archive **the complete V8 suite** and the exact V8 script SHA in the closeout evidence, add the new paired base-control counts to §10, and amend the abstract/conclusions without overwriting the earlier exploratory results. This is a new post-closeout control, not a historically recovered 50-task GPU outcome.
