@@ -1,0 +1,71 @@
+{
+  "study": "PY//NOVA exploratory kernel correctness evaluation",
+  "date": "2026-12-07",
+  "provenance": "User-provided WSL console reports; GPT-6 summary reconstructed; underlying WSL benchmark directories not synced by this commit",
+  "evaluator": "Docker GPU correctness only; latency unmeasured",
+  "hardware": "NVIDIA RTX 5080",
+  "source_task_sha256": "6964f6861a7c624ea535200dcab007d25a689a77744d5e21d0a8f50ebd3dfe1f",
+  "tasks_total": 50,
+  "tasks_scored": 49,
+  "shared_unscored_task": "dev-ac1742d898bc",
+  "generation_budget_local_tokens": 4096,
+  "models": {
+    "sft": {
+      "correct": 5,
+      "n": 49,
+      "adapter_sha256": "bfa4e2aeb12ebb7c47e70af11a7761509b044f618f218bd4829624c3e1942c9e",
+      "correct_at_2048_tokens": 2
+    },
+    "pilot": {
+      "correct": 4,
+      "n": 49,
+      "adapter_sha256": "e6000cc69c3824ee8a4761c12c89982d28aced5d98dace4d53eeff87b6f8e8ba",
+      "correct_at_2048_tokens": 1
+    },
+    "recovered_rl": {
+      "correct": 4,
+      "n": 49,
+      "adapter_sha256": "58cb387f3be7bc49c0eeb742caa234409ab390fa63317aa5da460a616d5c4704",
+      "correct_at_2048_tokens": 4
+    },
+    "gpt6": {
+      "correct": 44,
+      "n": 49,
+      "candidate_provenance": "interactive in-chat generation",
+      "native_sampling_not_matched": true
+    }
+  },
+  "paired": {
+    "gpt6_vs_sft": {
+      "gpt6_only": 39,
+      "sft_only": 0,
+      "exact_mcnemar_p": 3.637978807091713e-12
+    },
+    "gpt6_vs_pilot": {
+      "gpt6_only": 40,
+      "pilot_only": 0,
+      "exact_mcnemar_p": 1.8189894035458565e-12
+    },
+    "gpt6_vs_recovered": {
+      "gpt6_only": 40,
+      "recovered_only": 0,
+      "exact_mcnemar_p": 1.8189894035458565e-12
+    },
+    "recovered_vs_sft": {
+      "recovered_only": 3,
+      "sft_only": 4,
+      "paired_bootstrap_ci95_pp": [
+        -12.244897959183673,
+        8.163265306122447
+      ]
+    }
+  },
+  "limitations": [
+    "development set, not upstream pretraining-disjoint",
+    "interactive GPT-6 vs automated local inference protocol asymmetry",
+    "unmodified DrKernel baseline not assessed",
+    "functional correctness only",
+    "one shared unscored task",
+    "only 49 scored tasks"
+  ]
+}
