@@ -33,6 +33,17 @@
       "n": 49,
       "candidate_provenance": "interactive in-chat generation",
       "native_sampling_not_matched": true
+    },
+    "base_unmodified": {
+      "status": "PENDING_MATCHED_V8_GPU_EVALUATION",
+      "foundation": "hkust-nlp/drkernel-8b",
+      "revision": "990fe42cd4970686b50d9e84f25043270618ed7f",
+      "tasks_sha256": "6964f6861a7c624ea535200dcab007d25a689a77744d5e21d0a8f50ebd3dfe1f",
+      "max_new_tokens": 4096,
+      "correct": null,
+      "n": null,
+      "pass_at_1": null,
+      "note": "Earlier 17-task static experiment found 0/17 Triton structure checks; NOT a GPU correctness benchmark. Five-arm report requires V8 generation and GPU validation."
     }
   },
   "paired": {
@@ -67,5 +78,6 @@
     "functional correctness only",
     "one shared unscored task",
     "only 49 scored tasks"
-  ]
+  ],
+  "pending_next_control": "Run pynova_benchmark_base_drkernel_v8.py on the frozen 50-task V7 suite and archive five_arm_final_report.json, then update this summary."
 }
