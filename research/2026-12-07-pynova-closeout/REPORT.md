@@ -127,23 +127,127 @@ Versioned conservative freeze: \`~/pynova-training-runs/rl-frozen-exact2000-v3/f
 
 Prior pilot: exploratory GPU-only grouped RLOO, blended-RLOO and Dr.GRPO ablations on **38 RL-training parent tasks reconstructed from 150 historical pilot responses**, with **four new generations per parent per arm** (152 attempts/model). Of scorable attempts, the best **in-sample** pilot arm attained **32/148** correctness (21.62%) versus the matched SFT checkpoint's **27/148** (18.24%). In-sample conditional kernel speed summaries also changed favorably, but the paired task-cluster bootstrap CI for correctness included zero; these observations **do not establish unseen-task generalization**. Full four-arm results, conditional speed statistics, and the task-selection bias discussion appear in **§19**. Final pilot adapter \`~/pynova-training-runs/rloo-001-gpu-only-retry1/final_adapter/\`, SHA-256 **\`e6000cc69c3824ee8a4761c12c89982d28aced5d98dace4d53eeff87b6f8e8ba\`**.
 
-## 6. Online RL protocol: RLOO and recovery
+## 6. Final RL training: algorithm, executed procedure, decisions and recovery
 
-Original experiment: \`~/pynova-training-runs/rloo-online-exact2000-v1\`. Recovered on-policy branch: \`~/pynova-training-runs/rloo-onpolicy-docker-recovery-v6\`.
+This section documents **what we actually attempted**, not a generic description of reinforcement learning. The initial reward-ablation pilot (GPU-only, blended and Dr.GRPO) is treated separately in **§19**. The subsequently executed long run was a **fresh-generation, correctness-only, grouped RLOO policy-gradient experiment**, starting from the previously trained DrKernel-8B QLoRA checkpoint. Its goal was to increase the probability of producing **functionally correct, genuinely Triton-backed GPU implementations** under the project's trusted local evaluator. **It did not optimize latency in its reward.**
 
-**Default parameters in the V4 runner** (the immutable original \`manifest.json\` is the authoritative executed configuration): seed **20261126**; **16** reference tasks per batch; **4** independently sampled implementations per task; **64** planned candidates per full batch; **125** batches for 2,000 tasks; total **8,000** planned candidates; QLoRA AdamW learning rate **1e-6**, weight decay **0.0**, clipping gradient norm to **1**; maximum generation **3,072** Qwen tokens; overall context **6,144**; sampling \`do_sample=True, temperature=1.0, top_k=0, top_p=1.0, repetition_penalty=1.0\`; Docker timeout **600 s**. Each sampled candidate's seed is derived deterministically from the task index and rollout number. QLoRA uses the same pinned DrKernel base, 4-bit NF4/double quantization, bfloat16 compute, SDPA and gradient checkpointing. The prior adapter and AdamW optimizer state are carried across optimizer updates.
+### 6.1 Why we selected this method
 
-**Reward:** 1 iff the candidate passes all trusted numerical GPU checks *and* the static Triton gate; 0 for candidate failures; **undefined/unscored** for selected infrastructure/reference failures and truncated generations. For a fully scored four-candidate group, \`A_i = r_i − (Σ_{j ≠ i} r_j)/3\`. A group with identical rewards has zero useful relative advantage. Groups with missing rewards are excluded, not imputed. The code applies the advantages to per-completion mean token cross-entropy and updates QLoRA parameters once per batch if at least one usable mixed group survives. **A committed batch is not necessarily an optimizer update.**
+After supervised fine-tuning, the primary unsolved problem was that a generated implementation could look valid yet fail to reproduce the PyTorch reference on real CUDA inputs. We tested reward alternatives in a small exploratory experiment: **GPU-only binary correctness**, **a blend of GPU correctness with ChatGPT semantic review and static-quality scoring**, and **a Dr.GRPO-style alternative to the advantage/loss formulation** (details, exact formulas and numbers in §19). GPU-only RLOO had the best observed in-sample correctness (32/148 vs SFT's 27/148), but the improvement was not statistically established and did **not** show transfer to unseen parent tasks.
 
-**Memory safeguards:** V4 optionally excludes a **whole** four-rollout group if any prompt-plus-response sequence exceeds the configured training-memory cap; no partial response truncation during training. V5/V5.1 introduced successive lower caps after CUDA OOM; these retries mean later updates may use selected shorter training groups. Recorded per-batch exclusion lists and limits are needed for exact training replay.
+The decision to proceed with GPU-only RLOO was therefore an **engineering choice and research hypothesis**, not proof from the pilot that it was the best generalizing reward. The underlying rationale was:
+- **Executable ground truth:** numerical agreement with the trusted reference is more directly aligned with the task than a language model's subjective preference or a static code-style heuristic. A static Triton-pattern gate was retained as a necessary condition, not as a substitute for execution.
+- **Avoiding reward ambiguity:** a blended score can reward an attractive or confidently reviewed but numerically wrong candidate, even though its GPU component is 0. GPU-only reward cannot assign a positive score without verified CUDA correctness. The original blended pilot also required extra semantic-review evidence.
+- **Avoiding GPU timing in the learning loop:** speed measurements had varying noise, introduced benchmark failures even for correct candidates, and increased the cost of thousands of training evaluations. We deliberately narrowed the reward to correctness and moved performance testing outside the RL training update. This was a change in **research scope**, not an empirical demonstration that correctness-only RL improves speed.
+- **Hardware feasibility:** sampling four rollouts of an 8B NF4/QLoRA model and updating only LoRA weights on a single RTX 5080 was more feasible than introducing a separately trained critic/value model. Within-prompt leave-one-out baselines use the already sampled candidates.
+- **Interpretability and provenance:** binary rewards, exact source hashes, frozen task identity and one committed optimizer update per eligible batch permitted investigation of optimizer and Docker failures. Simpler did not mean unbiased or fully secure.
 
-**Evaluator migration:** V3 retained the numerical tests and reward but removed unnecessary \`torch.compile\` and CUDA-graph performance benchmarks from training correctness evaluation; it emitted \`correctness_verified_no_benchmark\`.
+### 6.2 Training references: what the RL model had already seen
 
-**Docker failure:** the original run had **2,027** evaluation records independently confirmed as Docker connectivity failures beginning at **batch 38**. Logs contain \`failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine\`. One example of an unrelated failure was a Triton/MLIR abort (exit 134), so not every missing worker result had the same cause. Original process-level summaries reported 74 done batches but only **38** optimizer updates, with many unscored groups; those were **not** 74 effective RL updates.
+The full release-candidate reference catalog was `~/pynova-corpus-v2/release-candidate-001/rl/tasks.jsonl`, containing **74,696** tasks; **we did not train RL on all 74,696**. We first reconciled the GPU-smoke-accepted SFT examples with exact reference bytes and canonical parent AST hashes using `pynova_existing_gpu_evidence_join_v1.py`. Of 4,902 accepted SFT records, 4,857 strict matches and 45 quarantined exceptions were recorded. The accepted strict-join set yielded **2,000 distinct parent identities** selected for RL, represented in:
 
-**Recovery V6:** \`pynova_recover_onpolicy_v6.py\` audited the first confirmed Docker-offline batch, preserved batches **0–37** by symlink/reference with hashed \`update_report.json\` files, saved a separate recovery marker and Docker image ID, and regenerated batch **38 onward** from the appropriate updated policy, with Docker/CUDA preflight checks and stage-level fail-fast rules. Reusing the previously generated post-38 candidates as *fresh on-policy* samples would be invalid after new adapter updates. The recovery branch was not the same uninterrupted run as the original and should be labeled accordingly. A user-provided log showed a valid RLOO update at batch index 75 and generation starting at 76; the **exact batch index and number of successful optimizer updates represented by the frozen evaluation adapter require reading the benchmark manifest**.
+`~/pynova-training-runs/rl-frozen-exact2000-v3/frozen_rl_tasks.jsonl`
 
-Evaluated recovered adapter SHA-256: **\`58cb387f3be7bc49c0eeb742caa234409ab390fa63317aa5da460a616d5c4704\`**. **Do not substitute a later checkpoint** when reproducing these reported results.
+Frozen SHA-256: `e078ad4b04ba3e336fcd4e10b695a4db25523c85f98431df8bb4e1b7e69115f2`. The selection uses the parent identity in `freeze_metadata.source_catalog_parent_ast_sha256`, not a similarly named but non-equivalent catalog metadata field. Each row retains the upstream chat messages, full PyTorch reference and aligned contract data. The runner verified 2,000 unique parent AST hashes, non-held-out status, three-definition reference identity, reference byte hash, structured chat prompt and inclusion of the reference source in the prompt. Tasks were **deterministically shuffled with seed 20261126** before sequential batching.
+
+**Crucial overlap distinction:** the RL references were intentionally sourced from SFT-associated, locally smoke-matched *parent programs*; this was a continuation of SFT, **not** an independent RL holdout. The later 50-task development benchmark was selected from the wider catalog after excluding SFT and frozen RL parents by **exact** AST hash (§7). That prevents known exact-parent overlap but cannot exclude semantic near-duplicates or examples seen during the *upstream DrKernel* model's original training.
+
+### 6.3 Run identity, model, computational budget
+
+Two immutable run roots must be distinguished:
+- **Original run:** `~/pynova-training-runs/rloo-online-exact2000-v1`
+- **Recovered branch:** `~/pynova-training-runs/rloo-onpolicy-docker-recovery-v6`
+
+The executed **original `manifest.json`** and the replayed recovery marker are authoritative where their settings differ from script defaults. The recorded V4 runner `pynova_rloo_online2000_v4_memory_guard.py` used the following configuration in the research audit:
+
+| Property | Final online-RLOO configuration |
+|---|---|
+| Foundation | `hkust-nlp/drkernel-8b`, revision `990fe42cd4970686b50d9e84f25043270618ed7f` |
+| Starting adapter | 21 Nov additional QLoRA SFT, SHA-256 `bfa4e2aeb12ebb7c47e70af11a7761509b044f618f218bd4829624c3e1942c9e` |
+| Trainable parameters | PEFT/LoRA adapter; foundation kept 4-bit NF4 with double quantization, BF16 computation and SDPA |
+| Frozen training parents | 2,000; seed `20261126` for task shuffle |
+| Schedule | **16 tasks per batch × 4 independently sampled candidates** each = up to 64 evaluation records/batch |
+| Planned extent | **125** batches, **8,000** candidate generations; planned counts must **not** be reported as completed optimizer updates |
+| Sampling | `do_sample=True`, temperature 1.0, top-k 0, top-p 1.0, repetition penalty 1.0, one beam; no output repair |
+| Maximum generation | 3,072 generated tokens; overall context 6,144 tokens |
+| Generation seed per candidate | `20261126 + global_task_index*100 + rollout_index` (0-based rollout index in code) |
+| CUDA correctness worker | Docker image `pynova-gpu-validation:cc-v1` using version-pinned `pynova_rl_gpu_correctness_only_v3.py`; timeout 600 seconds |
+| Policy update | AdamW learning rate `1e-6`, weight decay 0, gradient norm clip 1.0; preserve optimizer momentum/state across committed updates |
+| Reward/advantage | GPU-correctness 0/1/undefined; 4-candidate leave-one-out (RLOO) within each reference task |
+| Training sequence memory cap | Per-attempt reduced cap recorded in each batch's `update_report.json`; complete four-sample groups excluded if too long |
+
+The original run manifest, checkpoint and worker SHA pins must be retained for exact replication; the above table documents audited intent and script behavior but should not be used to fabricate missing environment details or final update counts.
+
+### 6.4 One batch, step by step
+
+The active V4/V6 pipeline implements the following sequence for batch index `b`:
+
+1. **Load the prior policy.** Start with the accepted SFT adapter for `b=0`; otherwise take the preceding committed batch's adapter and optimizer state. Validate the original/frozen task SHA, active adapter SHA, pinned code and worker identity.
+2. **Generate four independent completions per task.** Process the next 16 shuffled reference parents. Serialize each task's original structured messages using the Qwen3 chat template with thinking disabled. For every generated completion, save exact **prompt token IDs**, **completion token IDs**, decoded response, reference/parent hashes, starting-adapter hash, seed and token-cap flag. Do not repair, reseed based on results, or inject correctness feedback into these four candidate generations.
+3. **Extract candidate Python and apply preflight gates.** Recover code from each output; require a valid `ModelNew`, no disallowed operations and a recognizable Triton import, JIT/autotune definition and launch pattern. These are **static filters**, not successful GPU executions. Invalid candidate responses cannot receive positive reward.
+4. **Evaluate against CUDA ground truth.** Within the trusted Docker worker, independently run the PyTorch reference and candidate on multiple seeded inputs and compare structured outputs, dtype/shape/device and numerical equality (worker procedure in §8). The worker is resource-limited and network-disabled, but GPU Docker access is **not** a security VM. Candidate source and result identities are SHA-bound to their respective frozen generation and reference.
+5. **Convert outcomes to rewards and construct informative groups.** Assign the binary correctness reward below, excluding environmental/reference failures instead of calling them candidate mistakes. The four candidates for a parent form one RLOO group. Retain groups only when **all four rewards are defined and not all equal**.
+6. **Apply a single eligible policy-gradient update.** Re-open the exact stored token sequences, validate their tokenizer boundary, compute completion-only token cross-entropy, multiply by each sample's RLOO advantage, accumulate over retained groups, clip gradient and perform **at most one** AdamW step for that batch. Save adapter, optimizer state and provenance report under a new batch checkpoint. If no informative group survives, record **no update** rather than relabeling failure as learning.
+7. **Continue from the newly committed adapter.** Generate the next batch from the **updated** policy, never from a stale post-update rollout. Only a fully committed `update_report.json` advances the chain. Evaluation records alone do **not** demonstrate a gradient update.
+
+The sequence **generation → GPU evaluation → reward → RLOO gradient → next checkpoint → next generation** is the defining distinction from the 150-candidate replay-only pilot.
+
+### 6.5 Reward and mathematical optimization objective
+
+For an output `y` to task `x`, let `C(x,y)` denote the verified numerical CUDA-correctness result and `T(y)` the static requirement that it actually contain a Triton implementation:
+
+\[
+r(x,y)=\begin{cases}
+1 & \text{if } C(x,y)=1 \text{ and } T(y)=1,\\
+0 & \text{if the candidate was validly judged unsuccessful},\\
+\text{undefined} & \text{if evaluation was not trustworthy or completion was truncated.}
+\end{cases}
+\]
+
+The final training reward contained **no latency speedup term, no ChatGPT semantic-review term and no additive static-quality score**. Correctness gate failure is not equivalent to a numerical mismatch: the aggregate reports preserve separate stages and failure statuses.
+
+For four completely scored rollouts `i=1,\ldots,4` of the same reference parent:
+
+\[
+A_i=r_i-\frac{1}{3}\sum_{j\ne i}r_j.
+\]
+
+For example, rewards `[1,0,0,0]` imply advantages `[+1,-1/3,-1/3,-1/3]`: the winning completion gets positive reinforcement and each loser is relatively discouraged. If all four are `[0,0,0,0]` or all four are `[1,1,1,1]`, every advantage is zero and that parent contributes no useful within-group gradient. If **any** of the four rewards is undefined, the **entire** group is omitted rather than imputing a zero.
+
+The *implemented* training objective is advantage-weighted **mean token cross-entropy on the assistant completion**, with equal total weight per included task group:
+
+\[
+L_{\mathrm{batch}}(\theta)=
+\frac{1}{|G|}\sum_{g\in G}\frac{1}{4}
+\sum_{i=1}^{4} A_{gi}\left[-\frac{1}{|y_{gi}|}
+\sum_{t=1}^{|y_{gi}|}\log p_\theta(y_{gi,t}\mid x_g,y_{gi,<t})\right].
+\]
+
+Minimizing this surrogate raises the likelihood of positive-advantage completions relative to negative-advantage ones. The per-completion mean length normalization means that long and short valid responses have comparable top-level weight. FP32 cross-entropy was computed in **128-token chunks** to reduce peak GPU memory while maintaining a differentiable objective. The method is a **single-step policy-gradient surrogate**, not a full PPO/trust-region scheme; its execution included no KL penalty, separate learned value critic, model-based reward, or policy-version importance-ratio correction. Strict unbiasedness of the policy-gradient estimator was **not established**.
+
+### 6.6 Memory management and exactly what was optimized
+
+The single RTX 5080 constrained training, especially backward passes through long generated Triton source files. V4 added `filter_groups_for_memory` to drop an **entire four-completion RLOO group** if any one combined prompt-plus-response exceeded the selected training token cap. This avoids silently truncating the winning or losing completion and changing the mathematical comparison. The cap could be decreased on retry after CUDA out-of-memory; the selected cap, excluded group IDs and peak allocated/reserved memory were recorded in batch reports. This introduces a **length-dependent selection bias**: the adapted policy updates preferentially use groups whose *longest* completion fits memory. It does not change the frozen evaluation outcomes, but it does change the effective training data. The exact sequence of caps and exclusions requires the WSL batch artifacts.
+
+In a mixed group the script calculates completion cross-entropy only for assistant tokens, checks saved response bytes against token decoding, and rejects adapter-hash drift. It backpropagates over retained groups, clips gradients to norm 1, uses `torch.optim.AdamW` with LR `1e-6`, and restores optimizer moments after successful previous updates. Intermediate adapters and optimizer checkpoints are written to new names, with the final update report serving as the commit marker. A batch that is processed but has no valid mixed-reward group is **not** evidence of changed weights.
+
+### 6.7 The Docker outage and a genuinely on-policy recovery
+
+The original long run suffered a **systematic Docker Desktop connectivity failure** beginning at **batch 38**. The research audit identified **2,027** evaluation records with explicit Docker API connection failures (e.g. `npipe:////./pipe/dockerDesktopLinuxEngine`), not actual numerical kernel failures. The old process summary listed 74 committed/done batches but **only 38 optimizer updates**, so neither 74 nor 2,027 is an appropriate count of successful RL learning events. Not every ambiguous/failed worker record was Docker-offline (an independent Triton/MLIR abort also occurred).
+
+`pynova_recover_onpolicy_v6.py` created a **new immutable recovery branch**. It detected the first unambiguous Docker-offline batch from saved logs, preserved the prefix **batches 0–37** by symlink, bound each completed prefix update report to a SHA-256 hash, and pinned the trusted V4 runner, correctness-only V3 worker, baseline adapter, original manifest and Docker image identity. **From batch 38 onward**, it used the adapter after the last valid update and **regenerated** candidates under the resumed policy. Merely recycling post-38 candidates from the old broken run would have been off-policy once newer gradient updates changed the actor.
+
+Recovery V6 preflighted Docker/CUDA before generation and evaluation; verified all expected candidate/evaluation identities; stopped on explicit host-launch errors or too many unknown workers; quarantined new branch's Docker-disconnected records; acquired an exclusive runner lock and permitted safe stop only after a committed batch. On memory errors it could retry the training stage with progressively smaller whole-group memory caps; **non-OOM training errors were not silently retried**. The original evidence remained intact, and the recovered run must **not** be mislabeled an uninterrupted original training run.
+
+The evaluated recovered checkpoint was frozen by adapter SHA-256 **`58cb387f3be7bc49c0eeb742caa234409ab390fa63317aa5da460a616d5c4704`** (see §8). The exact last batch index and number of successful optimizer updates represented by that checkpoint **cannot be established solely from the surviving chat/aggregate report**; inspect the V7 benchmark manifest, recovery branch and terminal `update_report.json` files rather than guessing that all 125 planned batches were completed.
+
+### 6.8 What the final RL study did — and did not — establish
+
+The pilot's 38-parent in-sample candidate success improvement motivated further controlled testing but **did not establish transfer**. In the later locally exact-parent-disjoint 50-task development benchmark, the SFT checkpoint achieved **5/49 = 10.2%**, the pilot GPU-only adapter **4/49 = 8.2%**, and the recovered RL adapter **4/49 = 8.2%** (see §10 and §19). The final RL checkpoint therefore did **not** demonstrate improved correctness generalization over SFT. No speedup conclusion follows from final training or final evaluation; the long-run reward and final GPU evaluator were correctness-only.
+
+Interpretation is constrained by limited memory, a sparse binary reward, possible lack of within-group contrast, unequal completion lengths, noisy engineering failures, exact rather than semantic holdout separation, and the absence of a genuinely untouched external test set. **We did not validate all possible kernels** or compare against a train-time GPT-6 policy. This is a tightly defined outcome for this 8B foundation, data preparation, policy-gradient surrogate, training budget and evaluator—not a general verdict that reinforcement learning for kernel generation cannot work.
+
+**Replication checklist for this section:** archive both original and V6 recovery directories, frozen 2,000-task JSONL and checksum, original/recovery manifests, `correctness_only_transition_v3.json`, V4 and V3 worker script bytes/SHA pins, Docker image ID, per-candidate response token traces and evaluations, per-batch memory exclusions, all `update_report.json`, optimizer and adapter weights, and the *evaluated* adapter hash. These have not all been synced to the GitHub repository; report narrative alone is not executable replication.
 
 ## 7. Exact benchmark task selection
 
@@ -454,7 +558,22 @@ These numbers **do not show overall speedups versus \`torch.compile\`**. Every a
 
 ### 19.4 Learning objective and interpretation
 
-The experimental arms represented alternatives to the same SFT policy: (i) GPU-correctness reward with grouped RLOO; (ii) a blended reward that, according to the historical experiment description, assigned 50% weight to GPU correctness, 40% to ChatGPT-assisted semantic review and 10% to static quality; and (iii) Dr.GRPO as a further ablation. **The historical description of the blended component weights must be checked against the exact frozen training configuration** before calling this detail fully reproduced.
+The pilot compared **three separately trained experimental adapters against the same supervised checkpoint**. The reward weights are **verified directly in `pynova_rloo_001_v2.py`**, not merely inferred from the historical description: `WEIGHTS = {"static": 0.10, "semantic": 0.40, "gpu": 0.50}`. The following table spells out the difference.
+
+| Variant | Reward/advantage actually optimized in the one-step pilot | What it encouraged / risk |
+|---|---|---|
+| **Original SFT** | **No pilot RL update**; fixed 21 Nov SFT adapter | Baseline for the ablation; **not** the unmodified upstream DrKernel foundation |
+| **GPU-only RLOO** | `r = 1` only for GPU-verified correct candidate; `0` for validly judged incorrect candidate; undefined otherwise. Within a group, `A_i = r_i − mean(r_others)` | Directly rewards tested correctness. No additional reward for plausible or pretty code; no speed reward |
+| **Blended RLOO** | `r = 0.50·r_GPU + 0.40·(ChatGPT_semantic_score/10) + 0.10·static_score`, and the **same leave-one-out baseline** | Can differentiate stylistic/semantic quality among candidates with the same GPU verdict, but a GPU-incorrect candidate can still receive a positive numerical reward from semantic/static scores |
+| **Matched Dr.GRPO ablation** | Same 0/1 GPU correctness evidence as GPU-only RLOO; **group-mean** centering `r_i − mean(r_group)` (no standard-deviation normalization), with a **fixed-token-budget** normalization rather than RLOO's per-completion mean CE | Tests a different advantage scale and response-length weighting, not a different trusted correctness signal |
+
+For the blended arm, `static_score` was constrained to [0,1] and `ChatGPT_semantic_score` to [0,10]. **GPU evidence was still mandatory**: if a candidate's GPU reward or semantic review was unavailable, the blended scorer treated its reward as undefined. The fractions 50/40/10 are **reward mixture coefficients**, not an observed split of predictive importance or proof that ChatGPT's reviews were calibrated. The semantic reviewer was an **auxiliary scoring signal**, never execution-ground-truth.
+
+**Example:** if GPU correctness fails but the semantic score is 8/10 and static score 0.8, the blended reward equals `0.50×0 + 0.40×0.8 + 0.10×0.8 = 0.40`. GPU-only assigns `0` to the same validly failed candidate. Thus blended mode can make a wrong but superficially convincing completion preferable to a less polished wrong completion. This is an *objective-function property*, not evidence that such a failure necessarily occurred or caused the observed results.
+
+**Pilot training history and estimator caveats.** The original 150 archived pilot responses and associated source/GPU/semantic records were replayed for **one** conservative adapter optimizer step; the vetted GPU-only RLOO pilot used **12 reward-contrasting groups and 48 active completions**. Its original generation used a modified sampling policy (top-k 20 and repetition penalty 1.06, among other settings), while the policy-gradient loss used **unwarped** model likelihood. Original prompt token IDs/behavior log-probabilities were not preserved exactly. The script therefore labels this a `group_RLOO_with_unwarped_logprob_surrogate` with `on_policy_unbiased_claim=False`: it is **not an unbiased reproduction of the generation policy**. The Dr.GRPO arm for the historical comparison was generated by `pynova_drgrpo_matched150_v1.py`, which audited the *same* 150-evidence set and performed a **matched one-step surrogate** with group-mean centering and fixed 4,096-token denominator. It should not be conflated with a separate exploratory script `pynova_drgrpo_gpu_only_pilot_v1.py`, which contains a clipped multi-epoch PPO-like training routine; the source records here do not establish that the latter trained the reported matched-150 Dr.GRPO adapter.
+
+**Consequent design decision:** Because the blended reward can give credit to objectively incorrect code and the pilot did not demonstrate superior generalization for blended mode, we selected **GPU-only 0/1 rewards** for the eventual larger training effort, and moved to **fresh, exactly recorded generation from each latest adapter** rather than surrogate replay. The full final online procedure, memory restrictions, Docker recovery and rationale are given in §6.
 
 The pilot provided two distinct observations:
 
