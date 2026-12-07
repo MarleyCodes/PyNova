@@ -119,5 +119,59 @@
     "Unmodified base 43/50 source-extraction failures confound interpreting the 0/50 end-to-end pass rate"
   ],
   "pending_next_control": "Archive original raw V8 generation/evaluation logs; audit source extraction failures. Independent upstream-disjoint confirmatory dataset remains untested.",
-  "figure": "research/2026-12-07-pynova-closeout/figures/five_arm_correctness.svg"
+  "figure": "research/2026-12-07-pynova-closeout/figures/five_arm_correctness.svg",
+  "historical_rl_pilot": {
+    "benchmark_scope": "IN_SAMPLE_RL_TRAIN_PARENT_REGRESSION_NOT_GENERALIZATION",
+    "source_summary": "research/2026-12-07-pynova-closeout/results/rl_pilot_38parent_ablation_2026-11-25.json",
+    "parent_tasks": 38,
+    "generated_per_task_per_arm": 4,
+    "attempted_per_arm": 152,
+    "paired_parents": 37,
+    "arms": {
+      "sft": {
+        "correct": 27,
+        "scored": 148,
+        "pass_at_1": 0.18243243243243243,
+        "benchmarked": 27,
+        "median_speedup": 0.7646429081324466,
+        "geomean_speedup": 0.4640208048575272
+      },
+      "gpu_only_rloo": {
+        "correct": 32,
+        "scored": 148,
+        "pass_at_1": 0.21621621621621623,
+        "benchmarked": 31,
+        "median_speedup": 0.8048884638523166,
+        "geomean_speedup": 0.6456526585565002
+      },
+      "blended_rloo": {
+        "correct": 31,
+        "scored": 147,
+        "pass_at_1": 0.2108843537414966,
+        "benchmarked": 30,
+        "median_speedup": 0.8838879428443134,
+        "geomean_speedup": 0.5862195005885906
+      },
+      "drgrpo": {
+        "correct": 29,
+        "scored": 148,
+        "pass_at_1": 0.19594594594594594,
+        "benchmarked": 28,
+        "median_speedup": 0.7676580986097445,
+        "geomean_speedup": 0.542705417081919
+      }
+    },
+    "paired_gpu_only_vs_sft": {
+      "wins": 13,
+      "losses": 8,
+      "ties": 127,
+      "n": 148,
+      "delta_pp": 3.37837837837838,
+      "task_bootstrap_ci95_pp": [
+        -2.702702702702703,
+        8.783783783783784
+      ]
+    },
+    "interpretation": "In-sample on RL training parents; not a held-out test. Conditional speed summaries compare different sets of successfully benchmarked kernels. No validated task difficulty equivalence to the 50-task development benchmark."
+  }
 }
