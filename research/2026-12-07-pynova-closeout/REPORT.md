@@ -213,13 +213,17 @@ For the SFT and pilot models, three additional tasks passed at 4,096; none were 
 
 *Figure 1 caption.* Fifty matched development tasks per arm, one generated candidate per task. GPT-6 and the three adapted models had 49 scorable results each (the same task had an ambiguous infrastructure result); the unmodified base had 50 negative outcomes. GPT-6 generation was interactive and not matched in inference compute to the local samplers. The endpoint is correctness-only, not speed.
 
-| Arm | GPU correct | GPU incorrect (of scored) | Scored total | Pass@1 |
-|---|---:|---:|---:|---:|
-| GPT-6 frozen in-chat sources | **44** | 5 | 49 | **89.80%** |
-| SFT | **5** | 44 | 49 | **10.20%** |
-| Pilot RL | **4** | 45 | 49 | **8.16%** |
-| Recovered RLOO | **4** | 45 | 49 | **8.16%** |
-| **Unmodified DrKernel-8B (V8)** | **0** | **50** | **50** | **0.00%** |
+**Table 2. Final PY//NOVA benchmark: exactly the same 50 tasks across the five model arms.**
+
+| Model | Correct | Success rate |
+|---|---:|---:|
+| **GPT-6** | **44/49** | **89.8%** |
+| Additional SFT | 5/49 | 10.2% |
+| Earlier RL pilot | 4/49 | 8.2% |
+| Recovered RLOO | 4/49 | 8.2% |
+| **Unmodified DrKernel-8B** | **0/50** | **0%** |
+
+*Denominators:* GPT-6 and the three adapted models each had one shared ambiguous evaluator result excluded (49 scored tasks). All 50 base-model outputs were classified as unsuccessful by the end-to-end harness; 43 failed at code extraction, **not** GPU numerical validation. These are our own benchmark results, **not** the original DrKernel paper's KernelBench Level 1/2/3 figures.
 
 GPT-6: 44 \`correctness_verified_no_benchmark\`, five \`correctness_failed\`, one common \`missing_or_ambiguous_worker_result\`. **Unmodified base: 43 \`generation_source_invalid\`, four \`generation_truncated_unscored\`, two \`candidate_policy_blocked\`, and one \`no_static_triton_pattern\`. No base responses reached the GPU numerical test stage.** Recovered RLOO: 33 \`correctness_failed\`, three \`candidate_policy_blocked\`, three \`generation_source_invalid\`, four \`generation_truncated_unscored\`, one \`candidate_import_failed\`, one \`no_static_triton_pattern\`, four correct, one infrastructure-unscored. Note that statuses describe different stages; they are not all evidence of numerically wrong kernels.
 
