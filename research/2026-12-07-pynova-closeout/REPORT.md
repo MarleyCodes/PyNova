@@ -125,7 +125,7 @@ The full reference catalog: \`~/pynova-corpus-v2/release-candidate-001/rl/tasks.
 
 Versioned conservative freeze: \`~/pynova-training-runs/rl-frozen-exact2000-v3/frozen_rl_tasks.jsonl\`; SHA-256 **\`e078ad4b04ba3e336fcd4e10b695a4db25523c85f98431df8bb4e1b7e69115f2\`**. This 2,000-task freeze retains the original role/content prompt and reference; its v3 *freeze metadata* incorrectly marked structured list prompts as missing because it checked for strings. An independent tokenizer audit found **2,000/2,000** structurally valid original chat prompts containing their references; Qwen3 prompt tokens ranged from 117 to 2,911 (median 182, p95 267). The freeze's metadata bug should remain noted when reproducing from historical files.
 
-Prior pilot: one-step GPU-only grouped RLOO versus blended/Dr.GRPO approaches on 38 tasks and 150 sampled candidates. The best **in-sample** pilot arm attained 32/148 candidate correctness (21.62%) versus 27/148 (18.24%) for its then-matched SFT reference; this was **not** a statistically established, unseen-task improvement. Final pilot adapter \`~/pynova-training-runs/rloo-001-gpu-only-retry1/final_adapter/\`, SHA-256 **\`e6000cc69c3824ee8a4761c12c89982d28aced5d98dace4d53eeff87b6f8e8ba\`**.
+Prior pilot: exploratory GPU-only grouped RLOO, blended-RLOO and Dr.GRPO ablations on **38 RL-training parent tasks reconstructed from 150 historical pilot responses**, with **four new generations per parent per arm** (152 attempts/model). Of scorable attempts, the best **in-sample** pilot arm attained **32/148** correctness (21.62%) versus the matched SFT checkpoint's **27/148** (18.24%). In-sample conditional kernel speed summaries also changed favorably, but the paired task-cluster bootstrap CI for correctness included zero; these observations **do not establish unseen-task generalization**. Full four-arm results, conditional speed statistics, and the task-selection bias discussion appear in **§19**. Final pilot adapter \`~/pynova-training-runs/rloo-001-gpu-only-retry1/final_adapter/\`, SHA-256 **\`e6000cc69c3824ee8a4761c12c89982d28aced5d98dace4d53eeff87b6f8e8ba\`**.
 
 ## 6. Online RL protocol: RLOO and recovery
 
@@ -397,3 +397,70 @@ On the **49 common scorable reference tasks**, the unmodified base remained 0/49
 The V8 report confirms generation of 50 responses under the frozen V7 task SHA and the expected pinned base revision. **The raw frozen response/evaluation/log directory has not yet been fully committed**, and remains a required research artifact alongside the script SHA and exact environment/image pins. The V8 result is *harness-conditioned end-to-end success*, not a diagnosis of underlying model reasoning, and not a measure of GPU performance speedup.
 
 The observation that SFT yields some accepted solutions while the original base produces none is consistent with SFT teaching or reinforcing **usable output behavior under this benchmark interface**. It does **not** prove that the local foundation model acquired an entirely new GPU-coding capability: its upstream DrKernel training already included related material, and the unmodified checkpoint predominantly failed at source extraction.
+
+## 19. Historical 38-parent RL pilot: in-sample improvements, conditional speed, and domain shift
+
+This section retains the positive pilot observations rather than retrospectively treating the final negative generalization result as if **nothing** improved during RL. The numerical source is the **25 November 2026 WSL console report**, transcribed verbatim into [the archived original aggregated pilot JSON](results/rl_pilot_38parent_ablation_2026-11-25.json) (\`pynova_drgrpo_ablation_added_to_38parent_v1\`). The earlier three-arm aggregate (\`pynova_rl_38parent_insample_three_arm_v2\`) agrees on the original/SFT, GPU-only and blended RLOO counts. Complete response sources and timing traces remain on the workstation, so the archived summary is **not** a full per-kernel performance replication.
+
+### 19.1 Pilot sampling and relation to the final evaluation
+
+The **38 distinct reference-task parents were reconstructed from 150 historical pilot responses** used during the RL pilot. The exercise re-generated **four completions per task per model** on those *same RL-training parent tasks* (38 × 4 = 152 attempted candidates for each model). The original checkpoint here means the **SFT checkpoint prior to the pilot RL update**; it is **not** the unmodified \`hkust-nlp/drkernel-8b\` foundation.
+
+The task family was not a new random holdout: the protocol was expressly named \`IN_SAMPLE_RL_TRAIN_PARENT_REGRESSION_NOT_GENERALIZATION\`. These 38 references were represented in the pilot's RL training experience. Their exact membership in the curated 4,902-example *SFT* dataset has **not** been proven separately by hash in this report; do not assume it without a join of archived task identity files.
+
+**The later development suite was different.** Its 50 references were selected from a larger catalog after exact AST-parent exclusions for the local SFT and frozen 2,000-task RL cohort (see §7). It produced one response per model per task, with 49 common scored tasks and no feedback loop. The early pilot yielded 147–148 scorable **candidate attempts**, while the later benchmark yielded 49 scorable **distinct task references**. Those denominators cannot be interpreted as identically distributed independent trials. Additional differences in task composition, prompt construction, decoding and inference budget obstruct direct baseline-rate comparisons.
+
+**Were the pilot tasks easier?** Possibly, but there is **no matched task-difficulty measurement** in the recovered records. The 18.24% SFT correctness in the pilot versus 10.20% in the later development suite cannot, by itself, distinguish easier source problems from known-training-parent familiarity, multiple samples per task, protocol differences, or task-family mixture. This is a plausible selection/distribution-shift hypothesis, **not an established result**.
+
+### 19.2 Full pilot correctness results
+
+**Table 5. Original pilot report, four candidate generations per each of 38 RL-training parent tasks.** The denominator is the number of attempts eligible for correctness rate after infrastructure exclusions; it is not the number of distinct tasks.
+
+| Model arm in original pilot | GPU-correct candidates | Eligible attempts | Correctness rate |
+|---|---:|---:|---:|
+| Original SFT | 27 | 148 | **18.24%** |
+| **GPU-only RLOO** | **32** | **148** | **21.62%** |
+| Blended RLOO | 31 | 147 | **21.09%** |
+| Dr.GRPO ablation | 29 | 148 | **19.59%** |
+
+The best observed result was GPU-only RLOO: **+5** correct candidates and **+3.38 percentage points** versus SFT (approximately **18.5% relative** improvement in candidate success rate). This is an *observed within-training-parent difference*, not proof that generalization improved.
+
+**Table 6. Paired GPU-correctness changes versus the SFT arm.** Paired records cover **37 reference tasks**, not the full 38, because a common paired set excluded an unscorable task. The source report's 95% intervals are explicitly **task-cluster bootstraps**, respecting the four completions within each parent.
+
+| Arm − SFT | Candidate-pair wins | Losses | Ties | Paired n | Correctness difference | Task-bootstrap 95% CI |
+|---|---:|---:|---:|---:|---:|---:|
+| GPU-only RLOO | 13 | 8 | 127 | 148 | **+3.38 pp** | **[−2.70,+8.78] pp** |
+| Blended RLOO | 13 | 9 | 125 | 147 | +2.72 pp | [−4.05,+8.78] pp |
+| Dr.GRPO | 10 | 8 | 130 | 148 | +1.35 pp | [−4.05,+7.43] pp |
+
+Every interval spans zero. Thus, these pilot comparisons cannot establish positive benefit on even the selected training-parent distribution at conventional confidence levels, despite positive point estimates.
+
+### 19.3 Pilot GPU performance results
+
+The earlier pilot ran paired GPU timing where correctness had passed. Its speedup is relative to the tested \`torch.compile\` reference: **greater than 1.0× means faster; less than 1.0× means slower**. The report's \`benchmarked\` field counts valid speed measurement outcomes, which are **fewer than** the GPU-correct counts because some correct kernels could not be benchmarked.
+
+**Table 7. Speedup conditional on GPU correctness and a successful timing benchmark.**
+
+| Arm | Valid performance benchmarks | Median speedup | Geometric-mean speedup |
+|---|---:|---:|---:|
+| Original SFT | 27 | 0.765× | 0.464× |
+| **GPU-only RLOO** | **31** | 0.805× | **0.646×** |
+| Blended RLOO | 30 | **0.884×** | 0.586× |
+| Dr.GRPO | 28 | 0.768× | 0.543× |
+
+Descriptively, the **GPU-only RLOO** geometric-mean speedup was \`0.64565 / 0.46402 = 1.3914\` times the SFT value (approximately **39.1% higher as a ratio**), and the **blended RLOO** median was about **15.6% higher** than SFT's median. The GPU-only arm had the highest *geometric mean*; the blended arm had the highest *median*.
+
+These numbers **do not show overall speedups versus \`torch.compile\`**. Every aggregate is below 1.0×. Nor do they prove that a particular identical kernel was accelerated after RL: **the conditional selection of correct, benchmarkable candidates differs between arms** (27, 31, 30 and 28). Changes in which implementations passed correctness can alter the speed distribution even if no individual kernel implementation becomes faster. There was no reported task-matched, paired speedup confidence interval or speed-throughput evaluation covering all attempted tasks. Hence no validated *system-wide* speed improvement or statistically demonstrated kernel-speed acceleration is claimed.
+
+### 19.4 Learning objective and interpretation
+
+The experimental arms represented alternatives to the same SFT policy: (i) GPU-correctness reward with grouped RLOO; (ii) a blended reward that, according to the historical experiment description, assigned 50% weight to GPU correctness, 40% to ChatGPT-assisted semantic review and 10% to static quality; and (iii) Dr.GRPO as a further ablation. **The historical description of the blended component weights must be checked against the exact frozen training configuration** before calling this detail fully reproduced.
+
+The pilot provided two distinct observations:
+
+1. **Positive in-sample direction:** the GPU-only RLOO arm solved five more scorable candidate attempts and had higher conditional GPU speed ratios than the SFT arm on the 38 training parents. The difference was small, inconclusive and did not imply fewer failures on unseen parent tasks.
+2. **No confirmed transfer:** the later distinct-parent development evaluation found **SFT 5/49 (10.2%)**, pilot RL **4/49 (8.2%)**, and recovered RLOO **4/49 (8.2%)**. Its narrower correctness-only protocol did **not** time kernels, and its single-sample task distribution differs from the pilot. Thus one cannot interpret the raw difference between 18.24% and 10.20% as a causal performance decline or proof of task difficulty.
+
+**Scientific conclusion:** The pilot is consistent with the system learning a task-dependent improvement on references already encountered during RL. It is also compatible with sampling variation. In the follow-up benchmark, there was **no evidence** of a corresponding generalized gain over SFT. Describing both findings is more informative than claiming RL was uniformly unsuccessful, or that its early speed metrics demonstrated transferable GPU optimization.
+
+**Reproduction requirements:** Archive \`~/pynova-training-runs/rl-38parent-3arm-8192/\` and the Dr.GRPO ablation's output directory, plus the exact scripts \`pynova_rl_regression_38_v2.py\` and \`pynova_drgrpo_eval_38_v1.py\`, their hashes, 38-parent task manifests, evaluation receipts, response JSONL, per-kernel raw timing distributions and optimizer checkpoint SHAs. The aggregated historical report archived in GitHub **does not substitute** for those primary artifacts.
