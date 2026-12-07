@@ -4,7 +4,7 @@
 **Project:** PY//NOVA (previously AutoKernel)  
 **Repository:** [MarleyCodes/PyNova](https://github.com/MarleyCodes/PyNova) (private at closeout)  
 **Study class:** Exploratory, single-workstation model-development study; *not* a blinded or publication-grade estimate of population-level model performance.  
-**Result:** Additional supervised fine-tuning and online correctness-only RLOO did **not** show measurable generalization improvement over the project's own supervised checkpoint on this 49-task scorable development benchmark. A frozen set of in-chat GPT-6-generated candidates outperformed all three local adapters by a large margin.  
+**Result:** Additional supervised fine-tuning and online correctness-only RLOO did **not** show measurable generalization improvement over the project's own supervised checkpoint on this 49-task scorable development benchmark. A frozen set of in-chat GPT-6-generated candidates outperformed all three local adapters by a large margin. The later V8 experiment added the unmodified DrKernel-8B foundation as a fifth arm and observed **0/50 end-to-end passes**, predominantly because generated text failed source extraction rather than numerical GPU tests.  
 **Reproducibility status:** The methodology, principal identities, checkpoint hashes, task selection logic and aggregated results are documented here. **Independent exact execution is not yet possible from this repository alone** unless the WSL-only source corpora, immutable train/run manifests, adapter weights, raw per-candidate results and Docker environment image are additionally archived. See §13–15. Do not equate this detailed report with proof that every artifact has been released.
 
 ## 1. Questions, scope and inference
@@ -13,7 +13,7 @@
 
 The study asked (i) whether a curated execution-smoke-checked SFT corpus and online correctness-reward RLOO improve over prior adapters; and (ii) how the resulting local model's one-shot correctness compares on matched task specifications with an external GPT-6 candidate set. **Kernel speed, speedup over PyTorch, throughput optimization, energy consumption and correctness on arbitrary unseen inputs were not established** by the final correctness-only evaluation.
 
-The local baseline for the final paired comparison is **the *additional* SFT checkpoint**, not the original unmodified DrKernel-8B. An unmodified foundation-model control was **not run**. Thus, this experiment does *not* establish whether the local SFT was beneficial relative to the upstream DrKernel model.
+The local baseline for the final paired comparison is **the *additional* SFT checkpoint**, not the original unmodified DrKernel-8B. An unmodified foundation-model control was subsequently run on the frozen 50-task V7 suite as V8; the unmodified checkpoint achieved **0/50 complete harness passes**, but 43/50 responses failed code extraction. The observed end-to-end output gain after SFT cannot be cleanly attributed to newly acquired numerical reasoning ability without diagnosing this extraction failure.
 
 ## 2. Research design and timeline
 
@@ -205,7 +205,13 @@ A separate static audit file had SHA-256 \`046db812f6034f669f19155b500a8835ae358
 
 For the SFT and pilot models, three additional tasks passed at 4,096; none were lost relative to 2,048. The recovered model gained none and lost none; inference-budget sensitivity is a confounder in the 2,048-token results. One infrastructure-unscored task was excluded in all arms at both caps.
 
-### 10.2 Final four-arm comparison (4,096-token local cap)
+### 10.2 Final five-arm comparison (4,096-token local cap)
+
+**Figure 1. End-to-end correctness for all five model arms.** This is a figure of the final V7/V8 results, **not** five models' intrinsic per-kernel execution correctness. In particular, the unmodified base model's zero rate largely reflects source-extraction failures.
+
+![Horizontal comparison of the five frozen model arms, showing GPT-6 89.8%, additional SFT 10.2%, RL pilot and recovered RLOO each 8.2%, and unmodified DrKernel-8B 0%.](figures/five_arm_correctness.svg)
+
+*Figure 1 caption.* Fifty matched development tasks per arm, one generated candidate per task. GPT-6 and the three adapted models had 49 scorable results each (the same task had an ambiguous infrastructure result); the unmodified base had 50 negative outcomes. GPT-6 generation was interactive and not matched in inference compute to the local samplers. The endpoint is correctness-only, not speed.
 
 | Arm | GPU correct | GPU incorrect (of scored) | Scored total | Pass@1 |
 |---|---:|---:|---:|---:|
@@ -213,13 +219,18 @@ For the SFT and pilot models, three additional tasks passed at 4,096; none were 
 | SFT | **5** | 44 | 49 | **10.20%** |
 | Pilot RL | **4** | 45 | 49 | **8.16%** |
 | Recovered RLOO | **4** | 45 | 49 | **8.16%** |
+| **Unmodified DrKernel-8B (V8)** | **0** | **50** | **50** | **0.00%** |
 
-GPT-6: 44 \`correctness_verified_no_benchmark\`, five \`correctness_failed\`, one common \`missing_or_ambiguous_worker_result\`. Recovered RLOO: 33 \`correctness_failed\`, three \`candidate_policy_blocked\`, three \`generation_source_invalid\`, four \`generation_truncated_unscored\`, one \`candidate_import_failed\`, one \`no_static_triton_pattern\`, four correct, one infrastructure-unscored. Note that statuses describe different stages; they are not all evidence of numerically wrong kernels.
+GPT-6: 44 \`correctness_verified_no_benchmark\`, five \`correctness_failed\`, one common \`missing_or_ambiguous_worker_result\`. **Unmodified base: 43 \`generation_source_invalid\`, four \`generation_truncated_unscored\`, two \`candidate_policy_blocked\`, and one \`no_static_triton_pattern\`. No base responses reached the GPU numerical test stage.** Recovered RLOO: 33 \`correctness_failed\`, three \`candidate_policy_blocked\`, three \`generation_source_invalid\`, four \`generation_truncated_unscored\`, one \`candidate_import_failed\`, one \`no_static_triton_pattern\`, four correct, one infrastructure-unscored. Note that statuses describe different stages; they are not all evidence of numerically wrong kernels.
 
 ### 10.3 Matched statistical comparisons
 
 | Comparison | Comparator-only wins | Local-only wins | Ties | Pass-rate difference | Test |
 |---|---:|---:|---:|---:|---|
+| GPT-6 vs unmodified base | **44** | **0** | **5** | **+89.80 pp** | Exact two-sided McNemar p = **1.136868377×10⁻¹³** |
+| Additional SFT vs unmodified base | **5** | **0** | **44** | **+10.20 pp** | Exact two-sided McNemar p = **0.0625** |
+| Pilot RL vs unmodified base | 4 | 0 | 45 | +8.16 pp | Exact McNemar p = 0.125 |
+| Recovered RLOO vs unmodified base | 4 | 0 | 45 | +8.16 pp | Exact McNemar p = 0.125 |
 | GPT-6 vs SFT | 39 | 0 | 10 | **+79.59 pp** | Exact two-sided McNemar p = **3.637978807×10⁻¹²** |
 | GPT-6 vs Pilot | 40 | 0 | 9 | **+81.63 pp** | Exact McNemar p = **1.818989404×10⁻¹²** |
 | GPT-6 vs Recovered | 40 | 0 | 9 | **+81.63 pp** | Exact McNemar p = **1.818989404×10⁻¹²** |
@@ -230,16 +241,17 @@ These exact tests treat the **49 eligible problems** as the relevant paired obse
 
 ## 11. Interpretation, negative result and stopping decision
 
-1. **Additional local RL was not demonstrated to help:** recovered RLOO (4/49) did not outperform SFT (5/49). The paired interval includes material harm and benefit; there is not enough information to assert training was intrinsically harmful. The earlier in-sample pilot's apparent benefit did not transfer to a clear unseen-task improvement here.
-2. **The GPT-6 frozen candidate set won decisively on this benchmark:** 44/49 against at most 5/49. The gap cannot plausibly be attributed to ordinary binomial sampling variance *within these observed paired tasks*. Nonetheless, it is not a matched-compute, blinded foundation-model comparison.
-3. **More GPU training is not justified for this specific unchanged configuration on current evidence:** restarting the remaining RLOO batches without fixing data/evaluator and evaluation-design limitations would be poorly motivated. This is a practical project stop, **not a general impossibility theorem**.
-4. **No code-optimization claim follows from correctness:** the V3 evaluator intentionally skipped speed measurements. Even the 44 accepted GPT-6 candidates are not shown to outperform strong PyTorch/\`torch.compile\` baselines.
+1. **The additional SFT checkpoint produced more harness-usable outputs than the unmodified checkpoint:** 5/49 versus 0/49 on common tasks, though the exact paired test was p = 0.0625 and 43/50 unmodified generations failed source extraction; this does not establish a wholly new GPU-programming ability.
+2. **Additional local RL was not demonstrated to help:** recovered RLOO (4/49) did not outperform SFT (5/49). The paired interval includes material harm and benefit; there is not enough information to assert training was intrinsically harmful. The earlier in-sample pilot's apparent benefit did not transfer to a clear unseen-task improvement here.
+3. **The GPT-6 frozen candidate set won decisively on this benchmark:** 44/49 against at most 5/49. The gap cannot plausibly be attributed to ordinary binomial sampling variance *within these observed paired tasks*. Nonetheless, it is not a matched-compute, blinded foundation-model comparison.
+4. **More GPU training is not justified for this specific unchanged configuration on current evidence:** restarting the remaining RLOO batches without fixing data/evaluator and evaluation-design limitations would be poorly motivated. This is a practical project stop, **not a general impossibility theorem**.
+5. **No code-optimization claim follows from correctness:** the V3 evaluator intentionally skipped speed measurements. Even the 44 accepted GPT-6 candidates are not shown to outperform strong PyTorch/\`torch.compile\` baselines.
 
 ## 12. Threats to validity and unresolved inconsistencies
 
 - **Upstream contamination / originality:** DrKernel's training exposure to coldstart and RL source families; no audited external-pretraining independence. Canonical AST exact hash filtering excludes only certain overlaps, not semantically similar tasks or overlapping test shapes.
 - **Small, model-selected development sample:** 50 tasks, one excluded; repeated development evaluation; no untouched confirmatory final set. Very wide uncertainty for the small SFT-vs-RL contrast.
-- **Original DrKernel control missing:** unable to isolate the benefit of the added SFT.
+- **Original DrKernel control now executed, but dominated by extraction failures:** V8 returned 0/50 end-to-end passes, with 43 invalid source extractions. This does not isolate a newly acquired reasoning skill from better output-format compliance. The 17-task historical static test is not a GPU execution baseline.
 - **GPT-6 non-equivalent inference protocol:** different model size, training, chat context, prompt serialization, compute, budget and potential post-outcome leakage. The 50 GPT-6 sources *are* frozen for evaluation replay, not necessarily native-sampling replay.
 - **Dataset metadata mismatch:** 3,599 manifest parents vs 2,007 counted parents unresolved.
 - **Reference/task soundness:** numerical tests rely on the same Python references; a shared task was not scored; stochastic/stateful references can complicate equality checks.
@@ -323,7 +335,8 @@ For full **training reproduction**: reconstruct upstream source snapshots from p
 - [ ] Diagnose shared task \`dev-ac1742d898bc\` or explicitly keep it infrastructure-unscored.
 - [ ] Review upstream source licenses and whether specific candidate files can be distributed publicly.
 - [ ] Independently check source-to-task ancestry, the **3,599 vs 2,007** discrepancy and semantic leakage in future confirmatory evaluations.
-- [ ] Run unmodified DrKernel-8B and a genuinely independent final task set **before making any claim** that SFT/RL is ineffective generally.
+- [x] Run unmodified DrKernel-8B on the same frozen V7 development tasks (V8; results documented here).
+- [ ] Inspect raw V8 base generations for source-extraction and chat-template incompatibility; run a genuinely independent final set before any broad generalization claim.
 
 ## 16. References and evidence hierarchy
 
@@ -340,33 +353,43 @@ For full **training reproduction**: reconstruct upstream source snapshots from p
 
 ## 17. Final conclusion
 
-This was a valuable **negative exploratory result for one specific local SFT-plus-online-RLOO implementation**, paired with a strong external frozen-candidate reference. The corrected on-policy branch did not demonstrate a benefit over its own SFT baseline (4/49 vs 5/49), and the GPT-6 candidate set passed 44/49 on the same scorable task specifications.
+This was a valuable **negative exploratory result for one specific local SFT-plus-online-RLOO implementation**, paired with a strong external frozen-candidate reference. The corrected on-policy branch did not demonstrate a benefit over its own SFT baseline (4/49 vs 5/49). The unmodified base yielded 0/50 end-to-end passes, mainly due to source extraction, while the GPT-6 candidate set passed 44/49 on the same paired task specifications.
 
 **Closing this research branch is justified.** The data **do not** show that locally deployed models can *never* approach GPT-6, nor that all RL for GPU kernels is ineffective. Exact replication of this study requires the additional artifact capture listed above; until then the report is rigorous about the evidence **available**, while explicitly listing what cannot yet be independently reproduced.
 
 
-## 18. Essential unmodified DrKernel-8B control (V8 addendum; PENDING GPU evaluation)
+## 18. Unmodified DrKernel-8B control: V8 completed on 7 December 2026
 
-**Historical evidence found after the original closeout:** DrKernel-8B *was* evaluated earlier in this project, but **not on the final 50-task V7 development benchmark**. A 19 November static-generation experiment on 17 tasks reported **12/17 parseable Python responses**, **10/17 with a valid \`ModelNew\` interface**, and **0/17 meeting the conservative static Triton pattern gate** for the *unmodified* DrKernel-8B. These are **source-level diagnostics, not GPU-verified correctness scores**, and they used different prompts and inference conditions. A separate 18 November three-task proof-of-concept did not produce GPU-verified successes and should not be treated as a measured GPU pass@1. Related historical source code: \`tools/pynova_paired_generation_benchmark_v1.py\`, which explicitly states that it performs generation/static checks only.
+**Historical context.** The 19 November static-generation experiment on 17 prompts reported 12/17 parseable Python responses, 10/17 with a valid `ModelNew` interface and 0/17 meeting the conservative static Triton pattern. It used different prompts and **did not test numerical GPU correctness**; it must not be pooled with V8.
 
-**The matched base-model control is now specified for execution as \`pynova_benchmark_base_drkernel_v8.py\`.** It uses the original pinned foundation \`hkust-nlp/drkernel-8b\` revision \`990fe42cd4970686b50d9e84f25043270618ed7f\` **without any PEFT adapter**, and copies the exact frozen V7 task file (SHA-256 \`6964f6861a7c624ea535200dcab007d25a689a77744d5e21d0a8f50ebd3dfe1f\`). It uses the same Qwen3 chat template with thinking disabled, NF4 double quantization/bfloat16, SDPA, 4,096 generated tokens, sampling \`temperature=1, top_k=0, top_p=1\`, per-task seed \`20261202 + 1000*index\`, exact trusted code extraction/static gate, 600-second Docker worker and numerical correctness checks as V7. It creates **a separate immutable suite**, \`~/pynova-training-runs/benchmark-unmodified-drkernel-v8/\`, so the prior results are unchanged.
+### 18.1 Exact matched evaluation
 
-**No base-model GPU correctness number should be entered here until the actual V8 worker output is available.** After generating and evaluating the frozen 50 base responses, V8's \`report\` action constructs \`five_arm_final_report.json\` and \`five_arm_final_report.md\` by joining per-task evaluations from (1) unmodified base; (2) SFT; (3) pilot RL; (4) recovered RL; (5) GPT-6. All paired comparisons use the exact same reference hash and independently exclude task-specific infrastructure failures. The previously shared task \`dev-ac1742d898bc\` is *not automatically dropped from the new base arm* if it produces a normal scored status; denominators may differ accordingly. V8 also calculates exact paired McNemar p-values and bootstrap intervals.
+The pinned foundation was `hkust-nlp/drkernel-8b`, revision `990fe42cd4970686b50d9e84f25043270618ed7f`, **without any PEFT adapter**. V8 copied the immutable V7 50-task input (SHA-256 `6964f6861a7c624ea535200dcab007d25a689a77744d5e21d0a8f50ebd3dfe1f`). It used the same Qwen3 chat template with thinking disabled, NF4 double quantization/bfloat16, SDPA, 4,096-token generation cap, temperature 1, top-k 0, top-p 1 and per-task seed `20261202+1000*index`. The trusted extraction/static policy and Docker numerical evaluator were identical to the V7 local-model pipeline.
 
-**Until that baseline is run, the scientifically accurate conclusion remains:** our *additional* RL was not demonstrated to improve on our SFT checkpoint; we cannot determine whether SFT itself improved on, matched or degraded the original DrKernel-8B. The result is **not a completed five-arm model study**.
+Versioned script: `pynova_benchmark_base_drkernel_v8.py`. Local run directory: `~/pynova-training-runs/benchmark-unmodified-drkernel-v8/`. Outputs: `five_arm_final_report.json` and `five_arm_final_report.md`.
 
-To reproduce the base benchmark in WSL after downloading the versioned V8 script:
+### 18.2 Complete observed base-model outcomes
 
-\`\`\`bash
-cd ~/projects/autokernel-v40
-source .venv-drkernel/bin/activate
-BASE=/mnt/c/Users/marle/Downloads/pynova_benchmark_base_drkernel_v8.py
-python "$BASE" selftest
-python "$BASE" prepare
-python "$BASE" generate
-python "$BASE" status
-python "$BASE" evaluate --acknowledge-gpu-risk
-python "$BASE" report
-\`\`\`
+| Base arm status | n / 50 | Consequence |
+|---|---:|---|
+| `generation_source_invalid` | **43** | Candidate source could not be extracted/validated from the response |
+| `generation_truncated_unscored` | **4** | 4,096-token cap exhausted |
+| `candidate_policy_blocked` | **2** | Source rejected by static policy |
+| `no_static_triton_pattern` | **1** | Expected Triton pattern absent |
+| `correctness_verified_no_benchmark` | **0** | No end-to-end correctness successes |
 
-After reviewing and verifying V8's generated report, archive **the complete V8 suite** and the exact V8 script SHA in the closeout evidence, add the new paired base-control counts to §10, and amend the abstract/conclusions without overwriting the earlier exploratory results. This is a new post-closeout control, not a historically recovered 50-task GPU outcome.
+**Reported base outcome: 0/50 end-to-end passes. This is not a measurement that 50 compiled kernels failed numerical testing.** None of the base outputs reached a successful numerical GPU check. The 43 extraction failures may reflect incompatibility among the model's response style, task prompt, Qwen3 chat serialization and the specific code extractor. These have not yet been individually examined; do not make a causal claim about intrinsic source-generation ability.
+
+### 18.3 Five-arm paired comparisons
+
+On the **49 common scorable reference tasks**, the unmodified base remained 0/49; SFT 5/49, pilot RL 4/49, recovered RLOO 4/49, and GPT-6 44/49.
+
+- **SFT versus base:** five SFT-only wins, zero base-only wins, 44 ties; observed +10.20 percentage points, two-sided exact McNemar p = **0.0625**. The report's *percentile paired bootstrap* interval is **[+2.04,+18.37] percentage points**; this interval does not align with the rejection threshold of the discrete exact test, so the exploratory interval should not be used to claim confirmatory statistical significance.
+- **Pilot or recovered RL versus base:** each has four wins, zero losses, 45 ties; +8.16 points, exact two-sided McNemar p = **0.125**.
+- **GPT-6 versus base:** 44 wins, zero losses, five ties; +89.80 points, exact two-sided McNemar p = **1.1368683772161603e-13**.
+
+### 18.4 Replication and scientific implication
+
+The V8 report confirms generation of 50 responses under the frozen V7 task SHA and the expected pinned base revision. **The raw frozen response/evaluation/log directory has not yet been fully committed**, and remains a required research artifact alongside the script SHA and exact environment/image pins. The V8 result is *harness-conditioned end-to-end success*, not a diagnosis of underlying model reasoning, and not a measure of GPU performance speedup.
+
+The observation that SFT yields some accepted solutions while the original base produces none is consistent with SFT teaching or reinforcing **usable output behavior under this benchmark interface**. It does **not** prove that the local foundation model acquired an entirely new GPU-coding capability: its upstream DrKernel training already included related material, and the unmodified checkpoint predominantly failed at source extraction.
