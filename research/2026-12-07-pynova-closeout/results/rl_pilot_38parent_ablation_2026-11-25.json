@@ -1,0 +1,127 @@
+{
+  "provenance": "Verbatim numeric summary extracted from user-provided WSL console log 'Pasted text(10).txt' (25 Nov 2026); task-level candidate sources and raw timing results reside on workstation and are not included here.",
+  "caveats": [
+    "Train-parent in-sample pilot benchmark, not an independent generalization evaluation.",
+    "Four generations per each of 38 parent tasks; candidate-level records clustered by parent.",
+    "Speed summaries conditional on correctness and successfully benchmarked candidates; selection composition varies across arms.",
+    "Different task cohort, sampling protocol, and possibly token budgets from final 50-task V7/V8 benchmark; no difficulty matching established."
+  ],
+  "report": {
+    "arms": {
+      "blend": {
+        "benchmarked": 30,
+        "correctness_passed": 31,
+        "correctness_rate": 0.2108843537414966,
+        "eligible_for_pass_rate": 147,
+        "generation_token_caps_hit": 0,
+        "geomean_speedup": 0.5862195005885906,
+        "median_speedup": 0.8838879428443134,
+        "n": 152,
+        "statuses": {
+          "candidate_import_failed": 1,
+          "correctness_failed": 115,
+          "correctness_verified_benchmark_failed": 1,
+          "evaluated": 30,
+          "infrastructure_timeout_or_gpu_hang": 1,
+          "policy_blocked": 4
+        },
+        "unscored": 5
+      },
+      "drgrpo": {
+        "benchmarked": 28,
+        "correctness_passed": 29,
+        "correctness_rate": 0.19594594594594594,
+        "eligible_for_pass_rate": 148,
+        "generation_token_caps_hit": 0,
+        "geomean_speedup": 0.542705417081919,
+        "median_speedup": 0.7676580986097445,
+        "n": 152,
+        "statuses": {
+          "candidate_import_failed": 1,
+          "correctness_failed": 118,
+          "correctness_verified_benchmark_failed": 1,
+          "evaluated": 28,
+          "policy_blocked": 4
+        },
+        "unscored": 4
+      },
+      "gpu": {
+        "benchmarked": 31,
+        "correctness_passed": 32,
+        "correctness_rate": 0.21621621621621623,
+        "eligible_for_pass_rate": 148,
+        "generation_token_caps_hit": 0,
+        "geomean_speedup": 0.6456526585565002,
+        "median_speedup": 0.8048884638523166,
+        "n": 152,
+        "statuses": {
+          "candidate_import_failed": 1,
+          "correctness_failed": 115,
+          "correctness_verified_benchmark_failed": 1,
+          "evaluated": 31,
+          "policy_blocked": 4
+        },
+        "unscored": 4
+      },
+      "original": {
+        "benchmarked": 27,
+        "correctness_passed": 27,
+        "correctness_rate": 0.18243243243243243,
+        "eligible_for_pass_rate": 148,
+        "generation_token_caps_hit": 0,
+        "geomean_speedup": 0.4640208048575272,
+        "median_speedup": 0.7646429081324466,
+        "n": 152,
+        "statuses": {
+          "candidate_import_failed": 1,
+          "correctness_failed": 119,
+          "evaluated": 27,
+          "policy_blocked": 5
+        },
+        "unscored": 4
+      }
+    },
+    "benchmark_scope": "IN_SAMPLE_RL_TRAIN_PARENT_REGRESSION_NOT_GENERALIZATION",
+    "paired": {
+      "blend": {
+        "correctness_losses": 9,
+        "correctness_wins": 13,
+        "eligible_paired_samples": 147,
+        "paired_reference_tasks": 37,
+        "pass_rate_difference": 0.027210884353741496,
+        "task_bootstrap_ci95": [
+          -0.04054054054054054,
+          0.08783783783783784
+        ],
+        "ties": 125
+      },
+      "drgrpo": {
+        "correctness_losses": 8,
+        "correctness_wins": 10,
+        "eligible_paired_samples": 148,
+        "paired_reference_tasks": 37,
+        "pass_rate_difference": 0.013513513513513514,
+        "task_bootstrap_ci95": [
+          -0.04054054054054054,
+          0.07432432432432433
+        ],
+        "ties": 130
+      },
+      "gpu": {
+        "correctness_losses": 8,
+        "correctness_wins": 13,
+        "eligible_paired_samples": 148,
+        "paired_reference_tasks": 37,
+        "pass_rate_difference": 0.033783783783783786,
+        "task_bootstrap_ci95": [
+          -0.02702702702702703,
+          0.08783783783783784
+        ],
+        "ties": 127
+      }
+    },
+    "samples_per_prompt": 4,
+    "task_count": 38,
+    "version": "pynova_drgrpo_ablation_added_to_38parent_v1"
+  }
+}
