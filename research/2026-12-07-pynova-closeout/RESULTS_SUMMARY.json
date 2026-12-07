@@ -1,7 +1,7 @@
 {
   "study": "PY//NOVA exploratory kernel correctness evaluation",
   "date": "2026-12-07",
-  "provenance": "User-provided WSL console reports; GPT-6 summary reconstructed; underlying WSL benchmark directories not synced by this commit",
+  "provenance": "User-provided WSL console reports for V6/V7 and V8; GPT-6 summary reconstructed; raw WSL evaluation directories and weights still require archival",
   "evaluator": "Docker GPU correctness only; latency unmeasured",
   "hardware": "NVIDIA RTX 5080",
   "source_task_sha256": "6964f6861a7c624ea535200dcab007d25a689a77744d5e21d0a8f50ebd3dfe1f",
@@ -35,15 +35,22 @@
       "native_sampling_not_matched": true
     },
     "base_unmodified": {
-      "status": "PENDING_MATCHED_V8_GPU_EVALUATION",
+      "status": "V8_MATCHED_EVALUATION_COMPLETE",
       "foundation": "hkust-nlp/drkernel-8b",
       "revision": "990fe42cd4970686b50d9e84f25043270618ed7f",
       "tasks_sha256": "6964f6861a7c624ea535200dcab007d25a689a77744d5e21d0a8f50ebd3dfe1f",
       "max_new_tokens": 4096,
-      "correct": null,
-      "n": null,
-      "pass_at_1": null,
-      "note": "Earlier 17-task static experiment found 0/17 Triton structure checks; NOT a GPU correctness benchmark. Five-arm report requires V8 generation and GPU validation."
+      "correct": 0,
+      "n": 50,
+      "pass_at_1": 0,
+      "counted_on_common_49": 0,
+      "status_counts": {
+        "generation_source_invalid": 43,
+        "generation_truncated_unscored": 4,
+        "candidate_policy_blocked": 2,
+        "no_static_triton_pattern": 1
+      },
+      "interpretation": "Zero end-to-end harness passes. None of the base outputs passed through GPU numerical correctness; 43 failed extraction, so these results do not isolate intrinsic source-level kernel competence."
     }
   },
   "paired": {
@@ -69,15 +76,48 @@
         -12.244897959183673,
         8.163265306122447
       ]
+    },
+    "gpt6_vs_base": {
+      "paired_n": 49,
+      "gpt6_only": 44,
+      "base_only": 0,
+      "ties": 5,
+      "net_pass_rate_difference": 0.8979591836734694,
+      "exact_mcnemar_p": 1.1368683772161603e-13
+    },
+    "sft_vs_base": {
+      "paired_n": 49,
+      "sft_only": 5,
+      "base_only": 0,
+      "ties": 44,
+      "net_pass_rate_difference": 0.10204081632653061,
+      "exact_mcnemar_p": 0.0625
+    },
+    "pilot_vs_base": {
+      "paired_n": 49,
+      "pilot_only": 4,
+      "base_only": 0,
+      "ties": 45,
+      "net_pass_rate_difference": 0.08163265306122448,
+      "exact_mcnemar_p": 0.125
+    },
+    "recovered_rl_vs_base": {
+      "paired_n": 49,
+      "recovered_only": 4,
+      "base_only": 0,
+      "ties": 45,
+      "net_pass_rate_difference": 0.08163265306122448,
+      "exact_mcnemar_p": 0.125
     }
   },
   "limitations": [
     "development set, not upstream pretraining-disjoint",
     "interactive GPT-6 vs automated local inference protocol asymmetry",
-    "unmodified DrKernel baseline not assessed",
     "functional correctness only",
     "one shared unscored task",
-    "only 49 scored tasks"
+    "only 49 scored tasks",
+    "Unmodified base 43/50 source-extraction failures confound interpreting the 0/50 end-to-end pass rate"
   ],
-  "pending_next_control": "Run pynova_benchmark_base_drkernel_v8.py on the frozen 50-task V7 suite and archive five_arm_final_report.json, then update this summary."
+  "pending_next_control": "Archive original raw V8 generation/evaluation logs; audit source extraction failures. Independent upstream-disjoint confirmatory dataset remains untested.",
+  "figure": "research/2026-12-07-pynova-closeout/figures/five_arm_correctness.svg"
 }
