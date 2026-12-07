@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="610" viewBox="0 0 1040 610" role="img" aria-labelledby="charttitle chartdesc">
+<title id="charttitle">PY//NOVA: GPU-verified end-to-end correctness by model</title>
+<desc id="chartdesc">Five-arm correctness comparison: GPT-6 44 of 49 or 89.8 percent; SFT 5 of 49 or 10.2 percent; RL pilot 4 of 49 or 8.2 percent; recovered RLOO 4 of 49 or 8.2 percent; unmodified DrKernel-8B zero of 50. 50 tasks in each arm; one evaluator result was unscored for the first four arms. The base arm had 43 candidate extraction failures, four truncations, two static-policy blocks and one absent Triton pattern. No performance speedups measured.</desc>
+<rect width="1040" height="610" fill="#ffffff"/>
+<text x="74" y="58" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="27" fill="#162233">PY//NOVA five-arm benchmark</text>
+<text x="74" y="90" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#506175">End-to-end GPU correctness on 50 frozen development tasks · one candidate per task</text>
+<line x1="105" y1="432" x2="1000" y2="432" stroke="#67768A" stroke-width="2"/><text x="90" y="437" font-size="15" font-family="Arial, Helvetica, sans-serif" text-anchor="end" fill="#66778A">0%</text>
+<line x1="105" y1="371.2" x2="1000" y2="371.2" stroke="#E3E8EF" stroke-width="1"/><text x="90" y="376.2" font-size="15" font-family="Arial, Helvetica, sans-serif" text-anchor="end" fill="#66778A">20%</text>
+<line x1="105" y1="310.4" x2="1000" y2="310.4" stroke="#E3E8EF" stroke-width="1"/><text x="90" y="315.4" font-size="15" font-family="Arial, Helvetica, sans-serif" text-anchor="end" fill="#66778A">40%</text>
+<line x1="105" y1="249.6" x2="1000" y2="249.6" stroke="#E3E8EF" stroke-width="1"/><text x="90" y="254.6" font-size="15" font-family="Arial, Helvetica, sans-serif" text-anchor="end" fill="#66778A">60%</text>
+<line x1="105" y1="188.8" x2="1000" y2="188.8" stroke="#E3E8EF" stroke-width="1"/><text x="90" y="193.8" font-size="15" font-family="Arial, Helvetica, sans-serif" text-anchor="end" fill="#66778A">80%</text>
+<line x1="105" y1="128" x2="1000" y2="128" stroke="#E3E8EF" stroke-width="1"/><text x="90" y="133" font-size="15" font-family="Arial, Helvetica, sans-serif" text-anchor="end" fill="#66778A">100%</text>
+<rect x="150" y="159.02" width="96" height="272.98" rx="5" fill="#157BBD"/>
+<text x="198" y="146.02" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="20" fill="#1E2A3B">89.8%</text>
+<text x="198" y="465" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" fill="#162233">GPT-6</text>
+<text x="198" y="487" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#66778A">Frozen in-chat</text>
+<text x="198" y="509" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#41536B">44 / 49</text>
+<rect x="333" y="400.98" width="96" height="31.02" rx="5" fill="#219A83"/>
+<text x="381" y="387.98" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="20" fill="#1E2A3B">10.2%</text>
+<text x="381" y="465" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" fill="#162233">SFT</text>
+<text x="381" y="487" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#66778A">Additional QLoRA</text>
+<text x="381" y="509" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#41536B">5 / 49</text>
+<rect x="516" y="407.18" width="96" height="24.82" rx="5" fill="#8793A4"/>
+<text x="564" y="394.18" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="20" fill="#1E2A3B">8.2%</text>
+<text x="564" y="465" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" fill="#162233">RL pilot</text>
+<text x="564" y="487" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#66778A">Early RLOO</text>
+<text x="564" y="509" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#41536B">4 / 49</text>
+<rect x="699" y="407.18" width="96" height="24.82" rx="5" fill="#8793A4"/>
+<text x="747" y="394.18" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="20" fill="#1E2A3B">8.2%</text>
+<text x="747" y="465" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" fill="#162233">Recovered RL</text>
+<text x="747" y="487" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#66778A">Online RLOO V6</text>
+<text x="747" y="509" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#41536B">4 / 49</text>
+<rect x="882" y="432.00" width="96" height="0.00" rx="0" fill="#B1B8C2"/>
+<text x="930" y="419.00" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="20" fill="#1E2A3B">0.0%</text>
+<text x="930" y="465" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="16" fill="#162233">DrKernel-8B</text>
+<text x="930" y="487" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#66778A">Unmodified base</text>
+<text x="930" y="509" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#41536B">0 / 50</text>
+<line x1="74" x2="1000" y1="530" y2="530" stroke="#E3E8EF"/>
+<text x="74" y="553" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#4A596A">Four model arms: 49 scored tasks each (one shared infrastructure failure excluded); unmodified base: 50 attempted/scored.</text>
+<text x="74" y="573" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#4A596A">Base: 43/50 source-extraction failures; 0 GPU-tested successes. Correctness only; kernel speed not measured.</text>
+</svg>
